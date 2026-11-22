@@ -1,6 +1,8 @@
 """Publish a pathway and its evidence from one ledger snapshot."""
-from ..energy.pathway import project_table, publish_table
+import re
+from ..energy.pathway import project_table, publish_table, terms
 from ..io import publish
+from . import decision_block
 
 
 def write_pathway(ctrl, db, history, entries):
@@ -8,16 +10,39 @@ def write_pathway(ctrl, db, history, entries):
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
     table.update(verdict_history=entries, lead_decisions=decisions)
     conventions, budget = table['conventions'], table['budget']
-    def fmt(x):
-        return '' if x is None else f'{x:.2f}'
+    states = {s['id']:s for s in table['states']}
+    def name(expr):
+        return ' + '.join(' | '.join(states.get(k, {}).get('name', k) for k in group) for group in terms(expr))
+    def fmt(x, decimals=2):
+        return '' if x is None else f'{x:.{decimals}f}'
     def cell(s):
         return str(s).replace('|', '\\|').replace('\n', ' ')
-    lines = ['# Pathway report', '', table['question'], '', 'Awaiting independent review.', '',
-             '## States', '', '| State | Origin | Qualification | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
-             '|---|---|---|---:|---:|---:|---:|']
+    verified = sum(s['status'] == 'verified' for s in table['states'])
+    summary = [f"The calculations verified {verified} of {len(states)} states."]
+    if table['steps']:
+        for status, label in [('verified', 'resolved'), ('unresolved', 'unresolved')]:
+            steps = [s['id'] for s in table['steps'] if s['status'] == status]
+            if steps:
+                verb = 'is' if len(steps) == 1 else 'are'
+                names = ', '.join(steps[:-1]) + ' and ' + steps[-1] if len(steps) > 1 else steps[0]
+                summary.append(f"{'Step' if len(steps) == 1 else 'Steps'} {names} {verb} {label}.")
+            else:
+                summary.append(f"No steps are {label}.")
+        if any(s['status'] == 'unresolved' for s in table['steps']):
+            summary.append('No barrier is given for an unresolved step.')
+    else:
+        summary.append('The plan contains no elementary steps.')
+    lines = ['# Pathway report', '', table['question'], '', ' '.join(summary), '',
+             'Review status — ' + table['review'] + '.', '', '## States', '',
+             '| State | Origin | Qualification | E (Eh) | H (Eh) | G harmonic (Eh) | G quasi-harmonic (Eh) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
+             '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for s in table['states']:
-        lines.append('| ' + ' | '.join([cell(s['name']),cell(s['origin']),s['status'],
+        lines.append('| ' + ' | '.join([cell(name(s['id'])),cell(s['origin']),s['status'],
+                                        *[fmt(s[k], 9) for k in ('e','h','g','gq')],
                                         *[fmt(s['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
+    zero = conventions['reference_zero']
+    if states[zero]['status'] == 'unresolved':
+        lines += ['', f"The relative columns are blank because the reference zero ({name(zero)}) is unresolved."]
     for s in table['states']:
         if s.get('fill_from'):
             lines += ['', f"{s['name']} — {cell(s['fill_from'])}"]
@@ -28,41 +53,51 @@ def write_pathway(ctrl, db, history, entries):
               '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
               '|---|---|---|---:|---:|---:|---:|']
     for row in table['differences']:
-        lines.append('| ' + ' | '.join([cell(row['name']),cell(row['from']),cell(row['to']),
+        lines.append('| ' + ' | '.join([cell(row['name']),cell(name(row['from'])),cell(name(row['to'])),
                                        *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
     lines.append('')
+    displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     for step in table['steps']:
-        label = f"{step['id']} ({step['reactant']} → {step['product']})"
+        label = f"{step['id']} ({name(step['reactant'])} → {name(step['product'])})"
         if step['status'] == 'verified':
-            lines.append(f"- {label} — {step['reactant']} → {step['ts']}, ΔG‡ {fmt(step['barrier'])} kcal/mol.")
+            lines.append(f"- {label} — {name(step['reactant'])} → {name(step['ts'])}, ΔG‡ {fmt(step['barrier'])} kcal/mol.")
         else:
             lines.append(f"- {label} — barrier unresolved.")
-            for decision in decisions:
-                if decision['scope'] == step['id'] and decision['question'] == 'Assess unresolved step':
-                    lines.append('  ' + decision['reason'])
+        for decision in decisions:
+            if decision['scope'] == step['id'] and decision['question'] == 'Assess unresolved step':
+                lines.extend(['', '  Lead assessment', *decision_block(decision)])
+                displayed.add(decision['id'])
     lines += ['', '## Ordered paths', '']
     for path in table['paths']:
         span = path['highest_span']
-        value = f"{span['minimum']} → {span['ts']}, {fmt(span['kcal'])} kcal/mol" if span else 'incomplete'
-        lines.append(f"- {path['id']} — {' → '.join(path['states'])}. Highest forward span — {value}.")
+        value = f"{name(span['minimum'])} → {name(span['ts'])}, {fmt(span['kcal'])} kcal/mol" if span else 'incomplete'
+        lines.append(f"- {path['id']} — {' → '.join(map(name, path['states']))}. Highest forward span — {value}.")
     for row in table['effective']:
         lines.append(f"- {row['name']} — Boltzmann effective barrier {fmt(row['delta_g'])} kcal/mol "
-                     f"({', '.join(row['ts_used'])} over {', '.join(row['reactants_used'])}).")
+                     f"({', '.join(map(name, row['ts_used']))} over {', '.join(map(name, row['reactants_used']))}).")
     lines += ['', '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
-              f"{conventions['pressure_atm']} atm. Reference zero {conventions['reference_zero']}.",
+              f"{conventions['pressure_atm']} atm. Reference zero {name(zero)}.",
               'Absolute energies are in hartree. Differences and barriers are in kcal/mol.',
               'Each large-basis single point uses the enthalpy and Gibbs corrections of its own frequency job.',
               'Harmonic free energies are accompanied by the real-mode quasi-harmonic entropy interpolation at the stated reference frequency.',
               f"Reference frequency {conventions['reference_frequency_cm1']} cm⁻¹. "
               f"Average rotor inertia {conventions['average_moment_kg_m2']:g} kg m².",
-              f"Conformer treatment — {conventions['conformer']}. Symmetry numbers are used as printed.",
-              ', '.join(f"{s['name']} {s['symmetry_number']:g}" for s in table['states'] if s.get('symmetry_number'))]
+              f"Conformer treatment — {conventions['conformer']}. Symmetry numbers are used as printed.", '']
+    lines.extend(f"- {s['name']}: {s['symmetry_number']:g}" for s in table['states'] if s.get('symmetry_number'))
+    lines.append('')
     c = conventions['concentration_mol_l']
     lines.append(f'Concentration standard state {c} mol/L. Each separated species contributes RT ln(C°RT/p°).'
                  if c is not None else 'Gas-phase pressure standard state.')
-    lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history,
-              '', '## Lead decision history', '']
-    lines.extend(f"- {d['scope']} — {d['decision']}. {d['reason']}" for d in decisions)
+    lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history]
+    for d in decisions:
+        if d['id'] not in displayed:
+            lines.extend(['', f"- {d['question']} — {d['scope']}", *decision_block(d)])
+    lines.extend(['', '## Lead decision history', ''])
+    for d in decisions:
+        when = d['recorded_at'] + ' UTC' if d['recorded_at'] else 'time unrecorded'
+        first = re.split(r'(?<=[.!?])\s+|\n\s*\n', d['reason'], maxsplit=1)[0]
+        lines.append(f"- {when} — {d['actor']}, {d['decision']} ({d['scope']}). "
+                     f"{' '.join(first.split())} [Full reason](#decision-{d['id']})")
     publish_table(ctrl, db, table)
     dest = ctrl.root/'results/report.md'
     publish(dest, ('\n'.join(lines)+'\n').encode())

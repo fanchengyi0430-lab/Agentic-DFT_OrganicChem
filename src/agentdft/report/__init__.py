@@ -1,6 +1,12 @@
 """Publish the qualified ethylene state with its evidence and cost."""
 from ..energy import assemble
+from ..gates import gaussian_diagnostics
 from ..io import encoded, publish
+
+
+def decision_block(decision):
+    return [f'  <a id="decision-{decision["id"]}"></a>', '',
+            *['  > ' + line if line else '  >' for line in decision['reason'].splitlines()], '']
 
 
 def verdict_history(controller, db):
@@ -18,15 +24,17 @@ def verdict_history(controller, db):
             checked, fingerprint = controller._verdict(db, ident, gate)
             path = (f'gates/{ident}-comparison.json' if gate == 'comparison' else attempt['path'])
             status = pilot['comparison_status'] if gate == 'comparison' else checked['disposition']
-            entry = dict(attempt=ident, verdict=gate, disposition=checked['disposition'], status=status,
+            entry = dict(attempt=ident, job=attempt['task'], verdict=gate, disposition=checked['disposition'], status=status,
                          path=path, sha256=fingerprint, reasons=checked['reasons'])
-            lines.append(f"- [{gate.replace('_', ' ')}](../{path}) for `{ident}` — **{status}**")
+            lines.append(f"- [{attempt['task']}, {gate.replace('_', ' ')}](../{path}): **{status}** — `{ident}`")
             if checked['reasons']:
                 lines.append('  ' + ', '.join(checked['reasons']))
+            for error in gaussian_diagnostics(checked):
+                lines.append('  ' + error['text'].strip())
             lead = controller._lead(db, ident, gate)
             if lead:
                 entry['lead_decision'] = dict(lead)
-                lines.append(f"  Lead decision `{lead['decision']}` — {lead['reason']}")
+                lines.extend(['', f"  Lead decision `{lead['decision']}`", *decision_block(lead)])
             entries.append(entry)
         if pilot:
             lines.append('  Site pilot acceptance — ' + ('accepted' if pilot['pilot_accepted'] else 'withheld'))

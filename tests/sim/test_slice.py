@@ -3,13 +3,22 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
+from agentdft.controller import Controller
 from agentdft.ledger import ATTEMPTS
-from agentdft.io import digest, read_json
+from agentdft.io import EXAMPLE, digest, read_json
+from agentdft.project import initialize
 from agentdft.report import write
 from tests.support import ProjectCase
 
 
 class SliceTests(ProjectCase):
+    def retry_project(self, cap=None):
+        raw = (EXAMPLE/'minimum.fixture').read_bytes().split(b'Stationary point found.')[0]
+        (self.root.parent/'minimum.log').write_bytes(raw + b'Number of steps exceeded\n')
+        initialize(self.root, cap=cap, replay_dir=self.root.parent)
+        self.ctrl = Controller(self.root)
+        return self.ctrl
+
     def test_complete_ethylene(self):
         c = self.start()
         m = self.finish('minimum')
@@ -85,9 +94,11 @@ class SliceTests(ProjectCase):
             db.execute('INSERT INTO legacy SELECT * FROM attempts')
             db.execute('DROP TABLE attempts')
             db.execute('ALTER TABLE legacy RENAME TO attempts')
+            db.execute('ALTER TABLE decisions DROP COLUMN recorded_at')
             db.execute('PRAGMA user_version=1')
         with c.ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+            self.assertIsNone(db.execute('SELECT recorded_at FROM decisions').fetchone()[0])
             self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
         self.assertEqual(c.submit('minimum')['attempt'], a)
@@ -118,7 +129,12 @@ class SliceTests(ProjectCase):
             c.submit('single_point')
 
     def test_retry_waits_for_accounting_and_stays_within_task_limit(self):
-        c = self.start()
+        self.check_retry_accounting_and_limit(self.start(), 'HOLD')
+
+    def test_scientific_retry_waits_for_accounting_and_stays_within_task_limit(self):
+        self.check_retry_accounting_and_limit(self.retry_project(), 'RETRY')
+
+    def check_retry_accounting_and_limit(self, c, expected):
         failed = self.finish('minimum', ['job_fails', 'missing_accounting'])['attempt']
         self.assertEqual(c.submit('minimum')['attempt'], failed)
         with self.assertRaisesRegex(ValueError, 'does not apply'):
@@ -135,7 +151,7 @@ class SliceTests(ProjectCase):
         self.assertEqual(attempts[0]['attempt'], attempts[1]['attempt'])
         c.transport.advance(18)
         second = c.poll(attempts[0]['attempt'])
-        self.assertEqual(second['verdict'], 'HOLD')
+        self.assertEqual(second['verdict'], expected)
         c.decide(second['attempt'], 'minimum', 'retry', 'Retry after settlement')
         third = self.finish('minimum', ['job_fails'])
         c.decide(third['attempt'], 'minimum', 'retry', 'Review attempt limit')
@@ -149,7 +165,12 @@ class SliceTests(ProjectCase):
                           json.loads(decision['evidence']))
 
     def test_retry_reserves_with_spend_and_rejects_unsupported_decisions(self):
-        c = self.start(2400)
+        self.check_retry_reservation(self.start(2400))
+
+    def test_scientific_retry_reserves_with_spend(self):
+        self.check_retry_reservation(self.retry_project(2400))
+
+    def check_retry_reservation(self, c):
         a = self.finish('minimum', ['job_fails'])['attempt']
         with self.assertRaisesRegex(ValueError, 'written reason'):
             c.decide(a, 'minimum', 'retry', ' ')
@@ -158,6 +179,27 @@ class SliceTests(ProjectCase):
             c.submit('minimum')
         self.assertEqual(c.budget()['reserved'], 0)
 
+    def test_scheduler_repeat_uses_last_input_and_requires_scheduler_only_reasons(self):
+        (self.root.parent/'minimum.2.log').write_bytes(b'Error termination of stand-in job.\n')
+        (self.root.parent/'minimum.3.log').write_bytes(b'Wrong number of Negative eigenvalues: Desired= 1 Actual= 2\n')
+        c = self.retry_project()
+        first = self.finish('minimum', ['job_fails'])
+        self.assertEqual(first['verdict'], 'RETRY')
+        c.decide(first['attempt'], 'minimum', 'retry', 'Reached the step limit')
+        second = self.finish('minimum', ['job_fails'])
+        self.assertEqual(second['verdict'], 'HOLD')
+        with self.assertRaisesRegex(ValueError, 'eligible recipe'):
+            c.decide(second['attempt'], 'minimum', 'retry', 'Empty recovery selection', {})
+        c.decide(second['attempt'], 'minimum', 'retry', 'Repeat after the scheduler failure')
+        third = self.finish('minimum', ['job_fails'])
+        decks = [(self.root/'runs'/r['attempt']/'input.gjf').read_bytes() for r in (first,second,third)]
+        self.assertNotEqual(decks[0], decks[1])
+        self.assertEqual(decks[1], decks[2])
+        gate = read_json(self.root/'gates'/(third['attempt']+'.json'))
+        self.assertEqual(gate['reasons'], ['scheduler_failed','wrong_eigenvalues'])
+        with self.assertRaisesRegex(ValueError, 'eligible recipe'):
+            c.decide(third['attempt'], 'minimum', 'retry', 'Repeat despite the Gaussian diagnostic')
+
     def test_close_and_report_held_attempt(self):
         c = self.start()
         a = self.finish('minimum', ['job_fails'])['attempt']
@@ -165,6 +207,8 @@ class SliceTests(ProjectCase):
         self.assertEqual(c.decide(a, 'minimum', 'close', 'Ended this branch'), close)
         with self.assertRaisesRegex(ValueError, 'already recorded'):
             c.decide(a, 'minimum', 'retry', 'Conflicting decision')
+        with self.assertRaisesRegex(ValueError, 'already recorded'):
+            c.decide(a, 'minimum', 'close', 'Conflicting reason')
         self.assertEqual(c.submit('minimum')['attempt'], a)
         write(c)
         self.assertIn('Ended this branch', (c.root / 'results/report.md').read_text(encoding='utf-8'))

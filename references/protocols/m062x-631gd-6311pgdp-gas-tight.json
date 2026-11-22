@@ -1,6 +1,6 @@
 {
   "authored_by": "Claude",
-  "revision": 0,
+  "revision": 1,
   "review_status": "awaiting computational-chemist review",
   "id": "m062x-631gd-6311pgdp-gas-tight",
   "status": "pilot",
@@ -34,7 +34,7 @@
     "temperature": "project setting",
     "pressure_atm": "project setting",
     "thermal_source": "each state's own opt/freq",
-    "low_frequency": "no quasi-harmonic treatment",
+    "low_frequency": "harmonic values are the protocol's free energies; a quasi-harmonic value is reported beside each for comparison and never in its place",
     "symmetry": "Gaussian native",
     "conformer": "one qualified conformer per state"
   },
@@ -51,7 +51,7 @@
   ],
   "limitations": [
     "no solvent model",
-    "no quasi-harmonic treatment of low frequencies",
+    "the quasi-harmonic value is a comparison, not the protocol's free energy",
     "not validated here for barrier accuracy"
   ],
   "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects",

@@ -14,6 +14,13 @@ def verdict(kind, status, reasons, measurements=None, locations=None, warnings=N
                 warnings=warnings or [], measurements=measurements or {}, locations=locations or {})
 
 
+def gaussian_diagnostics(checked):
+    for check in checked.get('checks', []):
+        if check['check'] == 'Gaussian diagnostic' and not check['ok']:
+            value = check['value']
+            yield from value if isinstance(value, list) else [value]
+
+
 def coords(rows):
     return [tuple(number(v) for v in row[1:]) for row in rows]
 

@@ -147,6 +147,40 @@ class HelperTests(unittest.TestCase):
         with patch.object(h,'run',return_value=''):
             self.assertEqual(self.submit()['state'],'UNCERTAIN')
 
+    def test_configured_account_must_match_both_rows(self):
+        self.site['account'] = self.ident['account'] = 'demo-account'
+        self.package['job.slurm'] = h.render_batch(self.site, self.r, self.attempt)
+        self.ident['files']['job.slurm'] = h.sha(self.package['job.slurm'])
+        with patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([],0,b'829',b'')):
+            self.submit()
+        prefix = '|'.join(('829', 'demo-user', 'demo-account', 'demo-cpu', self.helper.marker(self.ident),
+                           self.site['remote_root'] + '/' + self.ident['workdir']))
+        rows = [prefix+'|PENDING', prefix+'|PENDING|4|0|0:0']
+        with patch.object(h, 'run', side_effect=rows):
+            self.assertEqual(self.helper.status(self.ident)['state'], 'PENDING')
+        for n in range(2):
+            wrong = rows[:]
+            wrong[n] = wrong[n].replace('demo-account', '')
+            with patch.object(h, 'run', side_effect=wrong), self.assertRaisesRegex(ValueError, 'account'):
+                self.helper.status(self.ident)
+
+    def test_queue_and_history_identity(self):
+        with patch.object(h.subprocess, 'run', side_effect=subprocess.TimeoutExpired('sbatch', 1)):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                self.submit()
+        path = self.site['remote_root'] + '/' + self.ident['workdir']
+        queue = ['829', 'demo-user', '(null)', 'demo-cpu', self.helper.marker(self.ident), path, 'RUNNING']
+        history = queue[:] + ['4','0','0:0']
+        history[2] = ''
+        with patch.object(h, 'run', side_effect=['|'.join(queue), '|'.join(history)]):
+            self.assertEqual(self.helper.status(self.ident)['state'], 'RUNNING')
+        for column, label in [(0, 'job number'), (4, 'job name'), (5, 'working directory')]:
+            mismatch = history[:]
+            mismatch[column] += '1'
+            with self.subTest(column=label), patch.object(h, 'run', side_effect=['|'.join(queue), '|'.join(mismatch)]):
+                with self.assertRaisesRegex(ValueError, label):
+                    self.helper.status(self.ident)
+
 
     def test_existing_helper_must_match_before_serving(self):
         source = Path(h.__file__).read_bytes()

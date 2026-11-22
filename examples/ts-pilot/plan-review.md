@@ -25,3 +25,10 @@ The plan changed after the review. The reviewed plan file had SHA-256 `aa60848af
 - The README says which citation was checked.
 
 No structure, bond list, atom number, method or check changed after the review.
+
+## Changes after the first live run
+
+- Two comparison rows were added to `changes.csv`: the barrier and the reaction energy measured between the shapes of the shape check alone. In the first run every row referred to an IRC end state, so nothing could be reported when the search stopped before the IRC.
+- The method entry is revision 1. Only its wording about the quasi-harmonic value changed.
+
+No species, structure, job, route or check changed. This was not reviewed again.

@@ -1,6 +1,6 @@
 # Claisen transition-state pilot
 
-**Status: prepared and rehearsed offline. Not yet run on a cluster.** This folder holds the plan and the starting structures for the first transition-state example: the Claisen rearrangement of allyl vinyl ether to 4-pentenal through the chair transition state. It is the worked example for the [lead instructions](../../agents/lead.md).
+**Status: run once on a real cluster on 21 November 2026; the transition state is not yet verified.** Eleven of the nineteen jobs ran and passed. The transition-state search was held, the tool could not then make the retry this plan provides for, and that defect has been repaired. See [what the first run showed](#what-the-first-run-showed). This folder holds the plan and the starting structures for the first transition-state example: the Claisen rearrangement of allyl vinyl ether to 4-pentenal through the chair transition state. It is the worked example for the [lead instructions](../../agents/lead.md).
 
 ## The question
 
@@ -50,7 +50,7 @@ Nineteen jobs. Each is checked by the rule file for its kind before anything tha
 6. **Single points** on the transition state and both end minima.
 7. **Energies, report and diagram**, after the reviewer has looked at the energy table.
 
-The diagram shows the connected step: the reactant shape the IRC reaches, the transition state and the product shape the IRC reaches. The energy table also gives the barrier measured from the lowest reactant shape found, and the reaction energy between the lowest shapes found on each side.
+The diagram shows the connected step: the reactant shape the IRC reaches, the transition state and the product shape the IRC reaches. The energy table also gives the barrier measured from the lowest reactant shape found, and the reaction energy between the lowest shapes found on each side. Two of its rows use only the shapes from the shape check, so a run that stops before the IRC still reports a reaction energy.
 
 If the transition state is not found and verified within its attempts, the report says so, gives no barrier, and carries the lead's assessment of whether a further search is worth its cost. A scan-based search would need a new plan.
 
@@ -58,14 +58,14 @@ For the check of the imaginary mode the plan names twelve atoms as the reacting 
 
 ## Method
 
-`m062x-631gd-6311pgdp-gas-tight`, revision 0: M06-2X/6-31G(d) for geometries and frequencies with tight optimisation and an ultrafine grid, M06-2X/6-311+G(d,p) single points, gas phase. The protocol's free energies are the plain harmonic ones. The report prints a quasi-harmonic value beside each for comparison and never in its place. These are the levels and routes that the repository's job inputs and checks were ported with, which is why they were chosen for the first transition-state run. The protocol entry is a pilot entry awaiting review by a computational chemist.
+`m062x-631gd-6311pgdp-gas-tight`, revision 1: M06-2X/6-31G(d) for geometries and frequencies with tight optimisation and an ultrafine grid, M06-2X/6-311+G(d,p) single points, gas phase. The protocol's free energies are the plain harmonic ones. The report prints a quasi-harmonic value beside each for comparison and never in its place. These are the levels and routes that the repository's job inputs and checks were ported with, which is why they were chosen for the first transition-state run. The protocol entry is a pilot entry awaiting review by a computational chemist.
 
 ## Cost
 
 Each job asks for 8 cores, 8 GB for Gaussian and 10 GB from the scheduler. Time limits: 20 minutes for a minimum and for the guess, 30 for the transition state, 90 for each IRC direction, 10 for a single point.
 
 - If every job ran once to its full time limit: 60 core-hours (8 cores × 450 minutes). A site that adds a margin to each job reserves more: with 5 minutes per job, about 73.
-- Expected use: about 10 core-hours. This is the lead agent's estimate from the run time of a molecule of similar size at the same level on one cluster. It is not measured for this reaction; the IRC time is the least certain part.
+- Expected use: about 10 core-hours. In the first run a minimum took about 100 seconds on 8 cores, the frozen-distance guess about 2 minutes and a single point about 15 seconds; eleven jobs and one failed attempt used 1.7 core-hours. The IRC has not run yet and its time is the least certain part.
 - Proposed hard cap: 100 core-hours, confirmed by the user at approval.
 
 Every job may be tried up to three times, but three tries of everything would not fit under the cap. The cap is the limit that binds: a retry is admitted only while its full reservation still fits.
@@ -112,6 +112,18 @@ python dft status --project "../claisen rehearsal"
 ```
 
 `next` lists the five shape-check minima and the guess. `job show` prints the exact Gaussian input and batch script. The simulator has no recorded outputs for this reaction yet, so the rehearsal stops there. Later jobs become ready only after their parents pass on a real cluster.
+
+## What the first run showed
+
+One run on one Slurm site, 21 November 2026, under the plan as it then stood.
+
+- All five shape-check minima are true minima, and their five single points passed. The single points read the parent job's checkpoint.
+- The frozen-distance guess passed: one imaginary mode, 530i cm⁻¹, which shortens C1–C6 while lengthening O3–C4, and the structure stayed a chair.
+- The transition-state optimisation stopped at its third step with Gaussian's message that the Hessian had two negative eigenvalues where one is wanted. The forces had been falling steadily (0.0140, 0.0039, 0.0018 hartree/bohr) and the second negative eigenvalue was very small (−0.0008). The check returned HOLD. The lead judged a restart from that step with the smaller-step route to be the right recovery, the tool refused to record it after a HOLD, and the lead closed the branch as unresolved. No barrier was reported.
+- The flat shape of allyl vinyl ether (shape 2) came out lower than shape 1, the force field's lowest, by 0.3 kcal/mol in free energy.
+- From the verified shapes, lowest to lowest: ΔG = −17.3 and ΔH = −16.5 kcal/mol for allyl vinyl ether to 4-pentenal. A fresh reviewer recomputed all five states from the logs and agreed with the table. The plan then had no row for this comparison, so the figure is the lead's own subtraction; the plan has that row now.
+
+What changed afterwards: the recovery table (revision 1) lets the lead answer a transition-state search held for this reason with the smaller-step route from a named step; the status check no longer fails while a job is queued on a site without accounts; the report shows absolute energies and names. The chemistry of the plan is unchanged, so the next run should stop the same way on its first transition-state attempt and then exercise the repaired retry.
 
 ## Limits of this example
 

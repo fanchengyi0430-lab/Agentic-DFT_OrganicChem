@@ -49,7 +49,7 @@ class LauncherCase(ProjectCase):
         consent.write_bytes(plan['required_confirmation'].encode())
         self.cli('plan','approve','--project',self.root,'--user-confirmation-file',consent,'--cap-core-hours',4)
 
-    def pilot(self, *options):
+    def pilot(self, *options, step_limit=False):
         self.assertTrue(self.cli('cluster','preflight','--site','demo')['scheduler_visible'])
         self.initialize(*options)
 
@@ -61,12 +61,25 @@ class LauncherCase(ProjectCase):
 
         failed = self.cli('cluster','submit','--project',self.root,'--task','minimum')['attempt']
         job = self.remote/'jobs'/failed
-        (job/'output.log').write_bytes(b' Error termination of stand-in job.\n')
+        if step_limit:
+            log = job/'output.log'
+            log.write_bytes(log.read_bytes().split(b'Stationary point found.')[0] + b'Number of steps exceeded\n')
+        else:
+            (job/'output.log').write_bytes(b' Error termination of stand-in job.\n')
         (job/'completion.exit').write_bytes(b'1\n')
         (self.remote/'finished').touch()
-        self.assertEqual(self.cli('cluster','collect','--project',self.root,'--attempt',failed)['verdict'], 'HOLD')
+        self.assertEqual(self.cli('cluster','collect','--project',self.root,'--attempt',failed)['verdict'],
+                         'RETRY' if step_limit else 'HOLD')
         self.assertEqual(self.cli('cluster','submit','--project',self.root,'--task','minimum')['attempt'], failed)
-        decide(failed, 'minimum', 'retry', 'The stand-in simulated an executable failure.')
+        if not step_limit:
+            reason = self.root.parent/'reason.txt'
+            reason.write_text('Repeat after the scheduler failure.')
+            invalid = self.root.parent/'recovery.json'
+            invalid.write_text('null')
+            self.assertIn('JSON object', self.cli('decide','--project',self.root,'--attempt',failed,
+                          '--verdict','minimum','--kind','retry','--reason-file',reason,'--recovery-file',invalid,ok=False))
+        decide(failed, 'minimum', 'retry', 'The optimization reached its step limit.' if step_limit
+               else 'The stand-in simulated an executable failure.')
         for kind in ('minimum','single_point'):
             result = self.cli('cluster','submit','--project',self.root,'--task',kind)
             self.assertEqual(result['state'],'SUBMITTED')
@@ -105,6 +118,10 @@ class LauncherCase(ProjectCase):
 
 
 class DirectTests(LauncherCase):
+    def test_pilot_after_scientific_retry(self):
+        self.setup_site('direct')
+        self.pilot(step_limit=True)
+
     def test_direct_pilot(self):
         self.setup_site('direct')
         self.pilot('--no-archive-raw','--large-file-bytes','1')

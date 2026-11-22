@@ -1,4 +1,6 @@
 import json
+import shutil
+from unittest.mock import patch
 
 from agentdft.codes.gaussian16.inputs import route_for
 from agentdft.controller import Controller
@@ -76,6 +78,77 @@ class PlanExecutionTests(ProjectCase):
         self.assertEqual(ctrl.budget()['reserved'], 3600)
         ctrl.transport.advance(20)
         self.assertEqual(ctrl.poll(retry)['verdict'], 'PASS')
+
+    def failed_search(self, *, kind='ts', max_attempts=3, cap=4, revision=1,
+                      diagnostic='Wrong number of Negative eigenvalues: Desired= 1 Actual= 2'):
+        plan = self.plan()
+        plan.update(protocol_id='m062x-631gd-6311pgdp-gas-tight', protocol_revision=revision, cap_core_hours=cap)
+        plan['species'][0].update(atoms=['C']*3, bonds=[])
+        job = dict(kind=kind, species='s1', input=dict(type='file', file='ethylene.xyz'), max_attempts=max_attempts)
+        plan['jobs'] = {'search': job}
+        reference_root = DATA
+        if revision == 0:
+            reference_root = self.root.parent
+            refs = reference_root/'references'
+            shutil.copytree(DATA/'references', refs)
+            protocol = refs/'protocols'/(plan['protocol_id'] + '.json')
+            protocol.write_text(json.dumps(dict(read_json(protocol), revision=0)), encoding='utf8')
+            table = read_json(refs/'recovery.json')
+            del table['recipes']['ts_search']['after_hold']
+            (refs/'recovery.json').write_text(json.dumps(dict(table, revision=0)), encoding='utf8')
+        protocol = read_json(reference_root/'references/protocols'/(plan['protocol_id'] + '.json'))
+        route = route_for(job, protocol, plan)
+        raw = route + '\n-----\n' + fixtures.STATE
+        for n in range(1, 4):
+            raw += fixtures.frame(1+n/10) + fixtures.ENERGY + f'Step number {n} out of a maximum of 160\n'
+        raw += diagnostic + '\nError termination\n'
+        with patch('agentdft.project.DATA', reference_root):
+            self.ctrl = self.open_project(plan, {'search':raw.encode()}, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        return self.finish('search', ['job_fails'])
+
+    def test_held_search_restarts_at_named_geometry_through_both_rungs(self):
+        result = self.failed_search()
+        choice = dict(recipe='ts_search', step=3)
+        routes = read_json(self.root/'plan/recovery.json')['routes']
+        for rung in ('ts_small', 'ts_noeigen', None):
+            self.assertEqual((result['state'], result['verdict']), ('FAILED', 'HOLD'))
+            attempt = result['attempt']
+            checked = read_json(self.root/'gates'/(attempt+'.json'))
+            self.assertEqual(checked['reasons'], ['scheduler_failed', 'wrong_eigenvalues'])
+            self.assertEqual(self.ctrl.submit('search')['attempt'], attempt)
+            if rung is None:
+                with self.assertRaisesRegex(ValueError, 'exhausted'):
+                    self.ctrl.decide(attempt, 'transition_state', 'retry', 'Named restart', choice)
+                break
+            if rung == 'ts_small':
+                for invalid in [None, {}, dict(recipe='oscillating'), dict(recipe='ts_search'),
+                                dict(recipe='ts_search', step=4)]:
+                    with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                        self.ctrl.decide(attempt, 'transition_state', 'retry', 'Named restart', invalid)
+            note = self.ctrl.decide(attempt, 'transition_state', 'retry', 'Named restart', choice)
+            self.assertEqual(note['kind'], 'retry')
+            result = self.finish('search', ['job_fails'])
+            self.assertNotEqual(result['attempt'], attempt)
+            deck = (self.root/'runs'/result['attempt']/'input.gjf').read_text()
+            self.assertIn(routes[rung], deck)
+            self.assertIn('\nC 1.3 0.0 0.0\n', deck)
+        self.ctrl.decide(attempt, 'transition_state', 'close', 'Both routes exhausted')
+
+    def test_held_search_limits_and_old_pins(self):
+        for case, (options, gate, message) in enumerate([(dict(kind='min'), 'minimum', 'requires a transition state'),
+                (dict(revision=0), 'transition_state', 'does not apply'),
+                (dict(diagnostic=''), 'transition_state', 'does not apply'),
+                (dict(max_attempts=1), 'transition_state', 'attempt limit'),
+                (dict(cap=2/3), 'transition_state', 'full reservation')]):
+            with self.subTest(options=options):
+                self.root = self.root.parent/f'project-{case}'
+                result = self.failed_search(**options)
+                self.assertEqual(result['verdict'], 'HOLD')
+                with self.assertRaisesRegex(ValueError, 'eligible recipe'):
+                    self.ctrl.decide(result['attempt'], gate, 'retry', 'No recovery selected')
+                with self.assertRaisesRegex(ValueError, message):
+                    self.ctrl.decide(result['attempt'], gate, 'retry', 'Reviewed', dict(recipe='ts_search', step=3))
+                self.ctrl.decide(result['attempt'], gate, 'close', 'Branch closed')
 
     def test_run_if_uses_qualified_reference_evidence(self):
         plan = self.plan()

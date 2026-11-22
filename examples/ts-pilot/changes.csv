@@ -8,4 +8,6 @@ pent_c1_vs_connected,pent_irc,pent_c1
 pent_c2_vs_connected,pent_irc,pent_c2
 pent_c3_vs_connected,pent_irc,pent_c3
 barrier_from_lowest_reactant,ave_irc|ave_c1|ave_c2,ts
+barrier_from_located_shapes,ave_c1|ave_c2,ts
+reaction_between_located_shapes,ave_c1|ave_c2,pent_c1|pent_c2|pent_c3
 reaction_lowest_to_lowest,ave_irc|ave_c1|ave_c2,pent_irc|pent_c1|pent_c2|pent_c3

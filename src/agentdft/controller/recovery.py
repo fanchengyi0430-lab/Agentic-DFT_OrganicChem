@@ -2,6 +2,7 @@
 import re
 from ..codes.gaussian16.parser import parse, displace
 from ..codes.gaussian16.inputs import final_input_rows
+from ..gates import gaussian_diagnostics
 
 
 def optimization_points(raw):
@@ -61,10 +62,15 @@ def modify_route(route, change, table, direction=None):
 
 
 def recover(table, job, verdict, decision, history, raw, route, rows, resources, ceiling):
-    if verdict['disposition'] != 'RETRY':
-        raise ValueError('recovery requires a RETRY verdict')
     code = decision.get('recipe', verdict.get('retry_code'))
     recipe = table['recipes'].get(code)
+    if verdict['disposition'] == 'HOLD':
+        diagnostics = {error['code'] for error in gaussian_diagnostics(verdict)}
+        if not (decision.get('recipe') and recipe and recipe.get('lead_selected') and diagnostics
+                and diagnostics.issubset(recipe.get('after_hold', []))):
+            raise ValueError('recipe does not apply to this HOLD')
+    elif verdict['disposition'] != 'RETRY':
+        raise ValueError('recovery requires a RETRY or eligible HOLD verdict')
     if not recipe or (code != verdict.get('retry_code') and not recipe.get('lead_selected')):
         raise ValueError('recipe does not apply to this verdict')
     if ('step' in decision or 'source_attempt' in decision) and code != 'ts_search':

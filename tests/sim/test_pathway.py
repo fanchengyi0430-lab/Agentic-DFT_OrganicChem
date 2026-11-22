@@ -22,7 +22,7 @@ class PathwayTests(ProjectCase):
         self.assertEqual(rc, 0, out.getvalue())
         return json.loads(out.getvalue())['result']
 
-    def test_qualified_three_state_pathway_and_unresolved_branch(self):
+    def open_pathway(self, zero='a'):
         plan = read_json(EXAMPLE / 'plan.json')
         plan.update(pilot='offline', protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
         bonds = [[1,2], [2,3], [1,3]]
@@ -31,7 +31,8 @@ class PathwayTests(ProjectCase):
         protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
         logs = {}
         folder = self.root.parent
-        state_rows = ['state,small_job,sp_job,species,origin']
+        state_rows = ['state,small_job,sp_job,species,origin,name']
+        names = dict(a='Reactant chair', s='Chair saddle', b='Product minimum')
         for name, kind, energy in [('a','min',-20.1), ('s','ts',-20.08), ('b','min',-20.12)]:
             job = dict(kind=kind, species='s1', input=dict(type='file', file='ethylene.xyz'))
             if kind == 'ts':
@@ -44,7 +45,7 @@ class PathwayTests(ProjectCase):
             logs[name+'sp'] = (route_for(sp,protocol,plan)+'\n-----\n'+f.STATE+f.frame()
                                 +f'SCF Done: E(RM062X) = {energy} A.U.\n'+f.archive(coords,energy)+f.NORMAL).encode()
             origin = 'agent-proposed' if name=='b' else 'user-described'
-            state_rows.append(f'{name},{name},{name}sp,s1,{origin}')
+            state_rows.append(f'{name},{name},{name}sp,s1,{origin},{names[name]}')
         paths = []
         steps = []
         for key, details in [('primary',dict(ts='s')), ('alternate',{}), ('association',dict(ts_sought=False))]:
@@ -53,10 +54,19 @@ class PathwayTests(ProjectCase):
                               guides=[], rungs=[], **details))
             paths.append(dict(id=key, states=['a','b'], steps=[key]))
         plan['steps'] = steps
-        plan['energy'] = dict(states_file='states.csv', differences_file='changes.csv', reference_zero='a', paths=paths)
+        plan['energy'] = dict(states_file='states.csv', differences_file='changes.csv', reference_zero=zero, paths=paths)
+        if zero == 'missing':
+            state_rows.append('missing,,,s1,user-described,Reference conformer')
+            plan['jobs']['search'] = dict(plan['jobs']['s'])
+            logs['search'] = b'Wrong number of Negative eigenvalues: Desired= 1 Actual= 2\nError termination\n'
         (folder/'states.csv').write_text('\n'.join(state_rows)+'\n')
-        (folder/'changes.csv').write_text('name,from,to\nreaction,a,b\n')
+        (folder/'changes.csv').write_text('name,from,to\nreaction,a,b\npair,a|b + s,b + s\n')
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        return plan
+
+    def test_qualified_three_state_pathway_and_unresolved_branch(self):
+        plan = self.open_pathway()
+        folder = self.root.parent
         self.command('energies')
         pending = read_json(self.root/'results/energy-table.json')
         self.assertTrue(all(s['status'] == 'unresolved' and s['g'] is None for s in pending['states']))
@@ -85,6 +95,45 @@ class PathwayTests(ProjectCase):
         for label in ('agent-proposed','barrier unresolved','no transition state sought','300 K','1 atm','[0.0]'):
             self.assertIn(label, svg)
         self.assertTrue((self.root/'results/profile.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+
+    def test_partial_report_preserves_energies_evidence_and_lead_paragraphs(self):
+        plan = self.open_pathway('missing')
+        for job in plan['jobs']:
+            if job != 'search':
+                self.assertEqual(self.finish(job)['verdict'], 'PASS')
+        held = self.finish('search', ['job_fails'])
+        self.assertEqual(held['verdict'], 'HOLD')
+        reason = 'The search stopped early. The last Hessian had two negative modes.\n\nThe geometry drifted.\n\nClose this attempt.'
+        assessment = 'The alternate path remains unresolved.\n\nOnly one geometry was tried.\n\nA new conformer may help.'
+        self.ctrl.decide(held['attempt'], 'transition_state', 'close', reason)
+        note = self.root.parent/'assessment.txt'
+        note.write_text(assessment)
+        self.command('job','assess','--step','alternate','--reason-file',str(note))
+        self.command('report')
+        table = read_json(self.root/'results/energy-table.json')
+        report = (self.root/'results/report.md').read_text(encoding='utf8')
+        opening, rest = report.split('## States')
+        self.assertIn(plan['question']+'\n\nThe calculations verified 3 of 4 states.', opening)
+        self.assertIn('Step primary is resolved. Steps alternate and association are unresolved. '
+                      'No barrier is given for an unresolved step.\n\nReview status — '+table['review'], opening)
+        for state in table['states'][:3]:
+            absolute = ' | '.join(f'{state[k]:.9f}' for k in ('e','h','g','gq'))
+            self.assertIn(f"| {state['name']} | {state['origin']} | verified | {absolute} |  |  |  |  |", rest)
+            self.assertIn(f"\n- {state['name']}: 1\n", rest)
+        self.assertIn('relative columns are blank because the reference zero (Reference conformer) is unresolved.', rest)
+        self.assertIn('| reaction | Reactant chair | Product minimum |', rest)
+        self.assertIn(r'| pair | Reactant chair \| Product minimum + Chair saddle | Product minimum + Chair saddle |', rest)
+        self.assertIn('[search, transition state]', rest)
+        self.assertIn(f"**HOLD** — `{held['attempt']}`", rest)
+        self.assertIn('Wrong number of Negative eigenvalues: Desired= 1 Actual= 2', rest)
+        body, history = rest.split('## Lead decision history')
+        for decision, full in zip(table['lead_decisions'], [reason, assessment], strict=True):
+            self.assertIn('  > ' + full.replace('\n\n', '\n  >\n  > '), body)
+            self.assertEqual(report.count(full.split('\n\n')[-1]), 1)
+            anchor = 'decision-' + decision['id']
+            self.assertIn(f'id="{anchor}"', body)
+            self.assertIn(f"{decision['recorded_at']} UTC — lead, {decision['decision']}", history)
+            self.assertIn(full.split('.')[0]+f'. [Full reason](#{anchor})', history)
 
     def test_balance_and_missing_states(self):
         states = {'a':dict(charge=0,atoms=['H'],g=None), 'b':dict(charge=1,atoms=['H'],g=None)}

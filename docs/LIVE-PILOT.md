@@ -92,7 +92,7 @@ python dft budget --project PROJECT
 
 ## 5. Record a decision if needed
 
-Inspect the verdict, log or inventory, and scheduler accounting. Have the lead write the reason in a UTF-8 text file REASON. Use the verdict name `minimum`, `single_point` or `comparison`. A scientific RETRY identifies its recovery code. A pilot scheduler failure also permits a recorded resubmission. Inspect the last 20 to 30 optimization steps where available before spending a retry.
+Inspect the verdict, log or inventory, and scheduler accounting. Have the lead write the reason in a UTF-8 text file REASON. Use the verdict name `minimum`, `single_point` or `comparison`. A scientific RETRY identifies its recovery code. When every reason on a pilot HOLD is a scheduler code, record a retry without a recovery file to resubmit the same input after settlement. Inspect the last 20 to 30 optimization steps where available before spending a retry.
 
 Record the lead's retry decision on the failed minimum and keep the returned decision ID.
 

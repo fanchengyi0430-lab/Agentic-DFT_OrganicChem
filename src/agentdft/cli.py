@@ -176,8 +176,10 @@ def dispatch(a):
             raise ValueError('simulation clock requires simulator')
         return {'clock_seconds': ctrl.transport.advance(a.seconds)}
     if a.command == 'decide':
-        return ctrl.decide(a.attempt, a.verdict, a.kind, a.reason_file.read_text(encoding='utf-8-sig'),
-                           json.loads(a.recovery_file.read_bytes()) if a.recovery_file else None)
+        recovery = json.loads(a.recovery_file.read_bytes()) if a.recovery_file else None
+        if a.kind == 'retry' and a.recovery_file and not isinstance(recovery, dict):
+            raise ValueError('recovery selection must be a JSON object')
+        return ctrl.decide(a.attempt, a.verdict, a.kind, a.reason_file.read_text(encoding='utf-8-sig'), recovery)
     if a.command == 'energies':
         from .energy.pathway import export
         return export(ctrl)

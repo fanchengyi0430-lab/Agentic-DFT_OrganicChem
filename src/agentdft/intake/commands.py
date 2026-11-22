@@ -1,7 +1,8 @@
 """Local structure commands. Each output directory is a complete new preparation."""
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import re
+import shutil
+from uuid import uuid4
 
 from . import endpoint, survey, validate_reaction_mapping
 from ..io import digest, encoded, read_json
@@ -56,9 +57,9 @@ def execute(args):
     if output.exists():
         raise FileExistsError(output)
     output.parent.mkdir(parents=True,exist_ok=True)
-    with TemporaryDirectory(dir=output.parent) as temporary:
-        stage = Path(temporary)/'structures'
-        stage.mkdir()
+    stage = output.parent/('.structures-'+uuid4().hex)
+    stage.mkdir()
+    try:
         if args.action=='read':
             from ..depict import markdown,read_back
             facts = []
@@ -80,6 +81,9 @@ def execute(args):
                 folder.mkdir()
                 result[key] = prepare_3d(job,molecules,records,folder)
         stage.rename(output)
+    except BaseException:
+        shutil.rmtree(stage)
+        raise
     if args.action=='prepare':
         failed = [key for key,item in result.items() if item['selected'] is None]
         if failed:

@@ -1,8 +1,8 @@
 {
   "authored_by": "Claude",
-  "revision": 0,
+  "revision": 1,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot.",
   "default_max_attempts": 3,
   "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
   "recipes": {
@@ -44,6 +44,7 @@
       "lead_selected": true
     },
     "ts_search": {
+      "after_hold": ["wrong_eigenvalues"],
       "source": "named_step",
       "changes": [
         "ts_small",

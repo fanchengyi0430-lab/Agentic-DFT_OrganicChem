@@ -48,9 +48,9 @@ Only the fourth supports a barrier.
 
 Before spending a retry, read the last 20 to 30 optimisation steps. Steady progress that ran out of steps is worth a retry. Oscillation, a stall or drift is not: the starting geometry or the approach is wrong, and the same route will fail the same way.
 
-Record the decision with `dft decide`, with your reason in a file: `retry`, `close`, or, for the site comparison only, `explained-difference`. A retry follows `references/recovery.json`. A job gets three attempts in all unless the plan says otherwise.
+Record the decision with `dft decide`, with your reason in a file: `retry`, `close`, or, for the site comparison only, `explained-difference`. A retry follows the project's pinned recovery table. If a transition-state search is held for the wrong number of negative eigenvalues, revision 1 lets you record a retry with `--recovery-file` naming `ts_search` and the step you chose. A job gets three attempts in all unless the plan says otherwise.
 
-A check that fails for a reason you understand is still a failed check. Record what you found and close the branch. Do not look for a way around it.
+A check that fails for a reason you understand is still a failed check. If no recovery applies, record what you found and close the branch. Do not look for a way around it.
 
 ## Finding a transition state
 
@@ -58,7 +58,7 @@ Work down this ladder. Each rung has a budget in the plan. Keep failed attempts 
 
 1. **Frozen-distance guess.** Build a geometry with the forming and breaking distances set to transition-state-like values, freeze them, optimise the rest, then check for one imaginary mode along those bonds. Start the transition-state optimisation from it. This is the rung that worked in the earlier projects.
 2. **Relaxed scan.** Scan the reactive coordinate. A maximum is a place to look, not a transition state. You name the point, with `dft job select-point`; the tool never picks it.
-3. **Smaller steps.** The recovery table's transition-state route with a smaller step, from an earlier geometry you name.
+3. **Smaller steps.** If the optimisation steps justify another search, record your decision and restart with the smaller-step route from a step with geometry and energy.
 4. **`NoEigenTest`.** Only after rung 3, and only by a second recorded decision.
 5. **A different approach geometry or conformer.**
 

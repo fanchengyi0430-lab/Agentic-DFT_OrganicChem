@@ -16,6 +16,8 @@ class StructureTests(unittest.TestCase):
 
     def test_references_and_schemas(self):
         revisions = {'gates/minimum.json': 2, 'gates/constrained.json': 3, 'pilots/ethylene.json': 1}
+        for name in ('m062x-631gd-6311pgdp-gas', 'm062x-631gd-6311pgdp-gas-tight'):
+            revisions[f'protocols/{name}.json'] = 1
         for name in ('single_point', 'transition_state', 'stereo', 'irc', 'same_minimum'):
             revisions[f'gates/{name}.json'] = 1
         for path in (ROOT / 'references').glob('*/*.json'):

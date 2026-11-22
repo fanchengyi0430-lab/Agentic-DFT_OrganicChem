@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -241,6 +242,7 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(status,1)
         self.assertIn(f'Cannot export conformer {invalid}',json.loads(error.getvalue())['error'])
         self.assertFalse(refused.exists())
+        self.assertEqual(set(self.dir.iterdir()), {req,original,out})
 
     def test_tetrahedral_placement_retains_candidates(self):
         from agentdft.conformers import settings
@@ -266,6 +268,25 @@ class StructureTests(unittest.TestCase):
         self.assertGreaterEqual(len(written),8)
         for path in written:
             self.assertNotIn(b'\r',path.read_bytes(),path.name)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows directory access lists')
+    def test_structure_outputs_inherit_the_parent_acl(self):
+        parent = self.dir.with_name(self.dir.name+'-outputs')
+        parent.mkdir()
+        self.addCleanup(shutil.rmtree,parent)
+        req = self.dir/'request.json'
+        req.write_text(json.dumps(dict(species=[smiles('ethanol','CCO')],preparation=[dict(species='ethanol',count=1)])))
+        (parent/'control').mkdir()
+        for action in ('read','prepare'):
+            with self.subTest(action=action):
+                self.command(action,'--request',req,'--output',parent/action)
+                script = (f"$acl = Get-Acl -LiteralPath '{action}'; "
+                          "$control = Get-Acl -LiteralPath control; "
+                          "$acl.AreAccessRulesProtected; "
+                          "$acl.GetSecurityDescriptorSddlForm('Access') -eq $control.GetSecurityDescriptorSddlForm('Access')")
+                flags = subprocess.check_output(['powershell','-NoProfile','-NonInteractive','-Command',script],
+                                                cwd=parent,text=True).splitlines()
+                self.assertEqual(flags,['False','True'])
 
 
 class OptionalImports(unittest.TestCase):

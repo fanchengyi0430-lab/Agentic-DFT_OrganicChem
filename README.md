@@ -28,7 +28,7 @@ Replace each capitalized ID with the `attempt` value printed by the correspondin
 
 Open `results/report.md` in the project folder. The minimum replays observations from the ethylene pilot. The single-point value is synthetic. The energy table is labelled as awaiting independent review. This example has no reaction barrier. The pilot protocol is ineligible for research projects.
 
-Each job reserves four cores for its full 10-minute limit. After accounting arrives the controller charges the simulated elapsed time. Run `python dft budget --project "../ethylene rehearsal"` to see the spent, reserved and available core-seconds. The two initial reservations total 4,800 core-seconds before site margins under the four-core-hour cap. A settled failure may be retried under the same approval after a lead decision, up to three attempts per task.
+Each job reserves four cores for its full 10-minute limit. After accounting arrives the controller charges the simulated elapsed time. Run `python dft budget --project "../ethylene rehearsal"` to see the spent, reserved and available core-seconds. The two initial reservations total 4,800 core-seconds before site margins under the four-core-hour cap. A settled scheduler-only failure in this pilot may be retried under the same approval after a lead decision, up to three attempts per task.
 
 ## Read and prepare structures
 
@@ -55,7 +55,7 @@ The jobs in the plan name their species, elementary step when applicable, input 
 
 Use `dft next` for ready job IDs and `dft status` for holds, attempts and remaining budget. Each command accepts `--project PROJECT`. Preview the exact input and batch script with `dft job show --job JOB`. Record a due reviewer checkpoint with `dft job review --job JOB --reason-file REASON`. Submit with `dft cluster submit --job JOB`.
 
-A scientific RETRY requires a recorded lead decision. Use `dft decide --project PROJECT --attempt ID --verdict GATE --kind retry --reason-file REASON`. Add `--recovery-file FILE` for a lead-selected recipe, earlier optimization step or changed allocation. The controller checks the next input and resources before recording the decision. Each submission needs a full reservation under the existing cap. [Recovery recipes](references/recovery.json)
+A scientific RETRY requires a recorded lead decision. Use `dft decide --project PROJECT --attempt ID --verdict GATE --kind retry --reason-file REASON`. Add `--recovery-file FILE` for a lead-selected recipe, earlier optimization step or changed allocation. With recovery revision 1, a transition-state HOLD for `wrong_eigenvalues` can be answered with `{"recipe":"ts_search","step":3}`, substituting the step you reviewed. The smaller-step route comes first. A second failure needs a new decision for `NoEigenTest`. The controller checks the next input and resources before recording the decision. Each submission needs a full reservation under the existing cap. [Recovery recipes](references/recovery.json)
 
 ## Return to an interrupted rehearsal
 
@@ -83,38 +83,38 @@ For a project, `python dft diagram --project PROJECT` draws qualified levels and
 
 ## Component status
 
-Offline testing used a folder-backed clock for the rehearsal. For the live paths, a local SSH stand-in launched the real helper with fake Slurm commands, a substitute login-environment probe, the sanitized native minimum log and synthetic single-point and checkpoint outputs. The session tests used a Windows named pipe and real broker processes. A local Bash run exercised success, executable failure and wrong-node placement with substitute Gaussian startup. The single-point job, the report from real data, the large-file notice, a session left idle for long, key-based login and macOS have yet to be exercised on a real site.
+Offline testing used a folder-backed clock for the rehearsal. For the live paths, a local SSH stand-in launched the real helper with fake Slurm commands, a substitute login-environment probe, the sanitized native minimum log and synthetic single-point and checkpoint outputs. The session tests used a Windows named pipe and real broker processes. A local Bash run exercised success, executable failure and wrong-node placement with substitute Gaussian startup. On one real site the general helper has since run minima, single points that read a parent checkpoint, a frozen-distance guess and one held transition-state search, and both reports were built from real data. An IRC, an endpoint minimum, a recorded retry after a held search, the large-file notice, a session left idle for long, key-based login and macOS have yet to be exercised on a real site.
 
 The release requirements are in [revision 2](docs/SPEC.md). The [scaffold boundaries](docs/DEVIATIONS.md) describe the replay and pending release work.
 
 | Component | Status |
 |---|---|
 | Specification, schemas, reference data and examples | implemented, tested offline |
-| Transition-state example (Claisen rearrangement) | plan, read-back and starting structures prepared and rehearsed offline. Not yet run on a cluster |
+| Transition-state example (Claisen rearrangement) | run once on one real Slurm site. Five minima, five single points and the frozen-distance guess passed. The transition state is not yet verified |
 | Agent role instructions (draft revision 1) | written, not yet run anywhere |
 | Bootstrap and platform install scripts | written, not yet run anywhere |
 | Package installation and platform locks | Windows x64 package versions and wheel hashes recorded from one developer environment. Installers, the interpreter and macOS locks are stubs |
 | Ledger | implemented, tested offline |
 | Private site profiles and allocation policy | implemented, tested offline |
-| Gaussian 16 input maker | seven job kinds tested offline against synthetic inputs and historical submitted decks. The ethylene minimum ran on one real Slurm site |
+| Gaussian 16 input maker | seven job kinds tested offline against synthetic inputs and historical submitted decks. Minimum, single-point, frozen-distance and transition-state inputs ran on one real Slurm site |
 | Gaussian 16 reader, geometry extraction and mode displacement | ported and tested offline with native logs and synthetic evidence |
 | Slurm renderer | job script guards, Gaussian 16 C.01 start-up, scratch creation and removal, and completion marker on one real Slurm site |
-| Minimum gate, revision 2 | ported and tested offline against recorded verdicts and the ethylene rehearsal |
+| Minimum gate, revision 2 | ported and tested offline against recorded verdicts and the ethylene rehearsal. Passed six real minima on one site |
 | Site comparison, lead decisions and bounded retries | implemented, tested offline |
-| Single-point gate, revision 1 | ported and tested offline, including rotation and printed-coordinate differences |
-| Constrained gate, revision 3, and same-minimum gate, revision 1 | ported and tested offline against recorded frozen-distance guesses and endpoint identities |
+| Single-point gate, revision 1 | ported and tested offline, including rotation and printed-coordinate differences. Passed six real single points on one site, by coordinates and by parent checkpoint |
+| Constrained gate, revision 3, and same-minimum gate, revision 1 | ported and tested offline against recorded frozen-distance guesses and endpoint identities. The constrained gate passed one real frozen-distance guess |
 | Stereo descriptors, revision 1, geometry windows and log consistency | tested offline with synthetic structures, fitted ring planes and native log evidence |
 | Controller and cost accounting | submission with recorded identity, accounting and settlement on one real Slurm site |
 | Simulated transport | implemented, tested offline |
 | Composite energies, balanced differences and effective barriers | ported and tested against recorded tables from two earlier in-house projects |
-| Single-state and pathway reports | tested offline for qualified states, incomplete paths, lead assessments and cost |
+| Single-state and pathway reports | tested offline for qualified states, incomplete paths, lead assessments and cost. Each was built once from real data |
 | Pilot command-line interface | implemented, tested offline |
 | Watcher and event delivery | tested offline for a single point on a qualified minimum and a preauthorized IRC endpoint optimization |
 | Resume | implemented, tested offline |
 | Scheduler definition generators | implemented, tested offline |
 | Free-energy diagram, SVG and PNG | ported and tested offline with project evidence and a reviewed synthetic table |
 | SSH transport | pinned host key accepted and log, checkpoint and scheduler files collected on one real Slurm site |
-| Remote helper | general input grammar and parent checkpoint copy tested offline. The ethylene version ran under Python 3.9.21 on one real Slurm site |
+| Remote helper | the general version ran under Python 3.9.21 on one real Slurm site, including the parent checkpoint copy. Its status check while a job is queued was repaired afterwards and that repair is tested offline only |
 | Sign-in broker | Windows password prompt exercised on one real Slurm site |
 | Opt-in login methods | stub |
 | Four-core-hour live pilot approval and reporting | implemented, tested offline |
@@ -126,8 +126,8 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | 3D geometry read-back | standalone formatted-checkpoint and Gaussian-log screen tested with recorded and synthetic coordinates |
 | Plan and job graph | tested offline for graph dependencies, conditional successors, checkpoints, budget and attempt limits |
 | Plan approval | cap and digest bound to the supplied confirmation. Research protocol vetting and independent review remain pending |
-| Recovery recipes and transition-state restarts | ported and tested offline with recorded decisions, selected steps and bounded resources |
-| TS gate, revision 1 | ported and tested offline with displacement vectors |
+| Recovery recipes and transition-state restarts | ported and tested offline with recorded decisions, selected steps and bounded resources. The retry after a held transition-state search (recovery table revision 1) is tested offline only |
+| TS gate, revision 1 | ported and tested offline with displacement vectors. It held one real search that Gaussian stopped. No real transition state has passed it yet |
 | IRC gate, revision 1 | ported and tested offline with checkpoint and recomputed starts, paired directions and corrector stops |
 | Relaxed scan and point selection | ported and tested with a native scan, a synthetic off-target point and a lead-selected successor |
 | Spin gate | stub |

@@ -75,7 +75,7 @@ class SimulatedTransport:
             publish(folder / 'parent.chk', (folder.parent / identity['parent_attempt'] / 'output.chk').read_bytes())
         checkpoint_data = encoded({'simulated_attempt': identity['attempt']})
         publish(folder / 'output.chk', checkpoint_data)
-        if 'job_fails' in faults:
+        if 'job_fails' in faults and replay is None:
             data = b' Error termination of simulated Gaussian job.\n'
         publish(folder / 'output.log', data)
         job = dict(identity=identity, scheduler_id='sim-' + uuid4().hex, start=self.now,

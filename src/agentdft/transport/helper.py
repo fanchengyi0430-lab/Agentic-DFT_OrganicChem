@@ -466,17 +466,22 @@ class Helper:
         history = run(['sacct', '-X', '-n', '-P', '--duplicates', '-S', intent['since']] + select
                       + ['--format=' + fields], path)
         missing['scheduler_id'] = job
+        columns = ('job number', 'owner', 'account', 'partition', 'job name', 'working directory')
+        expected = (job, ident['owner'], ident['account'], self.site['partition'], name,
+                    self.site['remote_root'] + '/' + ident['workdir'])
         def matching(text, count):
             rows = []
             for line in text.splitlines():
                 row = line.split('|')
                 if '.' in row[0]:
                     continue
-                if (len(row) != count or not re.fullmatch('[1-9][0-9]*', row[0])
-                        or (job and row[0] != job) or row[1] != ident['owner']
-                        or (ident['account'] and row[2] != ident['account'])
-                        or row[3:6] != [self.site['partition'], name, self.site['remote_root'] + '/' + ident['workdir']]):
-                    raise ValueError('scheduler identity conflict')
+                if len(row) != count:
+                    raise ValueError('unexpected scheduler column count')
+                if not re.fullmatch('[1-9][0-9]*', row[0]):
+                    raise ValueError('invalid scheduler job number')
+                for label, value, actual in zip(columns, expected, row):
+                    if value and value != actual:
+                        raise ValueError('scheduler identity conflict: ' + label)
                 rows.append(row)
             if len(rows) > 1:
                 raise ValueError('ambiguous scheduler identity')
@@ -484,8 +489,9 @@ class Helper:
         active = matching(live, 7)
         records = matching(history, 10)
         if active:
-            if records and records[0][:6] != active[0][:6]:
-                raise ValueError('queue and history disagree')
+            # All other required fields already matched the submitted identity.
+            if records and records[0][0] != active[0][0]:
+                raise ValueError('queue and history disagree on job number')
             if active[0][6] not in TERMINAL:
                 return dict(state=active[0][6], scheduler_id=active[0][0], accounting=None)
         if not records:

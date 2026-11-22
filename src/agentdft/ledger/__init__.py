@@ -33,13 +33,13 @@ CREATE TABLE verdict_refs(attempt TEXT PRIMARY KEY REFERENCES attempts, disposit
  artifact INTEGER NOT NULL REFERENCES artifacts);
 CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT NOT NULL,
  evidence TEXT NOT NULL, decision TEXT NOT NULL, reason TEXT NOT NULL, scope TEXT NOT NULL,
- successor_condition TEXT NOT NULL, supersedes TEXT REFERENCES decisions);
+ successor_condition TEXT NOT NULL, supersedes TEXT REFERENCES decisions, recorded_at TEXT);
 CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
  state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
  acknowledged INTEGER NOT NULL DEFAULT 0);
 {COMPARISONS};
 CREATE INDEX attempts_by_task ON attempts(task);
-PRAGMA user_version=2;
+PRAGMA user_version=3;
 """
 
 
@@ -79,7 +79,13 @@ class Ledger:
                     raise ValueError('ledger migration found broken evidence links')
                 db.execute('PRAGMA user_version=2')
                 db.commit()
-            elif version != 2:
+                version = 2
+            if version == 2:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('ALTER TABLE decisions ADD COLUMN recorded_at TEXT')
+                db.execute('PRAGMA user_version=3')
+                db.commit()
+            elif version != 3:
                 raise ValueError('unknown project ledger version')
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')
@@ -136,7 +142,7 @@ class Ledger:
 
     def decision(self, db, actor, question, evidence, answer, reason, scope, successor):
         key = uuid4().hex
-        db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,NULL)',
+        db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,NULL,CURRENT_TIMESTAMP)',
                    (key, actor, question, json.dumps(evidence), answer, reason, scope, successor))
         return key
 

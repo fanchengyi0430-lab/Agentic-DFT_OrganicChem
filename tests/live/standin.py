@@ -28,7 +28,7 @@ def scheduler(argv):
             return 1
         identity = json.loads((cwd / 'intent.json').read_bytes())['identity']
         number = str(65000 + len(list(root.glob('jobs/*/intent.json'))))
-        record = dict(job=number, owner=identity['owner'], partition='demo-cpu', name=argv[2].split('=')[1],
+        record = dict(job=number, owner=identity['owner'], account=identity['account'], partition='demo-cpu', name=argv[2].split('=')[1],
                       path=root.as_posix().removeprefix(root.drive) + '/' + identity['workdir'], state='RUNNING')
         (cwd / 'fake.json').write_text(json.dumps(record), encoding='utf-8')
         with (root / 'submissions').open('a') as f:
@@ -57,7 +57,8 @@ def scheduler(argv):
             row['state'] = 'CANCELLED'
             path.write_text(json.dumps(row), encoding='utf-8')
         else:
-            fields = [row['job'], row['owner'], 'site-default', row['partition'], row['name'], row['path'], row['state']]
+            account = row['account'] or ('(null)' if mode == 'squeue' else '')
+            fields = [row['job'], row['owner'], account, row['partition'], row['name'], row['path'], row['state']]
             if mode == 'sacct':
                 fields.extend(['3' if row['state'] == 'CANCELLED' else '4', '' if (root/'missing').exists() else '18', '0:0'])
                 print('|'.join(fields))

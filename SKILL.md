@@ -27,4 +27,4 @@ This repository lets one agent, Claude Code or Codex, run a computed reaction pa
 
 ## What exists today
 
-`README.md` has the status table. The rule files, protocols and these instructions are drafts awaiting review by a computational chemist. One real Slurm site has run the ethylene pilot. CDXML drawings and SMILES can be read, redrawn for the user and turned into force-field starting shapes. The transition-state example in `examples/ts-pilot/` is prepared and has not yet run on a cluster.
+`README.md` has the status table. The rule files, protocols and these instructions are drafts awaiting review by a computational chemist. One real Slurm site has run the ethylene pilot. CDXML drawings and SMILES can be read, redrawn for the user and turned into force-field starting shapes. The transition-state example in `examples/ts-pilot/` has run once on a real cluster: its minima, single points and frozen-distance guess passed, and its transition state is not yet verified.

@@ -5,7 +5,7 @@ from uuid import UUID, uuid4, uuid5
 
 from ..codes.gaussian16.parser import parse
 from ..codes.gaussian16.inputs import endpoint_rows, final_input_rows, job_roles, make_input, route_for, xyz_rows
-from ..gates import compare, evaluate, verdict
+from ..gates import compare, evaluate, gaussian_diagnostics, verdict
 from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
 from .recovery import recover
@@ -196,13 +196,17 @@ class Controller:
         title = 'Ethylene pilot ' + key if self.plan.get('pilot') == 'ethylene' else 'DFT ' + key
         from_file = source['type'] == 'file'
         attempts = self._attempts(db, key)
-        previous_deck = None
+        data = None
         if attempts and count:
             last = attempts[-1]
             lead = self._lead(db, last['id'], GATES[job['kind']])
             if lead and lead['decision'] == 'retry':
                 gate, fingerprint = self._verdict(db, last['id'], GATES[job['kind']])
-                if gate['disposition'] == 'RETRY':
+                previous = self.root / 'runs' / last['id']
+                prior = self.ledger.verified(db, previous / 'input.gjf')
+                identity = json.loads(last['identity'])
+                if gate['disposition'] == 'RETRY' or any(isinstance(item, dict) and 'recovery' in item
+                                                         for item in json.loads(lead['evidence'])):
                     actions = []
                     for row in attempts:
                         decision = self._lead(db, row['id'], GATES[job['kind']])
@@ -212,37 +216,36 @@ class Controller:
                     if not actions or fingerprint not in json.loads(lead['evidence']):
                         raise ValueError('retry has no bound recovery decision')
                     action = actions[-1]
-                    previous = self.root / 'runs' / last['id']
                     earlier = action.get('source_attempt', last['id'])
                     if earlier not in [a['id'] for a in attempts]:
                         raise ValueError('geometry source must be an attempt of this job')
                     raw = self.ledger.verified(db, self.root / 'runs' / earlier / 'output.log')
-                    prior = self.ledger.verified(db, previous / 'input.gjf').decode('ascii')
-                    route = next(line for line in prior.splitlines() if line.startswith('#'))
+                    lines = prior.decode('ascii').splitlines(keepends=True)
+                    route = next(line.rstrip('\r\n') for line in lines if line.startswith('#'))
                     recovery = json.loads(self.ledger.verified(db, self.root / 'plan/recovery.json'))
-                    identity = json.loads(last['identity'])
                     route, rows, resources = recover(recovery, job, gate, action,
                         [item['recipe'] for item in actions[:-1]], raw, route, rows,
                         identity.get('resources', resources), job.get('resource_ceiling', resources))
                     if recovery['recipes'][action['recipe']]['source'] == 'plan':
-                        previous_deck = prior
+                        # Resource-only decisions retain the geometry and route of the failed attempt.
+                        for i, line in enumerate(lines):
+                            if line.startswith('%nprocshared='):
+                                lines[i] = '%%nprocshared=%d\n' % resources['cores']
+                            if line.startswith('%mem='):
+                                lines[i] = '%%mem=%dGB\n' % resources['gaussian_gb']
+                        data = ''.join(lines).encode('ascii')
                     else:
                         from_file = False
-        if previous_deck is None:
+                else:
+                    # A scheduler-only ethylene repeat uses the submitted input and allocation.
+                    data = prior
+                    resources = identity.get('resources', resources)
+        if data is None:
             limits = None
             if job['kind'].startswith('constrained'):
                 limits = json.loads(self.ledger.verified(db, self.root / 'plan/geometry-preparation.json'))
             data = make_input(job, self.plan, self.protocol, roles=roles, rows=rows, resources=resources,
                               from_file=from_file, route=route, title=title, limits=limits)
-        else:
-            # Resource-only decisions retain the precise geometry and route of the failed attempt.
-            lines = previous_deck.splitlines(keepends=True)
-            for i, line in enumerate(lines):
-                if line.startswith('%nprocshared='):
-                    lines[i] = '%%nprocshared=%d\n' % resources['cores']
-                if line.startswith('%mem='):
-                    lines[i] = '%%mem=%dGB\n' % resources['gaussian_gb']
-            data = ''.join(lines).encode('ascii')
         package = {'input.gjf': data, 'job.slurm': slurm(self.site, resources, attempt if self.live else None)}
         return attempt, parent, parent_hash, resources, package
 
@@ -382,33 +385,27 @@ class Controller:
                     reason_code.startswith('pilot_difference_') for reason_code in checked['reasons']):
                 raise ValueError('no measured difference outside tolerance to explain')
             evidence = [fingerprint]
-            if kind == 'retry':
+            # Project initialization reserves the ethylene pilot ID for the bundled plan.
+            scheduler_repeat = (self.plan.get('pilot') == 'ethylene' and checked['disposition'] == 'HOLD'
+                                and recovery is None and checked['reasons']
+                                and all(code.startswith('scheduler_') for code in checked['reasons']))
+            if kind == 'retry' and not scheduler_repeat:
+                if recovery is not None and not isinstance(recovery, dict):
+                    raise ValueError('recovery selection must be a JSON object')
+                choice = dict(recovery or {})
                 if checked['disposition'] == 'RETRY':
-                    if recovery is not None and not isinstance(recovery, dict):
-                        raise ValueError('recovery selection must be a JSON object')
-                    choice = dict(recovery or {})
                     choice.setdefault('recipe', checked['retry_code'])
-                    recipe_file = self.root / 'plan/recovery.json'
-                    if ('jobs' not in self.plan and self.plan.get('pilot') == 'ethylene'
-                            and not db.execute('SELECT 1 FROM artifacts WHERE path=?', ('plan/recovery.json',)).fetchone()):
-                        # Older ethylene projects predate the recovery table. Pin it at the first lead decision.
-                        publish(recipe_file, (DATA / 'references/recovery.json').read_bytes())
-                        self.ledger.artifact(db, recipe_file, 'recovery-rules', archive=True)
-                    recipe_bytes = self.ledger.verified(db, recipe_file)
-                    evidence.append(digest(recipe_bytes))
-                    table = json.loads(recipe_bytes)
-                    recipe = table['recipes'].get(choice['recipe'])
-                    if (not recipe or set(choice) - {'recipe','step','source_attempt','resources'} or
-                            (choice['recipe'] != checked['retry_code'] and not recipe.get('lead_selected'))):
-                        raise ValueError('unsupported recovery selection')
-                    if recipe.get('new_resources_required') and not choice.get('resources'):
-                        raise ValueError('record new resources with the retry decision')
-                    if choice['recipe'] == 'ts_search' and type(choice.get('step')) != int:
-                        raise ValueError('record the selected optimization step')
-                    evidence.append({'recovery': choice})
-                elif (self.plan.get('pilot') != 'ethylene' or recovery or
-                      not any(code.startswith('scheduler_') for code in checked['reasons'])):
-                    raise ValueError('a recovery recipe requires a RETRY verdict')
+                elif checked['disposition'] != 'HOLD' or not choice.get('recipe'):
+                    raise ValueError('retry requires a RETRY verdict or an eligible recipe for a HOLD')
+                if not isinstance(choice['recipe'], str) or set(choice) - {'recipe','step','source_attempt','resources'}:
+                    raise ValueError('unsupported recovery selection')
+                recipe_file = self.root / 'plan/recovery.json'
+                if ('jobs' not in self.plan and self.plan.get('pilot') == 'ethylene'
+                        and not db.execute('SELECT 1 FROM artifacts WHERE path=?', ('plan/recovery.json',)).fetchone()):
+                    # Older ethylene projects predate the recovery table. Pin it at the first lead decision.
+                    publish(recipe_file, (DATA / 'references/recovery.json').read_bytes())
+                    self.ledger.artifact(db, recipe_file, 'recovery-rules', archive=True)
+                evidence.extend([digest(self.ledger.verified(db, recipe_file)), {'recovery': choice}])
             for item in db.execute("""SELECT path FROM artifacts WHERE attempt=?
                       AND role IN ('raw-output','remote-inventory','scheduler-accounting','rendered-input')
                       AND path NOT LIKE '%.chk' ORDER BY id""", (attempt,)):
@@ -427,14 +424,18 @@ class Controller:
                 successor = {'retry': 'settled predecessor, attempt limit and full reservation',
                              'close': 'branch closed', 'explained-difference': 'minimum must pass'}[kind]
                 key = self.ledger.decision(db, 'lead', 'Review ' + gate, evidence, kind, reason, attempt, successor)
-                if kind == 'retry' and checked['disposition'] == 'RETRY':
+                if kind == 'retry' and not scheduler_repeat:
                     task = db.execute('SELECT task FROM attempts WHERE id=?', (attempt,)).fetchone()[0]
                     attempts = self._attempts(db, task)
                     if attempts[-1]['id'] != attempt:
                         raise ValueError('retry requires the latest attempt of the job')
                     # A bad step, missing source or impossible allocation rolls back the decision.
                     _, _, _, resources, _ = self._package(db, task, len(attempts))
-                    allocation(self.site, resources)
+                    cores, seconds = allocation(self.site, resources)
+                    if checked['disposition'] == 'HOLD':
+                        self._retry_allowed(db, attempts[-1], len(attempts), gate)
+                        if cores * seconds > self.ledger.budget(db)['remaining']:
+                            raise ValueError('full reservation exceeds cap')
         return dict(decision=key, attempt=attempt, verdict=gate, kind=kind, **self._acceptance(attempt))
 
     def pilot_result(self, db, attempt):
@@ -593,7 +594,8 @@ class Controller:
                 if checked['disposition'] == 'PASS' and job.get('same_as'):
                     self._reference_identity(db, row['task'], raw, checked, rules)
                 if state != 'COMPLETED' and checked['disposition'] != 'RETRY' and not (kind == 'irc' and checked['disposition'] == 'PASS'):
-                    checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
+                    reasons = ['scheduler_' + state.lower(), *(e['code'] for e in gaussian_diagnostics(checked))]
+                    checked = dict(verdict(kind, 'HOLD', list(dict.fromkeys(reasons))),
                                    checks=checked['checks'])
             else:
                 checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
