@@ -1,0 +1,83 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects",
+  "default_max_attempts": 3,
+  "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
+  "recipes": {
+    "max_steps": {
+      "source": "last",
+      "changes": []
+    },
+    "internal_coordinates": {
+      "source": "last",
+      "changes": [
+        "same",
+        "cartesian"
+      ]
+    },
+    "scf_failure": {
+      "source": "last",
+      "changes": [
+        "scf_xqc"
+      ]
+    },
+    "incomplete": {
+      "source": "last",
+      "changes": []
+    },
+    "freq_recheck": {
+      "source": "last",
+      "changes": []
+    },
+    "small_imaginary": {
+      "source": "displace",
+      "changes": [],
+      "displacement_angstrom": 0.1
+    },
+    "oscillating": {
+      "source": "lowest",
+      "changes": [
+        "recalc_fc"
+      ],
+      "lead_selected": true
+    },
+    "ts_search": {
+      "source": "named_step",
+      "changes": [
+        "ts_small",
+        "ts_noeigen"
+      ],
+      "lead_selected": true
+    },
+    "irc_direction": {
+      "source": "checkpoint",
+      "changes": [
+        "one_direction",
+        "short_direction"
+      ]
+    },
+    "memory": {
+      "source": "plan",
+      "changes": [],
+      "new_resources_required": true
+    },
+    "disk": {
+      "source": "plan",
+      "changes": [],
+      "new_resources_required": true
+    }
+  },
+  "routes": {
+    "cartesian": "Cartesian",
+    "scf_xqc": "SCF=(Tight,XQC,MaxCycle=512)",
+    "recalc_fc": "RecalcFC=20",
+    "ts_small": "Opt=(TS,Tight,CalcFC,MaxCycles=240,MaxStep=10)",
+    "ts_noeigen": "Opt=(TS,Tight,CalcFC,NoEigenTest,MaxCycles=240,MaxStep=10)",
+    "short_direction": {
+      "StepSize": 5,
+      "MaxPoints": 40
+    }
+  }
+}

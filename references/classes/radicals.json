@@ -1,0 +1,8 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "id": "radicals",
+  "description": "Radicals and open-shell chemistry are planned. The release test is 5-hexenyl radical ring closure.",
+  "status": "planned"
+}

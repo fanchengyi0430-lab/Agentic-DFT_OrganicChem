@@ -1,0 +1,21 @@
+{
+  "id": "irc",
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "carried over from both tools",
+  "end": "normal or a corrector stop measured at the last completed point",
+  "min_completed_points": 10,
+  "max_start_difference_hartree": 2e-06,
+  "min_drop_kcal_mol": 1,
+  "min_main_change_angstrom": 0.2,
+  "atom_order": "unchanged",
+  "sides": "opposite main-pair changes and consistent planned sense for all pairs, possibly across attempts",
+  "ambiguous": "HOLD",
+  "identity": "optimize each endpoint and compare the qualified minimum with the intended state",
+  "max_start_difference_angstrom": 0.002,
+  "start_geometry": "compare the first printed IRC geometry, including checkpoint coordinates before the predictor, to the final transition-state geometry over all interatomic distances",
+  "checkpoint_energy": "compare to final transition-state SCF only when printed",
+  "drop_reference": "checkpoint energy if printed, otherwise first IRC SCF",
+  "archive_exception": "An IRC direction may lack a final archive if Gaussian marks it unarchivable or it ends in a permitted corrector stop. Check any available archive."
+}

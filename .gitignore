@@ -1,0 +1,52 @@
+# Local settings and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.ppk
+.ssh/
+.aws/
+*assword*
+secrets/
+profiles/*
+!profiles/site.template.toml
+site.toml
+*.private.toml
+# Research outputs and scratch
+projects/
+inputs/
+runs/
+archive/
+results/
+*.sqlite*
+*.db
+*.chk
+*.fchk
+.sim/
+.watch.lock
+reviews/
+**/plan/*.json
+**/plan/rules/
+**/gates/*.json
+!references/gates/*.json
+*.cdxml
+*.cdx
+*.gjf
+*.xyz
+!examples/ethylene/ethylene.xyz
+!examples/ts-pilot/**/*.xyz
+*.log
+.test-tmp/
+# Private regression data that must never be committed: role maps and paths for
+# real, unpublished calculations kept on the developer's own computer.
+private-fixtures/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+build/
+dist/
+*.egg-info/
+.DS_Store

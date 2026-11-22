@@ -1,0 +1,255 @@
+{
+  "species": [
+    {
+      "id": "ave",
+      "name": "allyl vinyl ether",
+      "role": "reactant",
+      "origin": "user-described",
+      "contributor": "user",
+      "source": "C=COCC=C",
+      "atoms": [
+        "C",
+        "C",
+        "O",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          4,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          5,
+          12
+        ],
+        [
+          6,
+          13
+        ],
+        [
+          6,
+          14
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false
+    },
+    {
+      "id": "pent",
+      "name": "4-pentenal",
+      "role": "product",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": "C(C=O)CC=C",
+      "atoms": [
+        "C",
+        "C",
+        "O",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          6,
+          5
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          6,
+          13
+        ],
+        [
+          6,
+          14
+        ],
+        [
+          5,
+          12
+        ],
+        [
+          4,
+          10
+        ],
+        [
+          4,
+          11
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false
+    }
+  ],
+  "reaction_changes": [
+    {
+      "step": "claisen",
+      "bond_changes": [
+        {
+          "maps": [
+            1,
+            2
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            1,
+            6
+          ],
+          "from_order": 0.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            2,
+            3
+          ],
+          "from_order": 1.0,
+          "to_order": 2.0
+        },
+        {
+          "maps": [
+            3,
+            4
+          ],
+          "from_order": 1.0,
+          "to_order": 0.0
+        },
+        {
+          "maps": [
+            4,
+            5
+          ],
+          "from_order": 1.0,
+          "to_order": 2.0
+        },
+        {
+          "maps": [
+            5,
+            6
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        }
+      ]
+    }
+  ]
+}

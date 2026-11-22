@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "step.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reactants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "species_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coefficient": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "species_id",
+          "coefficient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "species_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coefficient": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "species_id",
+          "coefficient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "forming": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "breaking": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "guides": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "rungs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_limit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "core_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name",
+          "attempt_limit",
+          "core_seconds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reactant": {
+      "type": "string",
+      "minLength": 1
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ts": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ts_sought": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "reactants",
+    "products",
+    "paths",
+    "forming",
+    "breaking",
+    "guides",
+    "rungs"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,208 @@
+"""JSON command interface, shared by the source launcher and installed dft."""
+import argparse
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+from .controller import Controller
+from .io import SIM_SITE
+from .project import initialize, approve
+from .site.onboarding import onboard, named
+from .transport.ssh import SshTransport
+from .report import write
+from .site import load
+from .transport.simulated import FAULTS
+from .watch import acknowledge, tick
+from .watch.definitions import generate
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError(message)
+
+
+def parser():
+    top = Parser(prog='dft')
+    commands = top.add_subparsers(dest='command', required=True)
+
+    from .intake.commands import add_commands
+    add_commands(commands)
+
+    def action(group, name):
+        p = group.add_parser(name)
+        p.add_argument('--project', type=Path, default=Path('.'))
+        return p
+
+    project = commands.add_parser('project').add_subparsers(dest='action', required=True)
+    init = action(project, 'init')
+    init.add_argument('--replay-dir', type=Path)
+    init.add_argument('--plan', type=Path, dest='plan_file')
+    init.add_argument('--site', help='private site alias or rehearsal TOML path')
+    init.add_argument('--large-file-bytes', type=int)
+    init.add_argument('--no-archive-raw', action='store_true')
+    init.add_argument('--cap-core-seconds', type=int)
+    site = commands.add_parser('site').add_subparsers(dest='action', required=True)
+    setup = site.add_parser('onboard')
+    setup.add_argument('--site', required=True)
+    setup.add_argument('--file', required=True, type=Path)
+    plan = commands.add_parser('plan').add_subparsers(dest='action', required=True)
+    consent = action(plan, 'approve')
+    consent.add_argument('--user-confirmation-file', required=True, type=Path)
+    consent.add_argument('--cap-core-hours', type=float, required=True)
+    site.add_parser('validate').add_argument('--file', required=True, type=Path)
+    sessions = commands.add_parser('session').add_subparsers(dest='action', required=True)
+    for name in ('open', 'status', 'close'):
+        sessions.add_parser(name).add_argument('--site', required=True)
+    cluster = commands.add_parser('cluster').add_subparsers(dest='action', required=True)
+    action(cluster, 'preflight').add_argument('--site')
+    sub = action(cluster, 'submit')
+    sub.add_argument('--task', '--job', required=True)
+    sub.add_argument('--fault', action='append', choices=sorted(FAULTS), default=[])
+    for name in ('status', 'collect', 'cancel'):
+        p = action(cluster, name)
+        p.add_argument('--attempt', required=True)
+        if name == 'cancel':
+            p.add_argument('--reason', required=True)
+    sim = commands.add_parser('sim').add_subparsers(dest='action', required=True)
+    action(sim, 'advance').add_argument('--seconds', type=int, required=True)
+    decide = action(commands, 'decide')
+    decide.add_argument('--recovery-file', type=Path, help='recipe, named step or changed resources as JSON')
+    decide.add_argument('--attempt', required=True)
+    decide.add_argument('--verdict', required=True, choices=['minimum', 'single_point', 'constrained','transition_state','irc','scan','comparison'])
+    decide.add_argument('--kind', required=True, choices=['retry', 'close', 'explained-difference'])
+    decide.add_argument('--reason-file', required=True, type=Path)
+    action(commands, 'next')
+    action(commands, 'status')
+    jobs = commands.add_parser('job').add_subparsers(dest='action', required=True)
+    action(jobs, 'show').add_argument('--job', required=True)
+    review = action(jobs, 'review')
+    review.add_argument('--job', required=True)
+    review.add_argument('--reason-file', type=Path, required=True)
+    assess = action(jobs, 'assess')
+    assess.add_argument('--step', required=True)
+    assess.add_argument('--reason-file', type=Path, required=True)
+    select = action(jobs, 'select-point')
+    select.add_argument('--job', required=True)
+    select.add_argument('--point', type=int, required=True)
+    select.add_argument('--reason-file', type=Path, required=True)
+    action(commands, 'energies')
+    action(commands, 'report')
+    diagram = commands.add_parser('diagram')
+    source = diagram.add_mutually_exclusive_group(required=True)
+    source.add_argument('--project', type=Path)
+    source.add_argument('--table', type=Path)
+    diagram.add_argument('--output', type=Path)
+    action(commands, 'budget')
+    action(commands, 'resume')
+    watch = commands.add_parser('watch').add_subparsers(dest='action', required=True)
+    action(watch, 'tick').add_argument('--wake-argv', type=Path)
+    ack = action(watch, 'ack')
+    ack.add_argument('--event', type=int, action='append', required=True)
+    ack.add_argument('--token', required=True)
+    ack.add_argument('--handoff', required=True)
+    defs = action(watch, 'definitions')
+    defs.add_argument('--output', type=Path, required=True)
+    defs.add_argument('--executable', type=Path, required=True)
+    defs.add_argument('--prefix', action='append', default=[])
+    defs.add_argument('--wake-argv', type=Path)
+    return top
+
+
+def dispatch(a):
+    if a.command == 'structures':
+        from .intake.commands import execute
+        return execute(a)
+    if a.command == 'session':
+        from .session import manage, open_broker
+        site = named(a.site)
+        return open_broker(site) if a.action == 'open' else manage(site, a.action)
+    if a.command == 'diagram':
+        from .energy.diagram import render
+        if a.table:
+            if not a.output:
+                raise ValueError('an external table requires an output filename')
+            return render(json.loads(a.table.read_bytes()), a.output)
+        from .energy.pathway import project_table
+        ctrl = Controller(a.project)
+        with ctrl.ledger.transaction() as db:
+            table = project_table(ctrl, db)
+            return render(table, a.output or ctrl.root/'results/profile', from_project=True)
+    if a.command == 'project':
+        if a.site and not Path(a.site).is_file():
+            return initialize(a.project, cap=a.cap_core_seconds, site_name=a.site,
+                              large_file_bytes=a.large_file_bytes, archive_raw=not a.no_archive_raw, plan_path=a.plan_file, replay_dir=a.replay_dir)
+        return initialize(a.project, a.site or SIM_SITE, a.cap_core_seconds,
+                          large_file_bytes=a.large_file_bytes, archive_raw=not a.no_archive_raw, plan_path=a.plan_file, replay_dir=a.replay_dir)
+    if a.command == 'site':
+        if a.action == 'onboard':
+            return onboard(a.site, a.file)
+        return {'site': load(a.file)['id'], 'valid': True}
+    if a.command == 'cluster' and a.action == 'preflight' and a.site:
+        return SshTransport(named(a.site)).preflight()
+    ctrl = Controller(a.project)
+    if a.command in ('next', 'status'):
+        return ctrl.job_status(a.command == 'next')
+    if a.command == 'job':
+        if a.action == 'show':
+            return ctrl.show_job(a.job)
+        if a.action == 'assess':
+            reason = a.reason_file.read_text(encoding='utf-8-sig').strip()
+            if not reason or a.step not in [s['id'] for s in ctrl.plan['steps']]:
+                raise ValueError('a planned step and written assessment are required')
+            with ctrl.ledger.transaction() as db:
+                from .energy.pathway import project_table
+                table = project_table(ctrl, db)
+                if not any(s['id'] == a.step and s['status']=='unresolved' for s in table['steps']):
+                    raise ValueError('assessment requires an unresolved step')
+                decision = ctrl.ledger.decision(db, 'lead', 'Assess unresolved step',
+                    [ctrl.plan['id']], 'assess', reason, a.step, 'review on new evidence')
+            return {'decision':decision}
+        if a.action == 'select-point':
+            return ctrl.select_scan_point(a.job, a.point, a.reason_file.read_text(encoding='utf-8-sig'))
+        return ctrl.review_checkpoint(a.job, a.reason_file.read_text(encoding='utf-8-sig'))
+    if a.command == 'plan':
+        return approve(ctrl, a.user_confirmation_file, a.cap_core_hours)
+    if a.command == 'resume':
+        return tick(ctrl, inbox=True)
+    if a.command == 'watch':
+        if a.action == 'ack':
+            return acknowledge(ctrl, a.event, a.token, a.handoff)
+        if a.action == 'definitions':
+            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv)
+        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None)
+    if a.command == 'sim':
+        if ctrl.live:
+            raise ValueError('simulation clock requires simulator')
+        return {'clock_seconds': ctrl.transport.advance(a.seconds)}
+    if a.command == 'decide':
+        return ctrl.decide(a.attempt, a.verdict, a.kind, a.reason_file.read_text(encoding='utf-8-sig'),
+                           json.loads(a.recovery_file.read_bytes()) if a.recovery_file else None)
+    if a.command == 'energies':
+        from .energy.pathway import export
+        return export(ctrl)
+    if a.command == 'report':
+        return write(ctrl)
+    if a.command == 'budget':
+        return ctrl.budget()
+    if a.action == 'preflight':
+        return ctrl.preflight()
+    if a.action == 'submit':
+        return ctrl.submit(a.task, faults=a.fault)
+    if a.action == 'cancel':
+        return ctrl.cancel(a.attempt, a.reason)
+    return ctrl.poll(a.attempt)
+
+
+def main(argv=None):
+    try:
+        result = dispatch(parser().parse_args(argv))
+        escalations = [r['escalation'] for r in [result, *result.get('observations', [])] if 'escalation' in r]
+        if escalations:
+            print(json.dumps({'schema': 1, 'ok': False, 'error': escalations[0], 'result': result}))
+            return 1
+        print(json.dumps({'schema': 1, 'ok': True, 'result': result}))
+        return 0
+    except (OSError, ValueError, KeyError, ImportError, sqlite3.Error, NotImplementedError) as exc:
+        print(json.dumps({'schema': 1, 'ok': False, 'error': str(exc)}))
+        return 1

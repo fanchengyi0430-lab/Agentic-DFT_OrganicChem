@@ -1,0 +1,699 @@
+"""Admit, reconcile and account for approved plan jobs."""
+import json
+import sys
+from uuid import UUID, uuid4, uuid5
+
+from ..codes.gaussian16.parser import parse
+from ..codes.gaussian16.inputs import endpoint_rows, final_input_rows, job_roles, make_input, route_for, xyz_rows
+from ..gates import compare, evaluate, verdict
+from ..graph import compile_graph, readiness, GATES
+from ..io import DATA, digest, encoded, publish
+from .recovery import recover
+from ..ledger import Ledger
+from ..notices import large_files
+from ..schedulers.slurm import render as slurm
+from ..site import allocation, load
+from ..site.onboarding import mark_passed, matches_binding, named
+from ..transport.ssh import AccessError, SshTransport
+from ..transport.helper import bill_seconds
+from ..ledger.locking import writer
+import time
+from ..transport.simulated import FAULTS, SimulatedTransport
+
+TERMINAL = ('COMPLETED', 'FAILED', 'CANCELLED')
+
+
+class Controller:
+    def __init__(self, root):
+        self.ledger = Ledger(root)
+        self.root = self.ledger.root
+        with self.ledger.transaction() as db:
+            self.project = db.execute('SELECT id FROM project').fetchone()[0]
+            self.plan = json.loads(self.ledger.verified(db, self.root / 'plan/plan.json'))
+            self.protocol = json.loads(self.ledger.verified(db, self.root / 'plan/protocol.json'))
+            self.jobs = compile_graph(self.plan)
+            self.live = 'site' in self.plan
+            if self.live:
+                ref = self.plan['site']
+                self.site = named(ref['id'])
+                if not matches_binding(self.site, ref['policy_sha256']):
+                    raise ValueError('site policy changed since project initialization')
+                self.transport = SshTransport(self.site, self.root)
+            else:
+                path = self.root / '.sim/site.toml'
+                self.ledger.verified(db, path)
+                self.site = load(path)
+                self.transport = SimulatedTransport(self.root / '.sim', self.project, self.site)
+
+    def escalate(self, exc, attempt=None):
+        with self.ledger.transaction() as db:
+            self.ledger.decision(db, 'controller', 'Restore cluster access', [attempt] if attempt else [],
+                                 'escalate', str(exc), attempt or self.project, 'restore access and reconcile')
+        return dict(state='ACCESS_REQUIRED', escalation=str(exc), attempt=attempt)
+
+    def preflight(self):
+        try:
+            return self.transport.preflight()
+        except AccessError as exc:
+            return self.escalate(exc)
+
+    def budget(self):
+        with self.ledger.transaction() as db:
+            return self.ledger.budget(db)
+
+    def _records(self, db):
+        records = {}
+        for row in db.execute('SELECT * FROM attempts ORDER BY rowid'):
+            record = records.setdefault(row['task'], {'count': 0})
+            record['count'] += 1
+            record.update(attempt=row['id'], state=row['state'], passed=False, retry=False,
+                          resources=json.loads(row['identity']).get('resources', self.plan['resources']))
+            ref = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (row['id'],)).fetchone()
+            if ref:
+                kind = GATES[self.jobs[row['task']]['kind']]
+                gate, fingerprint = self._verdict(db, row['id'], kind)
+                decision = self._lead(db, row['id'], kind)
+                record.update(disposition=gate['disposition'], measurements=gate['measurements'],
+                              closed=bool(decision and decision['decision'] == 'close'),
+                              passed=gate['disposition'] == 'PASS' and bool(row['collected']),
+                              retry=bool(decision and decision['decision'] == 'retry' and
+                                         fingerprint in json.loads(decision['evidence']) and row['spent'] is not None))
+                if record['retry']:
+                    for item in json.loads(decision['evidence']):
+                        if isinstance(item, dict) and 'recovery' in item:
+                            record['resources'].update(item['recovery'].get('resources', {}))
+            else:
+                record.pop('disposition', None)
+                record.pop('measurements', None)
+        return records
+
+    def _job_states(self, db, records=None):
+        if records is None:
+            records = self._records(db)
+        reviews = {r[0] for r in db.execute("SELECT scope FROM decisions WHERE actor='reviewer' AND decision='proceed' AND question='Job checkpoint'")}
+        remaining = self.ledger.budget(db)['remaining']
+        states = {}
+        for key, job in self.jobs.items():
+            resources = records.get(key, {}).get('resources', job.get('resources', self.plan['resources']))
+            cores, seconds = allocation(self.site, resources)
+            states[key] = readiness(self.jobs, key, records, reviews, remaining, cores * seconds)
+            if states[key] == 'ready' and job['input']['type'] == 'scan_point':
+                if not self._scan_choice(db, key, records[job['parent']]['attempt']):
+                    states[key] = 'waiting for the lead to select a scan point'
+        return states
+
+    def _scan_choice(self, db, job, parent):
+        choices = db.execute("SELECT evidence FROM decisions WHERE actor='lead' AND scope=? "
+                             "AND question='Select scan point' ORDER BY rowid DESC", (job,))
+        for row in choices:
+            attempt, digest, point = json.loads(row[0])
+            if attempt == parent:
+                _, fingerprint = self._verdict(db, parent, 'scan')
+                if digest != fingerprint:
+                    raise ValueError('scan point selection refers to different gate evidence')
+                return point
+
+    def select_scan_point(self, job, point, reason):
+        definition = self.jobs[job]
+        if definition['input']['type'] != 'scan_point' or not reason.strip():
+            raise ValueError('a planned scan successor and written reason are required')
+        with self.ledger.transaction() as db:
+            parent = self._records(db).get(definition['parent'], {})
+            if not parent.get('passed'):
+                raise ValueError('scan must pass before selection')
+            attempt = parent['attempt']
+            gate, fingerprint = self._verdict(db, attempt, 'scan')
+            if point not in [p['number'] for p in gate['measurements']['scan_points']]:
+                raise ValueError('unknown scan point')
+            previous = self._scan_choice(db, job, attempt)
+            if previous and previous != point:
+                raise ValueError('a scan point is already bound to this job')
+            if not previous:
+                self.ledger.decision(db, 'lead', 'Select scan point', [attempt, fingerprint, point],
+                                     'select', reason, job, 'qualified scan geometry')
+        return dict(job=job, point=point, attempt=attempt)
+
+    def job_status(self, ready_only=False):
+        with self.ledger.transaction() as db:
+            records = self._records(db)
+            states = self._job_states(db, records)
+            if ready_only:
+                return {'ready': [key for key, state in states.items() if state == 'ready']}
+            return {'jobs': states, 'budget': self.ledger.budget(db),
+                    'attempts': {key: {k: record[k] for k in ('count', 'attempt', 'state', 'disposition') if k in record}
+                                 for key, record in records.items()}}
+
+    def review_checkpoint(self, job, reason):
+        if not self.jobs[job].get('reviewer_checkpoint') or not reason.strip():
+            raise ValueError('planned reviewer checkpoint and reason required')
+        with self.ledger.transaction() as db:
+            if self._job_states(db)[job] != 'waiting for reviewer checkpoint':
+                raise ValueError('checkpoint is not due')
+            decision = self.ledger.decision(db, 'reviewer', 'Job checkpoint',
+                [digest(self.ledger.verified(db, self.root / 'plan/plan.json'))], 'proceed', reason, job, 'parent qualified')
+        return {'decision': decision}
+
+    @staticmethod
+    def _attempts(db, task):
+        return db.execute('SELECT * FROM attempts WHERE task=? ORDER BY rowid', (task,)).fetchall()
+
+    def _package(self, db, key, count):
+        job = self.jobs[key]
+        resources = job.get('resources', self.plan['resources'])
+        parent = parent_hash = None
+        parent_raw = b''
+        parent_gate = {}
+        if job.get('parent'):
+            parent_job = job['parent']
+            row = db.execute("""SELECT a.id FROM attempts a JOIN verdict_refs v ON v.attempt=a.id
+                    WHERE a.task=? AND v.disposition='PASS' AND a.collected=1 ORDER BY a.rowid DESC LIMIT 1""",
+                    (parent_job,)).fetchone()
+            if not row:
+                raise ValueError('job requires a qualified parent')
+            parent = row[0]
+            parent_gate, parent_hash = self._verdict(db, parent, GATES[self.jobs[parent_job]['kind']])
+            parent_raw = self.ledger.verified(db, self.root / 'runs' / parent / 'output.log')
+        source = job['input']
+        rows = None
+        if source['type'] == 'file':
+            rows = xyz_rows(self.ledger.verified(db, self.root / 'inputs' / source['file']))
+        elif source['type'] == 'parent':
+            rows = final_input_rows(parent_raw)
+        elif source['type'] == 'scan_point':
+            choice = self._scan_choice(db, key, parent)
+            if not choice:
+                raise ValueError('waiting for the lead to select a scan point')
+            point, = [p for p in parent_gate['measurements']['scan_points'] if p['number'] == choice]
+            from ..codes.gaussian16.parser import extract
+            rows = extract(parent_raw, point['frame_line'])
+        elif source['type'] == 'irc_end':
+            endpoint, = [s for s in parent_gate['measurements']['sides'] if s['side'] == source['side']]
+            raw = self.ledger.verified(db, self.root / 'runs' / endpoint['attempt'] / 'output.log')
+            rows = endpoint_rows(raw, endpoint)
+        roles = job_roles(job, self.plan, key)
+        attempt = uuid5(UUID(self.project), key + '/' + str(count + 1)).hex
+        route = route_for(job, self.protocol, self.plan)
+        title = 'Ethylene pilot ' + key if self.plan.get('pilot') == 'ethylene' else 'DFT ' + key
+        from_file = source['type'] == 'file'
+        attempts = self._attempts(db, key)
+        previous_deck = None
+        if attempts and count:
+            last = attempts[-1]
+            lead = self._lead(db, last['id'], GATES[job['kind']])
+            if lead and lead['decision'] == 'retry':
+                gate, fingerprint = self._verdict(db, last['id'], GATES[job['kind']])
+                if gate['disposition'] == 'RETRY':
+                    actions = []
+                    for row in attempts:
+                        decision = self._lead(db, row['id'], GATES[job['kind']])
+                        if decision and decision['decision'] == 'retry':
+                            actions.extend(item['recovery'] for item in json.loads(decision['evidence'])
+                                           if isinstance(item, dict) and 'recovery' in item)
+                    if not actions or fingerprint not in json.loads(lead['evidence']):
+                        raise ValueError('retry has no bound recovery decision')
+                    action = actions[-1]
+                    previous = self.root / 'runs' / last['id']
+                    earlier = action.get('source_attempt', last['id'])
+                    if earlier not in [a['id'] for a in attempts]:
+                        raise ValueError('geometry source must be an attempt of this job')
+                    raw = self.ledger.verified(db, self.root / 'runs' / earlier / 'output.log')
+                    prior = self.ledger.verified(db, previous / 'input.gjf').decode('ascii')
+                    route = next(line for line in prior.splitlines() if line.startswith('#'))
+                    recovery = json.loads(self.ledger.verified(db, self.root / 'plan/recovery.json'))
+                    identity = json.loads(last['identity'])
+                    route, rows, resources = recover(recovery, job, gate, action,
+                        [item['recipe'] for item in actions[:-1]], raw, route, rows,
+                        identity.get('resources', resources), job.get('resource_ceiling', resources))
+                    if recovery['recipes'][action['recipe']]['source'] == 'plan':
+                        previous_deck = prior
+                    else:
+                        from_file = False
+        if previous_deck is None:
+            limits = None
+            if job['kind'].startswith('constrained'):
+                limits = json.loads(self.ledger.verified(db, self.root / 'plan/geometry-preparation.json'))
+            data = make_input(job, self.plan, self.protocol, roles=roles, rows=rows, resources=resources,
+                              from_file=from_file, route=route, title=title, limits=limits)
+        else:
+            # Resource-only decisions retain the precise geometry and route of the failed attempt.
+            lines = previous_deck.splitlines(keepends=True)
+            for i, line in enumerate(lines):
+                if line.startswith('%nprocshared='):
+                    lines[i] = '%%nprocshared=%d\n' % resources['cores']
+                if line.startswith('%mem='):
+                    lines[i] = '%%mem=%dGB\n' % resources['gaussian_gb']
+            data = ''.join(lines).encode('ascii')
+        package = {'input.gjf': data, 'job.slurm': slurm(self.site, resources, attempt if self.live else None)}
+        return attempt, parent, parent_hash, resources, package
+
+    def show_job(self, key):
+        with self.ledger.transaction() as db:
+            attempts = self._attempts(db, key)
+            kind = GATES[self.jobs[key]['kind']]
+            if attempts and not self._retry_allowed(db, attempts[-1], len(attempts), kind):
+                attempt = attempts[-1]['id']
+                folder = self.root / 'runs' / attempt
+                package = {name: self.ledger.verified(db, folder / name) for name in ('input.gjf', 'job.slurm')}
+            else:
+                attempt, _, _, _, package = self._package(db, key, len(attempts))
+        return {'job': key, 'attempt': attempt, **{name:data.decode('ascii') for name,data in package.items()}}
+
+    def submit(self, task, faults=(), *, initial_only=False):
+        if set(faults) - FAULTS:
+            raise ValueError('unsupported task or fault')
+        if self.live:
+            if faults:
+                raise ValueError('scripted faults are simulator only')
+            with self.ledger.transaction() as db:
+                from ..project import confirmation
+                plan = self.ledger.verified(db, self.root / 'plan/plan.json')
+                consent = self.ledger.verified(db, self.root / 'plan/approval.txt')
+                if (consent.decode('utf-8-sig').strip() != confirmation(self.project, plan)
+                        or not db.execute("SELECT 1 FROM decisions WHERE actor='user' AND decision='approve' AND scope=?",
+                                          (self.project,)).fetchone()):
+                    raise ValueError('pilot requires user approval')
+        check = self.preflight()
+        if 'escalation' in check:
+            return check
+        with self.ledger.transaction() as db:
+            if task not in self.jobs:
+                raise ValueError('unknown plan job')
+            job = self.jobs[task]
+            kind = GATES[job['kind']]
+            attempts = self._attempts(db, task)
+            existing = attempts[-1] if attempts else None
+            if existing and (initial_only or not self._retry_allowed(db, existing, len(attempts), kind)):
+                return dict(attempt=existing['id'], state=existing['state'], reused=True)
+            state = self._job_states(db)[task]
+            if state != 'ready':
+                if initial_only:
+                    return dict(deferred=state)
+                raise ValueError(state)
+            attempt, parent, parent_hash, r, package = self._package(db, task, len(attempts))
+            cores, seconds = allocation(self.site, r)
+            reservation = cores * seconds
+            if reservation > self.ledger.budget(db)['remaining']:
+                raise ValueError('full reservation exceeds cap')
+            files = {key: digest(value) for key, value in package.items()}
+            identity = dict(project=self.project, attempt=attempt, intent=uuid4().hex, site=self.site['id'],
+                            account=self.site.get('account'), owner=self.site['user'], workdir=f'jobs/{attempt}',
+                            task=kind, cores=cores, seconds=seconds, files=files)
+            if job['input']['type'] == 'checkpoint':
+                identity['parent_attempt'] = parent
+                path = self.root / 'runs' / parent
+                if self.live:
+                    inventory = json.loads(self.ledger.verified(db, path / 'inventory.json'))
+                    identity['parent_checkpoint_sha256'] = inventory['output.chk']['sha256']
+                else:
+                    identity['parent_checkpoint_sha256'] = self.transport.checkpoint_hash(parent)
+            identity['resources'] = r
+            replay = None
+            if not self.live:
+                base = self.root / '.sim/replay'
+                for log in (base / (task + '.' + str(len(attempts)+1) + '.log'), base / (task+'.log')):
+                    if log.is_file():
+                        replay = self.ledger.verified(db, log)
+                        break
+                if replay is None and self.plan.get('pilot') != 'ethylene':
+                    raise ValueError('simulated job requires a pinned replay log: ' + task)
+            plan_hash = digest(self.ledger.verified(db, self.root / 'plan/plan.json'))
+            db.execute("""INSERT INTO attempts(id,task,identity,state,reserved,parent,plan_hash,package_hash,parent_hash)
+                       VALUES(?,?,?,'INTENT',?,?,?,?,?)""",
+                       (attempt, task, json.dumps(identity), reservation, parent, plan_hash, digest(encoded(files)), parent_hash))
+            folder = self.root / 'runs' / attempt
+            for key, data in package.items():
+                publish(folder / key, data)
+                self.ledger.artifact(db, folder / key, 'rendered-input', attempt, archive=True)
+        try:
+            reply = self.transport.submit(identity, package, faults=faults, **({'replay': replay} if replay is not None else {}))
+        except AccessError as exc:
+            return self.escalate(exc, attempt)
+        except (OSError, TimeoutError):
+            reply = dict(state='UNCERTAIN', scheduler_id=None)
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE attempts SET state=?,scheduler_id=? WHERE id=? AND state='INTENT'",
+                       (reply['state'], reply['scheduler_id'], attempt))
+        return dict(attempt=attempt, state=reply['state'], reused=False)
+
+    def _pilot(self, db):
+        return json.loads(self.ledger.verified(db, self.root / 'plan/pilot.json'))
+
+    def _retry_allowed(self, db, row, count, kind):
+        decision = self._lead(db, row['id'], kind)
+        if not decision or decision['decision'] != 'retry':
+            return False
+        if row['state'] not in TERMINAL or row['spent'] is None or row['reserved']:
+            raise ValueError('retry requires a terminal, settled attempt')
+        if count >= self.jobs[row['task']].get('max_attempts', 3):
+            raise ValueError('task attempt limit reached')
+        gate, fingerprint = self._verdict(db, row['id'], kind)
+        if gate['disposition'] == 'PASS' or fingerprint not in json.loads(decision['evidence']):
+            raise ValueError('retry decision does not match the failed verdict')
+        return True
+
+    @staticmethod
+    def _lead(db, attempt, gate):
+        return db.execute("SELECT * FROM decisions WHERE actor='lead' AND scope=? AND question=?",
+                          (attempt, 'Review ' + gate)).fetchone()
+
+    def _verdict(self, db, attempt, gate):
+        table = 'comparison_refs' if gate == 'comparison' else 'verdict_refs'
+        row = db.execute(f"""SELECT f.path,f.sha256,v.disposition FROM {table} v JOIN artifacts f ON f.id=v.artifact
+                             WHERE v.attempt=?""", (attempt,)).fetchone()
+        if not row:
+            raise ValueError('no recorded verdict for that attempt')
+        raw = self.ledger.verified(db, self.root / row['path'])
+        checked = json.loads(raw)
+        if (checked['gate'] != gate or checked['disposition'] != row['disposition']
+                or digest(raw) != row['sha256']):
+            raise ValueError('verdict does not match the requested gate or evidence')
+        return checked, row['sha256']
+
+    def decide(self, attempt, gate, kind, reason, recovery=None):
+        reason = reason.strip()
+        if not reason:
+            raise ValueError('a written reason is required; name the cause of an explained difference')
+        with self.ledger.transaction() as db:
+            checked, fingerprint = self._verdict(db, attempt, gate)
+            allowed = {'close', 'explained-difference'} if gate == 'comparison' else {'close', 'retry'}
+            if checked['disposition'] == 'PASS' or kind not in allowed:
+                raise ValueError('decision kind does not apply to this verdict')
+            if kind == 'explained-difference' and not any(
+                    reason_code.startswith('pilot_difference_') for reason_code in checked['reasons']):
+                raise ValueError('no measured difference outside tolerance to explain')
+            evidence = [fingerprint]
+            if kind == 'retry':
+                if checked['disposition'] == 'RETRY':
+                    if recovery is not None and not isinstance(recovery, dict):
+                        raise ValueError('recovery selection must be a JSON object')
+                    choice = dict(recovery or {})
+                    choice.setdefault('recipe', checked['retry_code'])
+                    recipe_file = self.root / 'plan/recovery.json'
+                    if ('jobs' not in self.plan and self.plan.get('pilot') == 'ethylene'
+                            and not db.execute('SELECT 1 FROM artifacts WHERE path=?', ('plan/recovery.json',)).fetchone()):
+                        # Older ethylene projects predate the recovery table. Pin it at the first lead decision.
+                        publish(recipe_file, (DATA / 'references/recovery.json').read_bytes())
+                        self.ledger.artifact(db, recipe_file, 'recovery-rules', archive=True)
+                    recipe_bytes = self.ledger.verified(db, recipe_file)
+                    evidence.append(digest(recipe_bytes))
+                    table = json.loads(recipe_bytes)
+                    recipe = table['recipes'].get(choice['recipe'])
+                    if (not recipe or set(choice) - {'recipe','step','source_attempt','resources'} or
+                            (choice['recipe'] != checked['retry_code'] and not recipe.get('lead_selected'))):
+                        raise ValueError('unsupported recovery selection')
+                    if recipe.get('new_resources_required') and not choice.get('resources'):
+                        raise ValueError('record new resources with the retry decision')
+                    if choice['recipe'] == 'ts_search' and type(choice.get('step')) != int:
+                        raise ValueError('record the selected optimization step')
+                    evidence.append({'recovery': choice})
+                elif (self.plan.get('pilot') != 'ethylene' or recovery or
+                      not any(code.startswith('scheduler_') for code in checked['reasons'])):
+                    raise ValueError('a recovery recipe requires a RETRY verdict')
+            for item in db.execute("""SELECT path FROM artifacts WHERE attempt=?
+                      AND role IN ('raw-output','remote-inventory','scheduler-accounting','rendered-input')
+                      AND path NOT LIKE '%.chk' ORDER BY id""", (attempt,)):
+                evidence.append(digest(self.ledger.verified(db, self.root / item['path'])))
+            if gate != 'comparison':
+                evidence.append(digest(self.ledger.verified(db, self.root / 'plan/rules' / (gate + '.json'))))
+            if gate == 'comparison':
+                evidence.append(digest(self.ledger.verified(db, self.root / 'plan/pilot.json')))
+                evidence.append(self._verdict(db, attempt, 'minimum')[1])
+            previous = self._lead(db, attempt, gate)
+            if previous:
+                if (previous['decision'], previous['reason'], json.loads(previous['evidence'])) != (kind, reason, evidence):
+                    raise ValueError('a lead decision is already recorded for this verdict')
+                key = previous['id']
+            else:
+                successor = {'retry': 'settled predecessor, attempt limit and full reservation',
+                             'close': 'branch closed', 'explained-difference': 'minimum must pass'}[kind]
+                key = self.ledger.decision(db, 'lead', 'Review ' + gate, evidence, kind, reason, attempt, successor)
+                if kind == 'retry' and checked['disposition'] == 'RETRY':
+                    task = db.execute('SELECT task FROM attempts WHERE id=?', (attempt,)).fetchone()[0]
+                    attempts = self._attempts(db, task)
+                    if attempts[-1]['id'] != attempt:
+                        raise ValueError('retry requires the latest attempt of the job')
+                    # A bad step, missing source or impossible allocation rolls back the decision.
+                    _, _, _, resources, _ = self._package(db, task, len(attempts))
+                    allocation(self.site, resources)
+        return dict(decision=key, attempt=attempt, verdict=gate, kind=kind, **self._acceptance(attempt))
+
+    def pilot_result(self, db, attempt):
+        row = db.execute('SELECT disposition FROM comparison_refs WHERE attempt=?', (attempt,)).fetchone()
+        if not row:
+            return {}
+        comparison, fingerprint = self._verdict(db, attempt, 'comparison')
+        minimum, _ = self._verdict(db, attempt, 'minimum')
+        status = comparison['disposition']
+        lead = self._lead(db, attempt, 'comparison')
+        if (status == 'HOLD' and lead and lead['decision'] == 'explained-difference'
+                and fingerprint in json.loads(lead['evidence'])):
+            status = 'explained difference'
+        return dict(comparison=comparison['disposition'], comparison_status=status,
+                    pilot_accepted=minimum['disposition'] == 'PASS' and status in ('PASS', 'explained difference'))
+
+    def sync_site_status(self):
+        # Replay a committed verdict/decision if publication to the separate site folder was interrupted.
+        if self.live and self.site['pilot_status'] != 'passed':
+            with self.ledger.transaction() as db:
+                row = db.execute("""SELECT a.id FROM attempts a JOIN verdict_refs v ON v.attempt=a.id
+                                    JOIN comparison_refs c ON c.attempt=a.id
+                                    WHERE a.task='minimum' AND v.disposition='PASS'""").fetchone()
+            if row:
+                self._acceptance(row[0])
+
+    def _acceptance(self, attempt):
+        with self.ledger.transaction() as db:
+            result = self.pilot_result(db, attempt)
+        if self.live and result.get('pilot_accepted'):
+            mark_passed(self.site)
+        return result
+
+    def _account(self, db, row, status):
+        accounting = status['accounting']
+        if accounting is None or row['spent'] is not None:
+            return
+        identity = json.loads(row['identity'])
+        elapsed = bill_seconds(self.site, accounting['elapsed'])
+        unit = self.site['cores_per_unit']
+        billable_cores = ((accounting['cores'] + unit - 1) // unit) * unit
+        if not 0 < billable_cores <= identity['cores'] or not 0 <= elapsed <= identity['seconds']:
+            raise ValueError('accounting outside reserved envelope')
+        actual = billable_cores * elapsed
+        if self.live:
+            path = self.root / 'runs' / row['id'] / 'accounting.json'
+            publish(path, encoded(dict(scheduler_id=status['scheduler_id'], state=status['state'],
+                                       allocated_cores=accounting['cores'], elapsed_seconds=accounting['elapsed'],
+                                       billable_cores=billable_cores, rounded_seconds=elapsed, core_seconds=actual)))
+            self.ledger.artifact(db, path, 'scheduler-accounting', row['id'], archive=True)
+        db.execute('UPDATE attempts SET reserved=0,spent=? WHERE id=?', (actual, row['id']))
+
+    def poll(self, attempt):
+        token = self.ledger.claim(attempt)
+        if not token:
+            with self.ledger.transaction() as db:
+                if not db.execute('SELECT 1 FROM attempts WHERE id=?', (attempt,)).fetchone():
+                    raise ValueError('unknown attempt')
+            return {'attempt': attempt, 'state': 'BUSY'}
+        try:
+            result = self._observe(attempt, token)
+            if 'verdict' in result:
+                result.update(self._acceptance(attempt))
+            return result
+        except AccessError as exc:
+            return self.escalate(exc, attempt)
+        finally:
+            with self.ledger.transaction() as db:
+                db.execute('UPDATE attempts SET claim=NULL,expires=NULL WHERE id=? AND claim=?', (attempt, token))
+
+    def _observe(self, attempt, token):
+        with self.ledger.transaction() as db:
+            row = self.ledger.require_claim(db, attempt, token)
+        identity = json.loads(row['identity'])
+        status = self.transport.status(identity)
+        if row['scheduler_id'] and row['scheduler_id'] != status['scheduler_id']:
+            raise ValueError('scheduler identity conflict')
+        state = status['state']
+        result = dict(attempt=attempt, state=state)
+        with self.ledger.transaction() as db:
+            row = self.ledger.require_claim(db, attempt, token)
+            db.execute('UPDATE attempts SET state=?,scheduler_id=? WHERE id=?', (state, status['scheduler_id'], attempt))
+            self._account(db, row, status)
+            done = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (attempt,)).fetchone()
+        if done:
+            return dict(result, verdict=done[0])
+        if state not in TERMINAL:
+            return result
+        output = self.root / 'runs' / attempt / 'output.log'
+        if not row['collected']:
+            try:
+                def renew():
+                    with self.ledger.transaction() as db:
+                        self.ledger.require_claim(db, attempt, token)
+                        db.execute('UPDATE attempts SET expires=? WHERE id=?', (time.time()+300, attempt))
+                with writer(output.parent) as acquired:
+                    if not acquired:
+                        return dict(result, collection='pending')
+                    renew()
+                    inventory = self.transport.collect(identity, output.parent, self.plan['outputs']['archive_raw'],
+                                                       lambda items: self.before_transfer(attempt, items), renew)
+            except AccessError:
+                raise
+            except OSError:
+                with self.ledger.transaction() as db:
+                    self.ledger.require_claim(db, attempt, token)
+                    db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, state))
+                return dict(result, collection='pending')
+            with self.ledger.transaction() as db:
+                self.ledger.require_claim(db, attempt, token)
+                if self.live:
+                    manifest = output.with_name('inventory.json')
+                    publish(manifest, encoded(inventory))
+                    self.ledger.artifact(db, manifest, 'remote-inventory', attempt)
+                for name, item in inventory.items():
+                    artifact = output.with_name(name)
+                    if name == 'output.chk' and not self.plan['outputs']['archive_raw']:
+                        continue
+                    ref = self.ledger.artifact(db, artifact, 'raw-output', attempt,
+                                               archive=self.plan['outputs']['archive_raw'])
+                    stored = db.execute('SELECT sha256,size FROM artifacts WHERE id=?', (ref,)).fetchone()
+                    if tuple(stored) != (item['sha256'], item['size']):
+                        raise ValueError('collected file differs from manifest')
+                db.execute('UPDATE attempts SET collected=1 WHERE id=?', (attempt,))
+        with self.ledger.transaction() as db:
+            self.ledger.require_claim(db, attempt, token)
+            evidence_path = output if state == 'COMPLETED' or output.exists() else output.with_name('inventory.json')
+            raw = self.ledger.verified(db, evidence_path)
+            rendered = self.ledger.verified(db, output.with_name('input.gjf'))
+            parent_raw = None
+            if row['parent']:
+                parent_job = self.jobs[row['task']]['parent']
+                gate, parent_hash = self._verdict(db, row['parent'], GATES[self.jobs[parent_job]['kind']])
+                if gate['disposition'] != 'PASS' or row['parent_hash'] != parent_hash:
+                    raise ValueError('qualified parent changed')
+                parent_raw = self.ledger.verified(db, self.root / 'runs' / row['parent'] / 'output.log')
+            kind = identity['task']
+            job = self.jobs[row['task']]
+            if state == 'COMPLETED' or (state == 'FAILED' and output.is_file()):
+                rules = self.root / 'plan/rules'
+                dependencies = ('covalent_radii', 'stereo') if kind == 'minimum' else (('stereo',) if kind in ('transition_state','constrained') else ())
+                if kind == 'scan':
+                    dependencies = ('minimum', 'covalent_radii')
+                for name in (kind, 'log_consistency', *dependencies):
+                    path = rules / (name + '.json')
+                    if path.is_file():
+                        self.ledger.verified(db, path)
+                options = dict(input_bytes=rendered, parent_raw=parent_raw, parent_attempt=row['parent'],
+                               roles=job_roles(job,self.plan,row['task']), gate_dir=rules)
+                if kind == 'irc':
+                    checked = self._irc_verdict(db, row, raw, parent_raw, options)
+                    if checked is None:
+                        return dict(result, qualification='waiting for the other IRC direction')
+                else:
+                    checked = evaluate(kind, raw, self.plan, self.protocol, **options)
+                if checked['disposition'] == 'PASS' and job.get('same_as'):
+                    self._reference_identity(db, row['task'], raw, checked, rules)
+                if state != 'COMPLETED' and checked['disposition'] != 'RETRY' and not (kind == 'irc' and checked['disposition'] == 'PASS'):
+                    checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
+                                   checks=checked['checks'])
+            else:
+                checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
+                               checks=[dict(check='scheduler state', ok=False, value=state, limit='COMPLETED')])
+            path = self.root / 'gates' / (attempt + '.json')
+            publish(path, encoded(checked))
+            ref = self.ledger.artifact(db, path, 'verdict', attempt)
+            db.execute('INSERT INTO verdict_refs VALUES(?,?,?)', (attempt, checked['disposition'], ref))
+            if row['task'] == 'minimum' and self.plan.get('pilot') == 'ethylene':
+                pilot = self._pilot(db)
+                legacy = (json.loads(self.ledger.verified(db, self.root / 'plan/expected.json'))
+                          if pilot['revision'] == 0 else None)
+                comparison = compare(checked, pilot, legacy)
+                path = self.root / 'gates' / (attempt + '-comparison.json')
+                publish(path, encoded(comparison))
+                ref = self.ledger.artifact(db, path, 'comparison', attempt)
+                db.execute('INSERT INTO comparison_refs VALUES(?,?,?)', (attempt, comparison['disposition'], ref))
+            # New evidence reopens the same event if a terminal notice preceded collection.
+            db.execute("""INSERT INTO events(attempt,state) VALUES(?,?) ON CONFLICT(attempt)
+                       DO UPDATE SET acknowledged=0,token=NULL,expires=NULL""", (attempt, state))
+            self.ledger.decision(db, 'gate', 'Qualify ' + kind, [evidence_path.relative_to(self.root).as_posix(), digest(raw)],
+                                 checked['disposition'], ', '.join(checked['reasons']) or 'All checks passed',
+                                 attempt, 'Qualified parents may advance on PASS')
+        return dict(result, verdict=checked['disposition'])
+
+    def _reference_identity(self, db, key, raw, checked, rules):
+        reference = self.jobs[key]['same_as']
+        record = self._records(db)[reference]
+        if not record['passed']:
+            raise ValueError('reference minimum requires qualifying evidence')
+        attempt = record['attempt']
+        roles = job_roles(self.jobs[key], self.plan, key)
+        roles.pop('parent_attempt', None)
+        ref_roles = job_roles(self.jobs[reference], self.plan, reference)
+        ref_species, = [s for s in self.plan['species'] if s['id'] == ref_roles['species_id']]
+        roles.update(parent_species_id=ref_species['id'],
+                     parent_bonds=ref_roles.get('intended_bonds', ref_species['bonds']),
+                     parent_stereo_descriptors=ref_roles.get('stereo_descriptors', []))
+        self.ledger.verified(db, rules / 'same_minimum.json')
+        result = evaluate('same_minimum', raw, self.plan, self.protocol, roles=roles,
+                          parent_raw=self.ledger.verified(db, self.root / 'runs'/attempt/'output.log'),
+                          parent_attempt=attempt, gate_dir=rules)
+        checked['measurements']['reference_comparison'] = result
+        if 'outcome' in result['measurements']:
+            checked['measurements']['same_as_reference'] = result['measurements']['outcome'] == 'SAME'
+
+    def _irc_verdict(self, db, row, raw, parent_raw, options):
+        job = self.jobs[row['task']]
+        def check(directions):
+            return evaluate('irc', parent_raw, self.plan, self.protocol, directions=directions, **options)
+        own = check({row['id']:raw})
+        sides = own['measurements'].get('sides', [])
+        if 'irc_incomplete' in own['reasons'] and set(own['reasons']) <= {'irc_direction','irc_incomplete'}:
+            diagnostics = [error for link in parse(raw) for error in link['errors']]
+            if diagnostics:
+                code = diagnostics[0]['code']
+                if code in ('memory', 'disk', 'scf_failure'):
+                    own.update(disposition='RETRY', retry_code=code)
+                    own['reasons'].insert(0, code)
+                    own['checks'].append(dict(check='Gaussian diagnostic', ok=False, value=diagnostics, limit='absent'))
+                return own
+            own.update(disposition='RETRY', retry_code='irc_direction')
+            return own
+        if own['disposition'] != 'HOLD' or own['reasons'] != ['irc_direction'] or len(sides) != 1:
+            return own
+        peer = job.get('partner')
+        for other in db.execute("SELECT * FROM attempts WHERE parent=? AND collected=1 ORDER BY rowid DESC", (row['parent'],)):
+            candidate = self.jobs[other['task']]
+            if candidate['kind'] != 'irc' or candidate['input']['direction'] == job['input']['direction']:
+                continue
+            if peer and other['task'] != peer:
+                continue
+            peer_raw = self.ledger.verified(db, self.root / 'runs'/other['id']/'output.log')
+            other_gate = check({other['id']:peer_raw})
+            if len(other_gate['measurements'].get('sides', [])) == 1 and other_gate['reasons'] == ['irc_direction']:
+                return check({row['id']:raw, other['id']:peer_raw})
+        return None
+
+    def before_transfer(self, attempt, items):
+        message = large_files(items, self.plan['outputs'], self.root / 'runs' / attempt)
+        if not message:
+            return
+        evidence = [digest(encoded(items)), items, 'runs/' + attempt]
+        with self.ledger.transaction() as db:
+            if db.execute("SELECT 1 FROM decisions WHERE question='Large-file notice' AND scope=? AND evidence=?",
+                          (attempt, json.dumps(evidence))).fetchone():
+                return
+            self.ledger.decision(db, 'controller', 'Large-file notice', evidence, 'notify', message, attempt,
+                                 'continue collection')
+        print(message, file=sys.stderr, flush=True)
+
+    def cancel(self, attempt, reason):
+        with self.ledger.transaction() as db:
+            row = db.execute('SELECT * FROM attempts WHERE id=?', (attempt,)).fetchone()
+            if not row or not row['scheduler_id']:
+                raise ValueError('cancel requires own known scheduler identity')
+        try:
+            self.transport.cancel(json.loads(row['identity']), row['scheduler_id'], reason)
+        except AccessError as exc:
+            return self.escalate(exc, attempt)
+        with self.ledger.transaction() as db:
+            self.ledger.decision(db, 'operator', 'Cancel own job', [attempt], 'cancel', reason, attempt, 'settle cost')
+        return self.poll(attempt)

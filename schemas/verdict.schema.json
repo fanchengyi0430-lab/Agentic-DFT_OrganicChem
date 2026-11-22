@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verdict.schema.json",
+  "type": "object",
+  "properties": {
+    "detail": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 1
+    },
+    "gate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "disposition": {
+      "enum": [
+        "PASS",
+        "RETRY",
+        "HOLD",
+        "ERROR"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "measurements": {
+      "type": "object"
+    },
+    "locations": {
+      "type": "object"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "value": {},
+          "limit": {}
+        },
+        "required": [
+          "check",
+          "ok",
+          "value",
+          "limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "retry_code": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema",
+    "gate",
+    "revision",
+    "disposition",
+    "reasons",
+    "warnings",
+    "measurements",
+    "locations"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "const": "RETRY"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "retry_code"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "minimum",
+              "single_point",
+              "constrained",
+              "transition_state",
+              "irc",
+              "same_minimum"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "checks"
+        ]
+      }
+    }
+  ]
+}

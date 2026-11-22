@@ -1,0 +1,56 @@
+{
+  "evidence": "Sanitized complete opt/freq log from the pilot input",
+  "electronic_energy_hartree": -78.5368388984,
+  "final_xyz": [
+    [
+      0.0,
+      0.0,
+      0.66362
+    ],
+    [
+      0.0,
+      -0.0,
+      -0.66362
+    ],
+    [
+      0.0,
+      0.923896,
+      1.234242
+    ],
+    [
+      -0.0,
+      -0.923896,
+      1.234242
+    ],
+    [
+      -0.0,
+      -0.923896,
+      -1.234242
+    ],
+    [
+      0.0,
+      0.923896,
+      -1.234242
+    ]
+  ],
+  "frequencies_cm1": [
+    828.3356,
+    985.88,
+    990.0806,
+    1074.3228,
+    1244.0569,
+    1402.1916,
+    1489.8885,
+    1747.5453,
+    3188.8671,
+    3205.7956,
+    3266.7309,
+    3289.7874
+  ],
+  "zero_point_correction_hartree": 0.051745,
+  "enthalpy_correction_hartree": 0.055723,
+  "gibbs_correction_hartree": 0.030889,
+  "point_group": "D2h",
+  "symmetry_number": 4.0,
+  "single_point": "synthetic replay only"
+}

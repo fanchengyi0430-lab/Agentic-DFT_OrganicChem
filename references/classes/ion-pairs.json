@@ -1,0 +1,8 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "id": "ion-pairs",
+  "description": "Ion pairs and explicit counterions are planned. The release test is halide ion-pair substitution on a methyl halide.",
+  "status": "planned"
+}

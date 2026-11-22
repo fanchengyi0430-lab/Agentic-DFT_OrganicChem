@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentdft"
+version = "0.0.0"
+description = "Offline ethylene workflow scaffold"
+requires-python = ">=3.11"
+dependencies = []
+license = {file = "LICENSE"}
+
+[project.optional-dependencies]
+structures = ["rdkit==2026.9.1", "numpy==2.5.4"]
+diagram = ["matplotlib==3.11.2"]
+
+[project.scripts]
+dft = "agentdft.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.data-files]
+"share/agentdft/references" = ["references/recovery.json", "references/geometry-preparation.json", "references/energy.json"]
+"share/agentdft/references/protocols" = ["references/protocols/*.json"]
+"share/agentdft/references/gates" = ["references/gates/*.json"]
+"share/agentdft/references/pilots" = ["references/pilots/*.json"]
+"share/agentdft/examples/ethylene" = ["examples/ethylene/*.json", "examples/ethylene/*.xyz", "examples/ethylene/*.fixture"]
+"share/agentdft/tests/fixtures" = ["tests/fixtures/simulator.toml"]

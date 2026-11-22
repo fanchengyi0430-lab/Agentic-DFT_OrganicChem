@@ -1,0 +1,280 @@
+{
+  "name": "allyl vinyl ether",
+  "formula": "C5H8O",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-described",
+  "source_file": null,
+  "source_fragment_id": null,
+  "source_sha256": "bc46dfeb0a5d9443bbc0541d0aa345b5712133994597605335e7f0562401c211",
+  "numbering": "supplied",
+  "hydrogen_numbering": "tool by parent",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "1"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "2"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "3"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "4"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "5"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": "6"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 7,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 8,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 9,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 10,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 11,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 12,
+      "map": 12,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 13,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 14,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": null,
+      "source_fragment_id": null,
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": null,
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "C=CCOC=C",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "ave",
+    "name": "allyl vinyl ether",
+    "role": "reactant",
+    "origin": "user-described",
+    "contributor": "user",
+    "source": "C=COCC=C",
+    "atoms": [
+      "C",
+      "C",
+      "O",
+      "C",
+      "C",
+      "C",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        4,
+        10
+      ],
+      [
+        4,
+        11
+      ],
+      [
+        5,
+        12
+      ],
+      [
+        6,
+        13
+      ],
+      [
+        6,
+        14
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "claisen: breaking 3–4",
+    "claisen: forming 1–6"
+  ],
+  "bond_order_changes": [
+    "claisen: 1–2: double to single",
+    "claisen: 2–3: single to double",
+    "claisen: 4–5: single to double",
+    "claisen: 5–6: double to single"
+  ],
+  "round_trip_smiles": "C=CCOC=C"
+}

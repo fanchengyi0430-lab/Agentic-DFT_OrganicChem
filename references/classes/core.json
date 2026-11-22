@@ -1,0 +1,8 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "id": "core",
+  "description": "Closed-shell main-group chemistry is in development. Ethylene exercises one closed-shell minimum. Release 1 requires Claisen followed by Diels–Alder.",
+  "status": "in development"
+}

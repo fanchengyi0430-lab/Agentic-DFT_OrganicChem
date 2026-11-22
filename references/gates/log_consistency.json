@@ -1,0 +1,18 @@
+{
+  "id": "log_consistency",
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "carried over from the log reviewer",
+  "max_temperature_difference_k": 0.0005,
+  "max_pressure_difference_atm": 5e-06,
+  "max_gibbs_residual_hartree": 1.5e-06,
+  "max_archive_energy_difference_hartree": 1e-06,
+  "max_archive_geometry_difference_angstrom": 5e-05,
+  "failure": "inconsistent_log",
+  "temperature_pressure": "compare printed temperature and pressure with the plan",
+  "gibbs_energy": "compare final SCF plus printed Gibbs correction with the printed free energy",
+  "archive_energy": "compare final SCF with the energy of the final native archive",
+  "archive_geometry": "compare the final native archive and final printed orientation over all pair distances",
+  "disposition": "ERROR"
+}

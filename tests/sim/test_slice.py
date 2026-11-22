@@ -1,0 +1,215 @@
+import json
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+
+from agentdft.ledger import ATTEMPTS
+from agentdft.io import digest, read_json
+from agentdft.report import write
+from tests.support import ProjectCase
+
+
+class SliceTests(ProjectCase):
+    def test_complete_ethylene(self):
+        c = self.start()
+        m = self.finish('minimum')
+        self.assertEqual((m['verdict'], m['comparison'], m['pilot_accepted']), ('PASS', 'PASS', True))
+        with self.assertRaisesRegex(ValueError, 'does not apply'):
+            c.decide(m['attempt'], 'minimum', 'retry', 'Repeat passing work')
+        self.assertEqual(self.finish('single_point')['verdict'], 'PASS')
+        write(c)
+        table = read_json(self.root / 'results/energy-table.json')
+        row = table['states'][0]
+        self.assertAlmostEqual(row['g'], -78.600000 + 0.030889)
+        self.assertAlmostEqual(row['h'], -78.600000 + 0.055723)
+        self.assertEqual(table['conventions']['temperature_k'], 298)
+        self.assertEqual(row['evidence']['minimum']['attempt'], m['attempt'])
+        self.assertIn('synthetic', (self.root / 'results/report.md').read_text(encoding='utf-8'))
+        self.assertEqual(c.budget()['spent'], 144)
+        self.assertEqual(c.budget()['reserved'], 0)
+        with c.ledger.transaction() as db:
+            for item in db.execute('SELECT * FROM artifacts'):
+                self.assertTrue((c.root / item['location']).is_file())
+                self.assertEqual(len(c.ledger.verified(db, c.root / item['path'])), item['size'])
+
+    def test_passing_comparison_cannot_qualify_a_failed_minimum(self):
+        c = self.start()
+        a = c.submit('minimum')['attempt']
+        folder = c.transport.remote / 'jobs' / a
+        log = folder / 'output.log'
+        data = log.read_bytes().replace(b'Multiplicity = 1', b'Multiplicity = 3')
+        self.assertNotEqual(log.read_bytes(), data)
+        log.write_bytes(data)
+        job = read_json(folder / 'job.json')
+        job['sha256'] = digest(data)
+        (folder / 'job.json').write_text(json.dumps(job), encoding='utf-8')
+        c.transport.advance(18)
+        result = c.poll(a)
+        self.assertEqual((result['verdict'], result['comparison'], result['pilot_accepted']), ('HOLD', 'PASS', False))
+        with self.assertRaisesRegex(ValueError, 'qualified'):
+            c.submit('single_point')
+
+    def test_cap_before_submission(self):
+        c = self.start(2399)
+        with self.assertRaisesRegex(ValueError, 'cap'):
+            c.submit('minimum')
+        self.assertEqual(c.budget()['reserved'], 0)
+        self.assertFalse((c.transport.remote / 'jobs').exists())
+
+    def test_spend_counts_at_admission(self):
+        c = self.start(2400)
+        self.finish('minimum')
+        with self.assertRaisesRegex(ValueError, 'cap'):
+            c.submit('single_point')
+
+    def test_outstanding_and_late_accounting(self):
+        c = self.start(2500)
+        attempt = self.finish('minimum', ['missing_accounting'])['attempt']
+        self.assertEqual(c.budget()['reserved'], 2400)
+        with self.assertRaisesRegex(ValueError, 'cap'):
+            c.submit('single_point')
+        (c.transport.remote / 'jobs' / attempt / 'accounting.ready').touch()
+        c.poll(attempt)
+        c.poll(attempt)
+        self.assertEqual(c.budget()['spent'], 72)
+        self.assertEqual(c.submit('single_point')['state'], 'RUNNING')
+
+    def test_existing_ledger_preserves_identity_reservation_and_evidence(self):
+        c = self.start()
+        a = c.submit('minimum', ['lost_reply'])['attempt']
+        with closing(sqlite3.connect(c.ledger.path)) as db, db:
+            original = db.execute('SELECT * FROM attempts').fetchone()
+            db.execute('DROP TABLE comparison_refs')
+            db.execute(ATTEMPTS.replace('CREATE TABLE attempts(', 'CREATE TABLE legacy(')
+                       .replace('task TEXT NOT NULL', 'task TEXT UNIQUE NOT NULL'))
+            db.execute('INSERT INTO legacy SELECT * FROM attempts')
+            db.execute('DROP TABLE attempts')
+            db.execute('ALTER TABLE legacy RENAME TO attempts')
+            db.execute('PRAGMA user_version=1')
+        with c.ledger.transaction() as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
+            self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
+        self.assertEqual(c.submit('minimum')['attempt'], a)
+        c.transport.advance(18)
+        self.assertEqual(c.poll(a)['comparison'], 'PASS')
+        self.assertEqual(c.budget()['spent'], 72)
+
+    def test_lost_reply_no_resubmission(self):
+        c = self.start()
+        a = c.submit('minimum', ['lost_reply'])
+        self.assertEqual(a['state'], 'UNCERTAIN')
+        with self.assertRaisesRegex(ValueError, 'no recorded verdict'):
+            c.decide(a['attempt'], 'minimum', 'retry', 'Missing scheduler reply')
+        self.assertEqual(c.submit('minimum')['attempt'], a['attempt'])
+        self.assertEqual(c.poll(a['attempt'])['state'], 'RUNNING')
+        self.assertEqual(len(list((c.transport.remote / 'jobs').iterdir())), 1)
+        c.transport.advance(18)
+        self.assertEqual(c.poll(a['attempt'])['verdict'], 'PASS')
+
+    def test_failed_job_has_cost_and_blocks_successor(self):
+        c = self.start()
+        result = self.finish('minimum', ['job_fails'])
+        self.assertEqual((result['state'], result['verdict']), ('FAILED', 'HOLD'))
+        self.assertEqual(c.budget()['spent'], 72)
+        with self.assertRaisesRegex(ValueError, 'no measured difference'):
+            c.decide(result['attempt'], 'comparison', 'explained-difference', 'No Gaussian measurements')
+        with self.assertRaisesRegex(ValueError, 'qualified'):
+            c.submit('single_point')
+
+    def test_retry_waits_for_accounting_and_stays_within_task_limit(self):
+        c = self.start()
+        failed = self.finish('minimum', ['job_fails', 'missing_accounting'])['attempt']
+        self.assertEqual(c.submit('minimum')['attempt'], failed)
+        with self.assertRaisesRegex(ValueError, 'does not apply'):
+            c.decide(failed, 'minimum', 'explained-difference', 'an explanation')
+        note = c.decide(failed, 'minimum', 'retry', 'Investigated failed run')
+        self.assertFalse(note['pilot_accepted'])
+        with self.assertRaisesRegex(ValueError, 'settled'):
+            c.submit('minimum')
+        (c.transport.remote / 'jobs' / failed / 'accounting.ready').touch()
+        c.poll(failed)
+        with ThreadPoolExecutor(2) as pool:
+            attempts = list(pool.map(lambda _: c.submit('minimum', ['job_fails']), range(2)))
+        self.assertNotEqual(failed, attempts[0]['attempt'])
+        self.assertEqual(attempts[0]['attempt'], attempts[1]['attempt'])
+        c.transport.advance(18)
+        second = c.poll(attempts[0]['attempt'])
+        self.assertEqual(second['verdict'], 'HOLD')
+        c.decide(second['attempt'], 'minimum', 'retry', 'Retry after settlement')
+        third = self.finish('minimum', ['job_fails'])
+        c.decide(third['attempt'], 'minimum', 'retry', 'Review attempt limit')
+        with self.assertRaisesRegex(ValueError, 'attempt limit'):
+            c.submit('minimum')
+        self.assertEqual(c.budget()['spent'], 216)
+        with c.ledger.transaction() as db:
+            decision = db.execute('SELECT * FROM decisions WHERE id=?', (note['decision'],)).fetchone()
+            self.assertEqual((decision['scope'], decision['actor']), (failed, 'lead'))
+            self.assertIn(digest((c.root / 'gates' / (failed + '.json')).read_bytes()),
+                          json.loads(decision['evidence']))
+
+    def test_retry_reserves_with_spend_and_rejects_unsupported_decisions(self):
+        c = self.start(2400)
+        a = self.finish('minimum', ['job_fails'])['attempt']
+        with self.assertRaisesRegex(ValueError, 'written reason'):
+            c.decide(a, 'minimum', 'retry', ' ')
+        c.decide(a, 'minimum', 'retry', 'Reviewed failure')
+        with self.assertRaisesRegex(ValueError, 'cap'):
+            c.submit('minimum')
+        self.assertEqual(c.budget()['reserved'], 0)
+
+    def test_close_and_report_held_attempt(self):
+        c = self.start()
+        a = self.finish('minimum', ['job_fails'])['attempt']
+        close = c.decide(a, 'minimum', 'close', 'Ended this branch')
+        self.assertEqual(c.decide(a, 'minimum', 'close', 'Ended this branch'), close)
+        with self.assertRaisesRegex(ValueError, 'already recorded'):
+            c.decide(a, 'minimum', 'retry', 'Conflicting decision')
+        self.assertEqual(c.submit('minimum')['attempt'], a)
+        write(c)
+        self.assertIn('Ended this branch', (c.root / 'results/report.md').read_text(encoding='utf-8'))
+        with self.assertRaisesRegex(ValueError, 'qualified'):
+            c.submit('single_point')
+
+    def test_partial_transfer_is_recoverable(self):
+        c = self.start()
+        r = self.finish('minimum', ['partial_transfer'])
+        self.assertEqual(r['collection'], 'pending')
+        self.assertFalse((c.root / 'runs' / r['attempt'] / 'output.log').exists())
+        self.assertEqual(c.poll(r['attempt'])['verdict'], 'PASS')
+        self.assertEqual(c.budget()['spent'], 72)
+
+    def test_cancel_own_active_job(self):
+        c = self.start()
+        a = c.submit('minimum')['attempt']
+        c.transport.advance(3)
+        with c.ledger.transaction() as db:
+            row = db.execute('SELECT * FROM attempts').fetchone()
+        for key in ('project', 'account', 'site', 'owner', 'workdir', 'intent'):
+            ident = json.loads(row['identity'])
+            ident[key] += 'other'
+            with self.assertRaises(ValueError):
+                c.transport.cancel(ident, row['scheduler_id'], 'test')
+        with self.assertRaises(ValueError):
+            c.transport.cancel(json.loads(row['identity']), 'different', 'test')
+        self.assertEqual(c.cancel(a, 'stop simulation')['state'], 'CANCELLED')
+        self.assertEqual(c.budget()['spent'], 12)
+
+    def test_racing_submission_and_claim_ownership(self):
+        c = self.start()
+        with ThreadPoolExecutor(2) as ex:
+            attempts = list(ex.map(c.submit, ['minimum', 'minimum']))
+        self.assertEqual(len({r['attempt'] for r in attempts}), 1)
+        a = attempts[0]['attempt']
+        token = c.ledger.claim(a)
+        self.assertIsNone(c.ledger.claim(a))
+        with c.ledger.transaction() as db:
+            with self.assertRaisesRegex(ValueError, 'stale'):
+                c.ledger.require_claim(db, a, token + 'x')
+
+    def test_tampered_parent_blocks_single_point(self):
+        c = self.start()
+        m = self.finish('minimum')
+        (c.root / 'runs' / m['attempt'] / 'output.log').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'fingerprint'):
+            c.submit('single_point')

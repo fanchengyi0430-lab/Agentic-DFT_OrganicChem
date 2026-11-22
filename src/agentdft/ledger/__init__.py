@@ -1,0 +1,162 @@
+"""Transactional project ledger. Costs use integer allocated core-seconds."""
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import sqlite3
+from ..transport.helper import file_hash
+import time
+from uuid import uuid4
+
+from ..io import digest, publish
+from .locking import writer
+
+ATTEMPTS = """CREATE TABLE attempts(
+ id TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, identity TEXT NOT NULL,
+ scheduler_id TEXT, state TEXT NOT NULL, reserved INTEGER NOT NULL, spent INTEGER,
+ collected INTEGER NOT NULL DEFAULT 0, claim TEXT, expires REAL, parent TEXT REFERENCES attempts,
+ plan_hash TEXT NOT NULL, package_hash TEXT NOT NULL, parent_hash TEXT,
+ CHECK(reserved>=0 AND (spent IS NULL OR spent>=0)))"""
+
+COMPARISONS = """CREATE TABLE comparison_refs(attempt TEXT PRIMARY KEY REFERENCES attempts,
+ disposition TEXT NOT NULL, artifact INTEGER NOT NULL REFERENCES artifacts)"""
+
+DDL = f"""
+CREATE TABLE project(id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap >= 0));
+CREATE TABLE tasks(id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT REFERENCES tasks);
+{ATTEMPTS};
+CREATE TABLE artifacts(id INTEGER PRIMARY KEY, attempt TEXT REFERENCES attempts,
+ role TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+ retention TEXT NOT NULL, location TEXT NOT NULL, UNIQUE(path,sha256));
+CREATE TABLE verdict_refs(attempt TEXT PRIMARY KEY REFERENCES attempts, disposition TEXT NOT NULL,
+ artifact INTEGER NOT NULL REFERENCES artifacts);
+CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT NOT NULL,
+ evidence TEXT NOT NULL, decision TEXT NOT NULL, reason TEXT NOT NULL, scope TEXT NOT NULL,
+ successor_condition TEXT NOT NULL, supersedes TEXT REFERENCES decisions);
+CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
+ state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
+ acknowledged INTEGER NOT NULL DEFAULT 0);
+{COMPARISONS};
+CREATE INDEX attempts_by_task ON attempts(task);
+PRAGMA user_version=2;
+"""
+
+
+class Ledger:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.path = self.root / 'ledger.sqlite'
+
+    @contextmanager
+    def transaction(self, *, wait=True):
+        if not self.path.is_file():
+            raise FileNotFoundError('project ledger not found')
+        with writer(self.root, wait=wait) as acquired:
+            if not acquired:
+                yield None
+                return
+            with self._connection() as db:
+                yield db
+
+    @contextmanager
+    def _connection(self):
+        db = sqlite3.connect(self.path.as_uri() + '?mode=rw', uri=True, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        try:
+            version = db.execute('PRAGMA user_version').fetchone()[0]
+            if version == 1:
+                # Rebuild only the table with the old UNIQUE(task) constraint. Preserve all
+                # attempt IDs, row order, evidence links, approvals and outstanding reservations.
+                db.execute('BEGIN IMMEDIATE')
+                db.execute(ATTEMPTS.replace('CREATE TABLE attempts(', 'CREATE TABLE attempts_new('))
+                db.execute('INSERT INTO attempts_new SELECT * FROM attempts ORDER BY rowid')
+                db.execute('DROP TABLE attempts')
+                db.execute('ALTER TABLE attempts_new RENAME TO attempts')
+                db.execute('CREATE INDEX attempts_by_task ON attempts(task)')
+                db.execute(COMPARISONS)
+                if db.execute('PRAGMA foreign_key_check').fetchone():
+                    raise ValueError('ledger migration found broken evidence links')
+                db.execute('PRAGMA user_version=2')
+                db.commit()
+            elif version != 2:
+                raise ValueError('unknown project ledger version')
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('BEGIN IMMEDIATE')
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def initialize(self, cap, tasks=None):
+        self.path.touch(exist_ok=False)
+        db = sqlite3.connect(self.path)
+        try:
+            db.executescript(DDL)
+            db.execute('INSERT INTO project VALUES(?,?)', (uuid4().hex, cap))
+            db.executemany('INSERT INTO tasks VALUES(?,?,?)', tasks if tasks is not None else [('minimum', 'minimum', None),
+                                                               ('single_point', 'single_point', 'minimum')])
+            db.commit()
+        finally:
+            db.close()
+
+    def artifact(self, db, path, role, attempt=None, archive=False):
+        path = Path(path)
+        name = path.relative_to(self.root).as_posix()
+        size = path.stat().st_size
+        h = file_hash(path)
+        location = 'archive/' + h if archive else name
+        if archive:
+            dest = self.root / location
+            if not dest.exists() or file_hash(dest) != h:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as stream:
+                    tmp = Path(stream.name)
+                try:
+                    shutil.copyfile(path, tmp)
+                    if file_hash(tmp) != h:
+                        raise ValueError('artifact changed during archive')
+                    tmp.replace(dest)
+                finally:
+                    tmp.unlink(missing_ok=True)
+        db.execute('INSERT OR IGNORE INTO artifacts(attempt,role,path,size,sha256,retention,location) VALUES(?,?,?,?,?,?,?)',
+                   (attempt, role, name, size, h, 'archived' if archive else 'working', location))
+        return db.execute('SELECT id FROM artifacts WHERE path=? AND sha256=?', (name, h)).fetchone()[0]
+
+    def verified(self, db, path):
+        name = path.relative_to(self.root).as_posix()
+        row = db.execute('SELECT sha256 FROM artifacts WHERE path=? ORDER BY id DESC LIMIT 1', (name,)).fetchone()
+        data = path.read_bytes()
+        if not row or digest(data) != row[0]:
+            raise ValueError('artifact fingerprint mismatch: ' + name)
+        return data
+
+    def decision(self, db, actor, question, evidence, answer, reason, scope, successor):
+        key = uuid4().hex
+        db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,NULL)',
+                   (key, actor, question, json.dumps(evidence), answer, reason, scope, successor))
+        return key
+
+    def claim(self, attempt, seconds=120):
+        token = uuid4().hex
+        now = time.time()
+        with self.transaction() as db:
+            changed = db.execute('UPDATE attempts SET claim=?,expires=? WHERE id=? AND (claim IS NULL OR expires<=?)',
+                                 (token, now + seconds, attempt, now)).rowcount
+        return token if changed else None
+
+    @staticmethod
+    def require_claim(db, attempt, token):
+        row = db.execute('SELECT * FROM attempts WHERE id=? AND claim=? AND expires>?', (attempt, token, time.time())).fetchone()
+        if not row:
+            raise ValueError('stale observation claim')
+        return row
+
+    @staticmethod
+    def budget(db):
+        cap = db.execute('SELECT cap FROM project').fetchone()[0]
+        spent, reserved = db.execute('SELECT coalesce(sum(spent),0),coalesce(sum(reserved),0) FROM attempts').fetchone()
+        return dict(cap=cap, spent=spent, reserved=reserved, remaining=cap-spent-reserved, units='core-seconds')

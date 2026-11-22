@@ -1,0 +1,47 @@
+{
+  "species": [
+    {
+      "id": "ave",
+      "name": "allyl vinyl ether",
+      "role": "reactant",
+      "origin": "user-described",
+      "contributor": "user",
+      "source": {"smiles": "C=COCC=C"},
+      "atom_map": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6},
+      "formula": "C5H8O",
+      "charge": 0,
+      "multiplicity": 1
+    },
+    {
+      "id": "pent",
+      "name": "4-pentenal",
+      "role": "product",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": {"smiles": "C(C=O)CC=C"},
+      "atom_map": {"1": 1, "2": 2, "3": 3, "4": 6, "5": 5, "6": 4},
+      "formula": "C5H8O",
+      "charge": 0,
+      "multiplicity": 1
+    }
+  ],
+  "steps": [
+    {
+      "id": "claisen",
+      "reactants": ["ave"],
+      "products": ["pent"],
+      "changes": [
+        {"maps": [3, 4], "from_order": 1, "to_order": 0},
+        {"maps": [1, 6], "from_order": 0, "to_order": 1},
+        {"maps": [1, 2], "from_order": 2, "to_order": 1},
+        {"maps": [2, 3], "from_order": 1, "to_order": 2},
+        {"maps": [4, 5], "from_order": 1, "to_order": 2},
+        {"maps": [5, 6], "from_order": 2, "to_order": 1}
+      ]
+    }
+  ],
+  "preparation": [
+    {"species": "ave", "count": 30, "export": [12]},
+    {"species": "pent", "count": 30, "export": [13, 10]}
+  ]
+}

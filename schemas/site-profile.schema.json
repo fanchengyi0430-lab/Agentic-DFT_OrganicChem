@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "site-profile.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fingerprint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "login_mode": {
+      "enum": [
+        "simulated",
+        "direct",
+        "session"
+      ]
+    },
+    "scheduler": {
+      "type": "string",
+      "minLength": 1
+    },
+    "account": {
+      "type": "string",
+      "minLength": 1
+    },
+    "partition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "executable": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scratch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remote_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cores_max": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "memory_gb_max": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minutes_max": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cores_per_unit": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bounded_charges": {
+      "type": "boolean"
+    },
+    "pilot_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root_value": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root_variable": {
+      "type": "string",
+      "minLength": 1
+    },
+    "constraint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "host_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scratch_policy": {
+      "enum": [
+        "fixed",
+        "node_temp"
+      ]
+    },
+    "large_file_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "round_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "overtime_seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ssh_argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "host",
+    "user",
+    "port",
+    "fingerprint",
+    "login_mode",
+    "scheduler",
+    "partition",
+    "module",
+    "profile",
+    "executable",
+    "revision",
+    "scratch",
+    "remote_root",
+    "cores_max",
+    "memory_gb_max",
+    "minutes_max",
+    "cores_per_unit",
+    "bounded_charges",
+    "pilot_status"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "login_mode": {
+            "enum": [
+              "direct",
+              "session"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "host_key",
+          "root_value",
+          "root_variable",
+          "scratch_policy",
+          "round_seconds",
+          "overtime_seconds"
+        ]
+      }
+    }
+  ]
+}

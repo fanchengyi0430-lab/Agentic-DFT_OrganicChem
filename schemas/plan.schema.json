@@ -1,0 +1,508 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan.schema.json",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pilot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "site": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "policy_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "protocol_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_revision": {
+      "type": "integer"
+    },
+    "temperature_k": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "pressure_atm": {
+      "type": "number"
+    },
+    "cap_core_hours": {
+      "type": "number"
+    },
+    "estimated_core_hours": {
+      "type": "number"
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tasks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gaussian_gb": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slurm_gb": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit_minutes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "nodes",
+        "tasks",
+        "cores",
+        "gaussian_gb",
+        "slurm_gb",
+        "limit_minutes"
+      ],
+      "additionalProperties": false
+    },
+    "species": {
+      "type": "array",
+      "items": {
+        "$ref": "species.schema.json"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "step.schema.json"
+      }
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "$ref": "state.schema.json"
+      }
+    },
+    "geometry": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "archive_raw": {
+          "type": "boolean"
+        },
+        "large_file_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "si": {
+          "type": "boolean"
+        },
+        "structure_images": {
+          "type": "boolean"
+        },
+        "plain_decisions": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "archive_raw",
+        "large_file_bytes",
+        "si",
+        "structure_images",
+        "plain_decisions"
+      ],
+      "additionalProperties": false
+    },
+    "review_decision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approval_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "conformer_limits": {
+      "type": "object"
+    },
+    "rung_limits": {
+      "type": "object"
+    },
+    "job_roles": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "job-roles.schema.json"
+      }
+    },
+    "jobs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "kind",
+          "species",
+          "input"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "min",
+              "sp",
+              "constrained",
+              "constrained_freq",
+              "ts",
+              "irc",
+              "scan"
+            ]
+          },
+          "species": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "file",
+                  "parent",
+                  "irc_end",
+                  "checkpoint",
+                  "scan_point"
+                ]
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^[\\w.-]+\\.xyz$"
+              },
+              "direction": {
+                "enum": [
+                  "Forward",
+                  "Reverse"
+                ]
+              },
+              "side": {
+                "enum": [
+                  "reactant",
+                  "product"
+                ]
+              },
+              "force_constants": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "roles": {
+            "$ref": "job-roles.schema.json"
+          },
+          "on_pass": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+            },
+            "uniqueItems": true
+          },
+          "reviewer_checkpoint": {
+            "type": "boolean"
+          },
+          "preauthorized_endpoint": {
+            "type": "boolean"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 3
+          },
+          "run_if": {
+            "type": "object",
+            "required": [
+              "job",
+              "key",
+              "equals"
+            ],
+            "properties": {
+              "job": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "key": {
+                "type": "string"
+              },
+              "equals": {}
+            },
+            "additionalProperties": false
+          },
+          "resources": {
+            "$ref": "#/properties/resources"
+          },
+          "resource_ceiling": {
+            "$ref": "#/properties/resources"
+          },
+          "move": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "enum": [
+                  "translate",
+                  "relax"
+                ]
+              },
+              "atoms": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "contacts": {
+                "type": "array",
+                "items": {
+                  "$ref": "job-roles.schema.json#/$defs/pair"
+                }
+              }
+            },
+            "required": [
+              "atoms"
+            ],
+            "additionalProperties": false
+          },
+          "partner": {
+            "type": "string"
+          },
+          "watch_submit": {
+            "type": "boolean"
+          },
+          "same_as": {
+            "type": "string",
+            "description": "Qualified reference minimum for a same_as_reference measurement used by run_if."
+          },
+          "scan": {
+            "type": "object",
+            "required": [
+              "kind",
+              "atoms",
+              "steps",
+              "increment"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "B",
+                  "A",
+                  "D"
+                ]
+              },
+              "atoms": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "increment": {
+                "type": "number",
+                "not": {
+                  "const": 0
+                }
+              },
+              "start": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "energy": {
+      "type": "object",
+      "properties": {
+        "states_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "differences_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference_zero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "concentration_mol_l": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "effective_barriers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ts_set": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              },
+              "reactant_set": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "name",
+              "ts_set",
+              "reactant_set"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "states": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "id",
+              "states",
+              "steps"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "states_file",
+        "differences_file",
+        "reference_zero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "question",
+    "protocol_id",
+    "protocol_revision",
+    "temperature_k",
+    "pressure_atm",
+    "cap_core_hours",
+    "estimated_core_hours",
+    "resources",
+    "species",
+    "steps",
+    "states",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "jobs"
+      ]
+    },
+    {
+      "required": [
+        "pilot",
+        "geometry"
+      ],
+      "properties": {
+        "pilot": {
+          "const": "ethylene"
+        }
+      }
+    }
+  ]
+}

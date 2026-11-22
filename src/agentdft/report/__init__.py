@@ -1,0 +1,93 @@
+"""Publish the qualified ethylene state with its evidence and cost."""
+from ..energy import assemble
+from ..io import encoded, publish
+
+
+def verdict_history(controller, db):
+    lines = ['## Verdicts and lead decisions', '']
+    entries = []
+    for attempt in db.execute("""SELECT a.id,a.task,t.kind,f.path FROM attempts a JOIN tasks t ON t.id=a.task
+                                 JOIN verdict_refs v ON a.id=v.attempt JOIN artifacts f ON v.artifact=f.id
+                                 ORDER BY a.rowid"""):
+        ident = attempt['id']
+        pilot = controller.pilot_result(db, ident)
+        gates = [attempt['kind']]
+        if pilot:
+            gates.append('comparison')
+        for gate in gates:
+            checked, fingerprint = controller._verdict(db, ident, gate)
+            path = (f'gates/{ident}-comparison.json' if gate == 'comparison' else attempt['path'])
+            status = pilot['comparison_status'] if gate == 'comparison' else checked['disposition']
+            entry = dict(attempt=ident, verdict=gate, disposition=checked['disposition'], status=status,
+                         path=path, sha256=fingerprint, reasons=checked['reasons'])
+            lines.append(f"- [{gate.replace('_', ' ')}](../{path}) for `{ident}` — **{status}**")
+            if checked['reasons']:
+                lines.append('  ' + ', '.join(checked['reasons']))
+            lead = controller._lead(db, ident, gate)
+            if lead:
+                entry['lead_decision'] = dict(lead)
+                lines.append(f"  Lead decision `{lead['decision']}` — {lead['reason']}")
+            entries.append(entry)
+        if pilot:
+            lines.append('  Site pilot acceptance — ' + ('accepted' if pilot['pilot_accepted'] else 'withheld'))
+    return lines, entries
+
+
+def write(controller):
+    with controller.ledger.transaction() as db:
+        history, entries = verdict_history(controller, db)
+        if 'energy' in controller.plan:
+            from .pathway import write_pathway
+            return write_pathway(controller, db, history, entries)
+        if not entries:
+            raise ValueError('no recorded verdicts to report')
+        qualified = {e['verdict'] for e in entries if e['disposition'] == 'PASS'}
+        if not {'minimum', 'single_point'} <= qualified:
+            path = controller.root / 'results/report.md'
+            lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '', *history, '']
+            publish(path, '\n'.join(lines).encode())
+            controller.ledger.artifact(db, path, 'publication', archive=True)
+            return {'report': 'results/report.md'}
+        table = assemble(controller, db)
+        table['verdict_history'] = entries
+        row = table['states'][0]
+        c, b, p = table['conventions'], table['budget'], table['protocol']
+        report = [
+            '# Ethylene simulation report', '', table['question'], '',
+            'The ethylene minimum passed the scientific gate. The single-point energy is synthetic. '
+            'These results demonstrate the workflow and have no predictive interpretation.', '',
+            '**Review status** — awaiting independent review.', '',
+            '## Qualified state', '',
+            '| State | Origin | Status | E (Eh) | H (Eh) | G (Eh) | ΔG (Eh) |',
+            '|---|---|---|---:|---:|---:|---:|',
+            f"| {row['name']} | {row['origin']} | {row['status']} | {row['e']:.9f} | {row['h']:.9f} "
+            f"| {row['g']:.9f} | {row['delta_g']:.9f} |", '',
+            f"The reference is {row['id']}, one ethylene molecule in conformer {row['conformer']}. "
+            'The plan contains no reaction step or barrier.', '',
+            f"M06-2X/{p['single_point']['basis']} single point on the M06-2X/{p['opt_freq']['basis']} minimum. "
+            f"Gas phase, {p['grid']} grid, {p['dispersion']}.", '',
+            f"Own-state thermal corrections in hartree are {row['h_correction']} for H and {row['g_correction']} for G.", '',
+            f"Harmonic G {row['g']:.9f} Eh and quasi-harmonic G {row['gq']:.9f} Eh.", '',
+            '## Conventions', '',
+            *[f"- {k.replace('_', ' ')} — {v}" for k, v in c.items()], '',
+            '## Evidence and cost', '',
+            *[f"- {kind.replace('_', ' ')} — [Gaussian evidence](../{ref['output']}) and [gate](../{ref['gate']})."
+              for kind, ref in row['evidence'].items()], '',
+            f"Allocated core-seconds used {b['spent']}, reserved {b['reserved']}, cap {b['cap']}.",
+            'Archived raw bytes are in ../archive/ by SHA-256. The ledger maps each file to its digest.', '',
+            'Protocol limitations include ' + ', '.join(p['limitations']) + '.', '',
+            '[Energy table and decision references](energy-table.json)', '',
+        ]
+        if controller.live:
+            report[0] = '# Ethylene live pilot report'
+            report[4] = ('The minimum passed the scientific gate. The single-point electronic energy, '
+                         f"{row['e']:.9f} Eh, is a first observation without a reference comparison.")
+        if not controller.plan['outputs']['archive_raw']:
+            report[report.index('Archived raw bytes are in ../archive/ by SHA-256. The ledger maps each file to its digest.')] = (
+                'Working logs and remote inventory fingerprints are in the attempt folders. Raw archiving was off.')
+        report.extend([*history, ''])
+        for name, data in [('energy-table.json', encoded(table)), ('report.md', '\n'.join(report).encode())]:
+            path = controller.root / 'results' / name
+            publish(path, data)
+            controller.ledger.artifact(db, path, 'publication', archive=True)
+    return {'report': 'results/report.md', 'table': 'results/energy-table.json'}

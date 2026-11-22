@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "species.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "enum": [
+        "user-drawn",
+        "user-described",
+        "literature",
+        "agent-proposed"
+      ]
+    },
+    "contributor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "charge": {
+      "type": "integer"
+    },
+    "multiplicity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "atoms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "bonds": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "stereo": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "linear": {
+      "type": "boolean"
+    },
+    "atom_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "isotopes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "formal_charges": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "structure_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "inferred_from_literature": {
+      "type": "boolean"
+    },
+    "stereo_descriptors": {
+      "type": "array",
+      "items": {
+        "$ref": "job-roles.schema.json#/$defs/stereo_descriptor"
+      }
+    },
+    "expected_symmetry_number": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "role",
+    "origin",
+    "contributor",
+    "source",
+    "charge",
+    "multiplicity",
+    "atoms",
+    "bonds",
+    "stereo",
+    "linear"
+  ],
+  "additionalProperties": false
+}

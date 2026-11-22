@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "state.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "species_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coefficient": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "species_id",
+          "coefficient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conformer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spin_multiplicity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "spectators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "species_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coefficient": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "species_id",
+          "coefficient"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "comparison_terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "species_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coefficient": {
+            "type": "integer",
+            "not": {
+              "const": 0
+            }
+          }
+        },
+        "required": [
+          "species_id",
+          "coefficient"
+        ]
+      }
+    },
+    "path_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "id",
+    "terms",
+    "conformer_id",
+    "reference_group",
+    "spin_multiplicity",
+    "spectators"
+  ],
+  "additionalProperties": false
+}

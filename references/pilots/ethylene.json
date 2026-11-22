@@ -1,0 +1,66 @@
+{
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "id": "ethylene",
+  "name": "ethylene",
+  "formula": "C2H4",
+  "charge": 0,
+  "multiplicity": 1,
+  "opt_freq": "M06-2X/6-31G(d)",
+  "phase": "gas",
+  "grid": "ultrafine",
+  "temperature_k": 298,
+  "resources": {
+    "nodes": 1,
+    "tasks": 1,
+    "cores": 4,
+    "gaussian_gb": 4,
+    "slurm_gb": 6,
+    "limit_minutes": 10
+  },
+  "proposed_cap_core_hours": 4,
+  "max_attempts_per_task": 3,
+  "expected_modes": 12,
+  "imaginary_modes": 0,
+  "expected_point_group": "D2h",
+  "expected_symmetry_number": 4,
+  "reference_energy_hartree": -78.5368388984,
+  "reference_frequencies_cm1": [
+    828.3356,
+    985.88,
+    990.0806,
+    1074.3228,
+    1244.0569,
+    1402.1916,
+    1489.8885,
+    1747.5453,
+    3188.8671,
+    3205.7956,
+    3266.7309,
+    3289.7874
+  ],
+  "reference_final_geometry_angstrom": [
+    ["C", 0.0, 0.0, 0.66362],
+    ["C", 0.0, 0.0, -0.66362],
+    ["H", 0.0, 0.923896, 1.234242],
+    ["H", 0.0, -0.923896, 1.234242],
+    ["H", 0.0, -0.923896, -1.234242],
+    ["H", 0.0, 0.923896, -1.234242]
+  ],
+  "reference_thermochemistry_hartree": {
+    "zero_point": 0.051745,
+    "enthalpy_correction": 0.055723,
+    "gibbs_correction": 0.030889
+  },
+  "source": "Observed once on the example site with Gaussian 16 C.01 on 21 November 2026, starting from this repository's own ethylene structure (examples/ethylene/ethylene.xyz). Gaussian ran in D2h.",
+  "superseded_reference": "Revision 0 used an energy of -78.5368389319 hartree observed on 13 November 2026 from a different starting structure that ran without symmetry (C1). That reference did not belong to this repository's input and must not be used for the identical-calculation comparison.",
+  "tolerances": {
+    "energy_hartree": 0.000001,
+    "distance_angstrom": 0.002,
+    "frequency_cm1": 0.5
+  },
+  "comparison": "Diagnostic thresholds for an identical calculation: the same input bytes as examples/ethylene/ethylene.xyz and the same route. A difference beyond any tolerance gives HOLD for inspection. Never loosen these tolerances to pass. They do not estimate DFT accuracy.",
+  "comparison_role": "Site reproducibility only. It is a separate verdict from the scientific minimum gate: it never qualifies or disqualifies the structure, and a job that depends on the minimum needs only the minimum gate. The pilot as a whole is accepted when the minimum gate passes and the comparison either passes or has a recorded lead decision naming the cause of the difference.",
+  "resource_note": "The 10-minute limit replaces revision 0's 30 minutes. The observed run time is about 10 seconds, and two 30-minute reservations equalled the whole 4 core-hour cap, leaving no room for a site's overtime margin or for a retry."
+}

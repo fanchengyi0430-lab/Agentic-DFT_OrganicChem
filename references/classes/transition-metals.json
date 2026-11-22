@@ -1,0 +1,8 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "id": "transition-metals",
+  "description": "Transition-metal features are deferred to a later version. No metal protocol or gate is available.",
+  "status": "deferred to a later version"
+}

@@ -1,0 +1,274 @@
+"""Composite thermochemistry and balanced differences from qualified state evidence."""
+from collections import Counter
+import csv
+import io
+import json
+import math
+import re
+
+from ..codes.gaussian16.parser import H2K, parse, quasi_rrho_shift
+from ..graph import GATES
+from ..io import DATA, digest, encoded, publish, read_json
+
+R_KCAL = 8.314462618 / 4184
+R_L_ATM = 0.08205736608096
+FIELDS = ('e', 'h', 'g', 'gq')
+
+
+def state_energy(small, sp, temperature, pressure, rules, concentration=None, expected_symmetry=None):
+    if concentration is not None and (not math.isfinite(concentration) or concentration <= 0):
+        raise ValueError('concentration must be finite and positive')
+    thermal = small['thermal']
+    if thermal['temperature_k'] != temperature or thermal['pressure_atm'] != pressure:
+        # Allow the Gaussian display precision already accepted by the consistency gate.
+        from decimal import Decimal
+        limits = read_json(DATA / 'references/gates/log_consistency.json')
+        for name, target, limit in [('temperature_k', temperature, 'max_temperature_difference_k'),
+                                    ('pressure_atm', pressure, 'max_pressure_difference_atm')]:
+            if abs(Decimal(str(thermal[name])) - Decimal(str(target))) > Decimal(str(limits[limit])):
+                raise ValueError('state has different thermochemical conditions')
+    shift = quasi_rrho_shift(small['frequencies'], temperature, rules['reference_frequency_cm1'],
+                             rules['average_moment_kg_m2'])
+    standard = 0.0 if concentration is None else R_KCAL * temperature * math.log(concentration * R_L_ATM * temperature / pressure)
+    e = sp['energy']
+    h = e + thermal['enthalpy_correction']
+    g = e + thermal['gibbs_correction'] + standard / H2K
+    symmetry = thermal['symmetry_number']
+    warnings = []
+    if expected_symmetry is not None and expected_symmetry != symmetry:
+        warnings.append(dict(code='symmetry_number_differs', expected=expected_symmetry, printed=symmetry,
+                             rt_log_ratio_kcal=R_KCAL * temperature * math.log(expected_symmetry / symmetry)))
+    return dict(e=e, h=h, g=g, gq=g+shift, small_g=small['energy']+thermal['gibbs_correction'],
+                qshift=shift, symmetry_number=symmetry, standard_shift_kcal=standard, warnings=warnings)
+
+
+def terms(expr):
+    return [[a.strip() for a in term.split('|')] for term in re.split(r'\s+\+\s+', expr.strip())]
+
+
+def inventory(states, expr):
+    atoms, charge = Counter(), 0
+    for alternatives in terms(expr):
+        formula = None
+        for key in alternatives:
+            state = states.get(key)
+            if state is None or state.get('atoms') is None or state.get('charge') is None:
+                return None
+            value = Counter(state['atoms']), state['charge']
+            if formula is not None and formula != value:
+                raise ValueError('unbalanced alternatives in ' + expr)
+            formula = value
+        atoms.update(formula[0])
+        charge += formula[1]
+    return atoms, charge
+
+
+def resolve(states, expr):
+    chosen = []
+    for alternatives in terms(expr):
+        if any(states.get(k, {}).get('g') is None for k in alternatives):
+            return None
+        chosen.append(min(alternatives, key=lambda k: states[k]['g']))
+    return chosen
+
+
+def difference(states, spec):
+    left, right = spec['from'], spec['to']
+    inventories = [inventory(states, expr) for expr in (left, right)]
+    if None not in inventories and inventories[0] != inventories[1]:
+        raise ValueError('unbalanced atoms or charge in ' + spec['name'])
+    a, b = resolve(states, left), resolve(states, right)
+    row = dict(spec, states_used=[a, b] if a and b else None)
+    for field in FIELDS:
+        row['delta_'+field] = None
+        if a and b:
+            row['delta_'+field] = math.fsum([states[k][field] for k in b] + [-states[k][field] for k in a]) * H2K
+    return row
+
+
+def effective_barrier(states, spec, temperature):
+    inventories = [inventory(states, k) for k in spec['ts_set'] + spec['reactant_set'] if k in states]
+    inventories = [i for i in inventories if i is not None]
+    if inventories and any(i != inventories[0] for i in inventories):
+        raise ValueError('unbalanced effective barrier ' + spec['name'])
+    rt = R_KCAL * temperature
+    def ensemble(keys, field):
+        values = [states[k][field] for k in keys]
+        base = min(values)
+        return base, -rt * math.log(math.fsum(math.exp(-(v-base)*H2K/rt) for v in values))
+    ts = [k for k in spec['ts_set'] if states.get(k, {}).get('g') is not None]
+    rs = [k for k in spec['reactant_set'] if states.get(k, {}).get('g') is not None]
+    out = dict(name=spec['name'], ts_used=ts, reactants_used=rs, delta_g=None, delta_gq=None)
+    if ts and rs:
+        for field in ('g', 'gq'):
+            t, dt = ensemble(ts, field)
+            r, dr = ensemble(rs, field)
+            out['delta_'+field] = (t-r)*H2K + dt-dr
+    return out
+
+
+def pathways(states, steps, paths):
+    rows = {}
+    for step in steps:
+        a, b, t = step['reactant'], step['product'], step.get('ts')
+        if t and step.get('ts_sought') is False:
+            raise ValueError('step with a transition state cannot be marked unsought')
+        for expr, saddle_count in ((a, 0), (b, 0), (t, 1)):
+            members = resolve(states, expr) if expr else None
+            kinds = [states[k].get('frequency_kind') for k in members or []]
+            if kinds and all(kinds) and kinds.count('ts') != saddle_count:
+                raise ValueError('frequency job kind disagrees with pathway role: ' + expr)
+        change = difference(states, {'name':step['id'], 'from':a, 'to':b})
+        barrier = difference(states, {'name':step['id'], 'from':a, 'to':t})['delta_g'] if t else None
+        complete = barrier is not None and change['delta_g'] is not None
+        rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
+                                delta_g=change['delta_g'], status='verified' if complete else 'unresolved')
+    if not paths:
+        # A step is an ordered segment. Join segments only in an order the plan supplies.
+        named = {}
+        for step in steps:
+            for key in step.get('paths') or [step['id']]:
+                path = named.setdefault(key, dict(id=key, states=[step['reactant']], steps=[]))
+                if path['states'][-1] != step['reactant']:
+                    raise ValueError('supply an ordered state list for path ' + key)
+                path['steps'].append(step['id'])
+                path['states'].append(step['product'])
+        paths = list(named.values())
+    ordered = []
+    for path in paths:
+        ids, segments = path['states'], path['steps']
+        if not ids or len(ids) != len(segments)+1 or any(k not in states for k in ids):
+            raise ValueError('invalid ordered path')
+        spans = []
+        complete = True
+        for i, key in enumerate(segments):
+            step = rows[key]
+            if (step['reactant'], step['product']) != tuple(ids[i:i+2]):
+                raise ValueError('ordered path endpoints disagree')
+            if step['status'] == 'verified':
+                for prior in ids[:i+1]:
+                    if states[prior].get('g') is not None:
+                        spans.append(((states[step['ts']]['g']-states[prior]['g'])*H2K, prior, step['ts']))
+            else:
+                complete = False
+        high = max(spans, key=lambda item:item[0]) if complete and spans else None
+        ordered.append(dict(path, highest_span=dict(kcal=high[0], minimum=high[1], ts=high[2]) if high else None))
+    return list(rows.values()), ordered
+
+
+def csv_rows(raw):
+    return list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'), newline='')))
+
+
+def project_table(ctrl, db):
+    plan = ctrl.plan
+    config = plan.get('energy', {})
+    if config:
+        def load_csv(key):
+            return csv_rows(ctrl.ledger.verified(db, ctrl.root/'plan'/config[key]))
+        definitions, diffs = load_csv('states_file'), load_csv('differences_file')
+    elif plan.get('pilot') == 'ethylene':
+        definitions = [dict(state=plan['states'][0]['id'], small_job='minimum', sp_job='single_point')]
+        diffs = []
+    else:
+        raise ValueError('the plan needs energy states and differences files')
+    if not definitions:
+        raise ValueError('empty states file')
+    rules_file = ctrl.root/'plan/energy.json'
+    rules = json.loads(ctrl.ledger.verified(db, rules_file)) if config or rules_file.exists() else read_json(DATA/'references/energy.json')
+    records = ctrl._records(db)
+    species = {s['id']:s for s in plan['species']}
+    defs = {r['state']:r for r in definitions}
+    if len(defs) != len(definitions):
+        raise ValueError('duplicate energy state')
+    samples = {}
+    def sample(job_id, kinds):
+        if job_id not in ctrl.jobs:
+            return None
+        job = ctrl.jobs[job_id]
+        if job['kind'] not in kinds:
+            raise ValueError('incompatible energy job kind for ' + job_id)
+        if not records.get(job_id, {}).get('passed'):
+            return None
+        if job_id not in samples:
+            attempt = records[job_id]['attempt']
+            _, gate_hash = ctrl._verdict(db, attempt, GATES[job['kind']])
+            row = db.execute('SELECT parent,parent_hash FROM attempts WHERE id=?',(attempt,)).fetchone()
+            raw = ctrl.ledger.verified(db, ctrl.root/'runs'/attempt/'output.log')
+            samples[job_id] = (parse(raw)[-1], dict(attempt=attempt, verdict_sha256=gate_hash, log_sha256=digest(raw)), row)
+        return samples[job_id]
+    states = {}
+    for key, definition in defs.items():
+        small_id, sp_id = definition.get('small_job'), definition.get('sp_job')
+        sid = definition.get('species') or next((ctrl.jobs[j]['species'] for j in (small_id, sp_id) if j in ctrl.jobs), None)
+        spc = species[sid] if sid else dict(atoms=None, charge=None, origin='plan')
+        if any(ctrl.jobs[j]['species'] != sid for j in (small_id,sp_id) if j in ctrl.jobs):
+            raise ValueError('state jobs refer to different species')
+        row = dict(id=key, name=definition.get('name') or key, atoms=spc['atoms'], charge=spc['charge'],
+                   origin=definition.get('origin') or spc['origin'], fill_from=definition.get('fill_from', ''),
+                   status='unresolved', warnings=[], frequency_kind=ctrl.jobs.get(small_id, {}).get('kind'),
+                   e=None, h=None, g=None, gq=None, evidence={}, small_job=small_id, sp_job=sp_id)
+        small, large = sample(small_id, ('min','ts')), sample(sp_id, ('sp',))
+        if small and large:
+            if (large[2]['parent'],large[2]['parent_hash']) != (small[1]['attempt'],small[1]['verdict_sha256']):
+                raise ValueError('single point belongs to a different frequency attempt')
+            row.update(state_energy(small[0], large[0], plan['temperature_k'], plan['pressure_atm'], rules,
+                                    config.get('concentration_mol_l'), spc.get('expected_symmetry_number')))
+            row.update(status='verified', evidence=dict(frequency=small[1], single_point=large[1]))
+        states[key] = row
+    zero = config.get('reference_zero', definitions[0]['state'])
+    expressions = [zero, *(s[k] for s in plan['steps'] for k in ('reactant','product','ts') if s.get(k))]
+    for expr in dict.fromkeys(expressions):
+        if expr in states:
+            continue
+        formula = inventory(states, expr)
+        chosen = resolve(states, expr)
+        members = [k for group in terms(expr) for k in group]
+        origin = 'agent-proposed' if any(states.get(k, {}).get('origin') == 'agent-proposed' for k in members) else 'plan'
+        states[expr] = dict(id=expr, name=expr, atoms=list(formula[0].elements()) if formula else None,
+                            charge=formula[1] if formula else None,
+                            origin=origin, status='verified' if chosen else 'unresolved', warnings=[],
+                            evidence=dict(states_used=chosen), **{k:math.fsum(states[s][k] for s in chosen)
+                                                                if chosen else None for k in FIELDS})
+    reference_inventory = inventory(states, zero)
+    for state in states.values():
+        comparable = reference_inventory is not None and inventory(states, state['id']) == reference_inventory
+        for field in FIELDS:
+            value, ref = state[field], states[zero][field]
+            state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
+    steps, paths = pathways(states, plan['steps'], config.get('paths', []))
+    c = dict(ctrl.protocol['thermochemistry'], units='kcal/mol', absolute_units='hartree', reference_zero=zero,
+             temperature_k=plan['temperature_k'], pressure_atm=plan['pressure_atm'],
+             concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
+             reference_frequency_cm1=rules['reference_frequency_cm1'], average_moment_kg_m2=rules['average_moment_kg_m2'],
+             low_frequency='harmonic and quasi-harmonic free energies shown together')
+    return dict(schema=1, review='awaiting independent review', question=plan['question'], states=list(states.values()),
+                steps=steps, paths=paths, conventions=c, protocol=ctrl.protocol, budget=ctrl.ledger.budget(db),
+                differences=[difference(states,d) for d in diffs],
+                effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+
+
+def publish_table(controller, db, table):
+    dest = controller.root/'results/energy-table.json'
+    publish(dest, encoded(table))
+    controller.ledger.artifact(db, dest, 'publication', archive=True)
+    for filename, rows, cols, decimals in (
+            ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,'warnings'], 9),
+            ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS]], 2)):
+        stream = io.StringIO(newline='')
+        writer = csv.writer(stream, lineterminator='\n')
+        writer.writerow(cols)
+        for row in rows:
+            values = [row[c] for c in cols]
+            writer.writerow([format(v, f'.{decimals}f') if isinstance(v, float) else
+                             json.dumps(v, sort_keys=True) if isinstance(v, list) else v for v in values])
+        dest = controller.root/'results'/filename
+        publish(dest, stream.getvalue().encode())
+        controller.ledger.artifact(db, dest, 'publication', archive=True)
+
+
+def export(controller):
+    with controller.ledger.transaction() as db:
+        table = project_table(controller, db)
+        publish_table(controller, db, table)
+    return {'table':'results/energy-table.json', 'states':len(table['states'])}

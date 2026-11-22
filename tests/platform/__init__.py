@@ -1,0 +1,1 @@
+"""Platform definition tests."""

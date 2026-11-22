@@ -1,0 +1,19 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "carried over from the energy and scan conventions of two earlier in-house projects",
+  "composite": "Add the state's own small-basis H or G correction to its large-basis single-point energy.",
+  "reference_frequency_cm1": 100,
+  "average_moment_kg_m2": 1e-44,
+  "low_frequency": "Report the real-mode free-rotor entropy interpolation beside harmonic G.",
+  "units": {
+    "absolute": "hartree",
+    "differences": "kcal/mol",
+    "table_decimals": 2,
+    "diagram_decimals": 1
+  },
+  "standard_state": "Ideal gas at plan pressure. Add RT ln(C°RT/p°) per separated species only for an explicitly planned concentration.",
+  "symmetry": "Use the printed symmetry number. Warn on disagreement with the planned number and report RT ln(expected/printed) without adjusting the energy.",
+  "effective_barrier": "Difference of Boltzmann ensemble free energies at the plan temperature."
+}

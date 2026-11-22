@@ -1,0 +1,53 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "id": "m062x-631gd-6311pgdp-gas",
+  "status": "pilot",
+  "valid_classes": [
+    "closed-shell main-group"
+  ],
+  "opt_freq": {
+    "program": "Gaussian 16",
+    "functional": "M06-2X",
+    "basis": "6-31G(d)",
+    "electronic_state": "closed-shell singlet",
+    "convergence": "Gaussian defaults"
+  },
+  "single_point": {
+    "program": "Gaussian 16",
+    "functional": "M06-2X",
+    "basis": "6-311+G(d,p)",
+    "electronic_state": "closed-shell singlet",
+    "convergence": "Gaussian defaults"
+  },
+  "solvent": {
+    "phase": "gas",
+    "model": null,
+    "name": null
+  },
+  "dispersion": "no added empirical dispersion",
+  "grid": "ultrafine",
+  "thermochemistry": {
+    "model": "Gaussian native rigid-rotor harmonic-oscillator",
+    "frequency_scaling": "unscaled",
+    "temperature": "project setting",
+    "pressure_atm": 1,
+    "thermal_source": "each state's own opt/freq",
+    "low_frequency": "no quasi-harmonic treatment",
+    "symmetry": "Gaussian native",
+    "conformer": "one qualified conformer per state"
+  },
+  "citations": [
+    "Zhao and Truhlar, Theor. Chem. Acc. 120, 215–241 (2008)."
+  ],
+  "gate_rules": [
+    "minimum",
+    "single_point"
+  ],
+  "limitations": [
+    "no solvent model",
+    "no quasi-harmonic treatment of low frequencies",
+    "not validated here for barrier accuracy"
+  ]
+}

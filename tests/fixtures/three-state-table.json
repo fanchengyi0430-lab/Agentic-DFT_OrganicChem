@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "mode": "synthetic",
+  "conventions": {
+    "units": "kcal/mol",
+    "reference_zero": "a",
+    "temperature_k": 298,
+    "pressure_atm": 1
+  },
+  "states": [
+    {
+      "id": "a",
+      "name": "Reactant",
+      "origin": "user-described",
+      "status": "verified",
+      "delta_g": 0,
+      "delta_gq": 0
+    },
+    {
+      "id": "ts",
+      "name": "Saddle",
+      "origin": "literature",
+      "status": "verified",
+      "delta_g": 9.5,
+      "delta_gq": 9.2
+    },
+    {
+      "id": "b",
+      "name": "Product",
+      "origin": "agent-proposed",
+      "status": "verified",
+      "delta_g": -2,
+      "delta_gq": -2.1
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "reactant": "a",
+      "product": "b",
+      "ts": "ts",
+      "status": "verified",
+      "delta_g": -2,
+      "barrier": 9.5
+    },
+    {
+      "id": "s2",
+      "reactant": "a",
+      "product": "b",
+      "status": "unresolved",
+      "delta_g": -2
+    }
+  ],
+  "paths": [
+    {
+      "id": "Verified route",
+      "states": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        "s1"
+      ]
+    },
+    {
+      "id": "Alternate route",
+      "states": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        "s2"
+      ]
+    }
+  ],
+  "review": {
+    "status": "reviewed",
+    "decision": "Synthetic test decision only",
+    "table_sha256": "8e2f0146ef39a4f86632ec0607625b2eaca3ca53fe8fa7391d2fd806df7362b7"
+  },
+  "protocol": {
+    "single_point": {
+      "program": "Gaussian 16",
+      "functional": "M06-2X",
+      "basis": "6-311+G(d,p)",
+      "electronic_state": "closed-shell singlet",
+      "convergence": "tight"
+    },
+    "opt_freq": {
+      "program": "Gaussian 16",
+      "functional": "M06-2X",
+      "basis": "6-31G(d)",
+      "electronic_state": "closed-shell singlet",
+      "convergence": "tight"
+    }
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "protocol-entry.schema.json",
+  "type": "object",
+  "properties": {
+    "authored_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "pilot",
+        "vetted"
+      ]
+    },
+    "valid_classes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "opt_freq": {
+      "type": "object",
+      "properties": {
+        "program": {
+          "type": "string",
+          "minLength": 1
+        },
+        "functional": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "electronic_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "convergence": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "program",
+        "functional",
+        "basis",
+        "electronic_state",
+        "convergence"
+      ],
+      "additionalProperties": false
+    },
+    "single_point": {
+      "type": "object",
+      "properties": {
+        "program": {
+          "type": "string",
+          "minLength": 1
+        },
+        "functional": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "electronic_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "convergence": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "program",
+        "functional",
+        "basis",
+        "electronic_state",
+        "convergence"
+      ],
+      "additionalProperties": false
+    },
+    "solvent": {
+      "type": "object"
+    },
+    "dispersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "grid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "thermochemistry": {
+      "type": "object"
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "gate_rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "origin": {
+      "type": "string"
+    },
+    "routes": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "constrained": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "constrained_freq": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "ts": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "irc": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "sp": {
+          "type": "string",
+          "pattern": "^#p "
+        },
+        "scan": {
+          "type": "string",
+          "pattern": "^#p "
+        }
+      },
+      "required": [
+        "min",
+        "constrained",
+        "constrained_freq",
+        "ts",
+        "irc",
+        "sp"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "authored_by",
+    "review_status",
+    "id",
+    "revision",
+    "status",
+    "valid_classes",
+    "opt_freq",
+    "single_point",
+    "solvent",
+    "dispersion",
+    "grid",
+    "thermochemistry",
+    "citations",
+    "gate_rules",
+    "limitations"
+  ],
+  "additionalProperties": false
+}

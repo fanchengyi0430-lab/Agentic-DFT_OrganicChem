@@ -1,0 +1,9 @@
+state,small_job,sp_job,species,origin,fill_from,name
+ave_irc,ave_irc_min,ave_irc_sp,ave,user-described,,"allyl vinyl ether, IRC end"
+ts,ts,ts_sp,ts,literature,,"chair TS"
+pent_irc,pent_irc_min,pent_irc_sp,pent,literature,,"4-pentenal, IRC end"
+ave_c1,ave_c1,ave_c1_sp,ave,user-described,,"allyl vinyl ether, shape 1"
+ave_c2,ave_c2,ave_c2_sp,ave,user-described,,"allyl vinyl ether, shape 2"
+pent_c1,pent_c1,pent_c1_sp,pent,literature,,"4-pentenal, shape 1"
+pent_c2,pent_c2,pent_c2_sp,pent,literature,,"4-pentenal, shape 2"
+pent_c3,pent_c3,pent_c3_sp,pent,literature,,"4-pentenal, shape 3"

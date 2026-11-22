@@ -1,0 +1,19 @@
+{
+  "id": "stereo",
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "generalised from the ring cis/trans and side labels of two earlier in-house projects; the 0.30 Å offset is carried over",
+  "min_chirality_magnitude": 0.1,
+  "max_cis_degrees": 70,
+  "min_trans_degrees": 110,
+  "min_face_distance_angstrom": 0.3,
+  "chirality": "signed triple product of the three ordered unit vectors from the centre",
+  "double_bond": "absolute dihedral of the four ordered atoms; cis up to the maximum, trans from the minimum",
+  "face": "signed distance from the ordered plane, with normal (second minus first) cross (third minus first)",
+  "ambiguous_reason": "stereo_ambiguous",
+  "mismatch_reason": "stereo_mismatch",
+  "failure": "HOLD",
+  "min_ring_offset_angstrom": 0.3,
+  "ring_relation": "Fit a least-squares plane to the ring. Both mean signed group offsets must reach the minimum magnitude. Equal signs give same_side and opposite signs give opposite_sides."
+}
