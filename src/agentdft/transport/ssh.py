@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -65,11 +66,15 @@ def verified_ready(stream):
         raise ValueError('installed helper did not confirm its hash')
 
 
+def batch_flags():
+    return subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and Path(sys.executable).name.lower() == 'pythonw.exe' else 0
+
+
 def direct(site, req):
     argv = ssh_args(site, False)
     try:
         proc = subprocess.run(argv, input=hello(site, False) + helper.frame(encoded(req)),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180, creationflags=batch_flags())
         if proc.returncode:
             raise AccessError('SSH or helper startup failed. Check trusted host key, login, Python and private remote root.')
         stream = io.BytesIO(proc.stdout)
@@ -83,7 +88,7 @@ def direct(site, req):
 def direct_collection(site):
     # One batch-mode SSH process for inventory, negotiated offsets and all chunks.
     proc = subprocess.Popen(ssh_args(site, False), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL)
+                            stderr=subprocess.DEVNULL, creationflags=batch_flags())
     try:
         proc.stdin.write(hello(site, True))
         proc.stdin.flush()

@@ -102,9 +102,12 @@ class SliceTests(ProjectCase):
             db.execute('ALTER TABLE decisions DROP COLUMN recorded_at')
             db.execute('ALTER TABLE events DROP COLUMN launched')
             db.execute('ALTER TABLE events DROP COLUMN updated')
+            db.execute('DROP INDEX request_event')
+            db.execute('ALTER TABLE events DROP COLUMN request')
+            db.execute('DROP TABLE requests')
             db.execute('PRAGMA user_version=1')
         with c.ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
             self.assertIsNone(db.execute('SELECT recorded_at FROM decisions').fetchone()[0])
             self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())

@@ -21,6 +21,27 @@
       "type": "integer",
       "minimum": 1
     },
+    "job_event_ids": {
+      "type": "array",
+      "description": "Event IDs corresponding to the attempt and scheduler arrays in a mixed packet.",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "request_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": { "type": "integer", "minimum": 1 },
+          "request": { "type": "integer", "minimum": 1 },
+          "kind": { "enum": ["submit", "review"] },
+          "target": { "type": "string", "minLength": 1 },
+          "outcome": { "enum": ["done", "refused", "failed"] },
+          "detail": { "type": "object" }
+        },
+        "required": ["event_id", "request", "kind", "target", "outcome", "detail"],
+        "additionalProperties": false
+      }
+    },
     "attempt_ids": {
       "type": "array",
       "items": {

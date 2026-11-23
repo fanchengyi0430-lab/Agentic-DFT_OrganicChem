@@ -9,7 +9,7 @@ from .io import DATA, EXAMPLE, SIM_SITE, digest, encoded, publish, read_json
 from .graph import GATES, ID, compile_graph
 from .ledger import Ledger
 from .site import allocation, load
-from .site.onboarding import binding, named, settings
+from .site.onboarding import binding, cache_policy, named, settings
 from .notices import ARCHIVE_OFF
 
 
@@ -118,6 +118,7 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
                 publish(stage / name, source.read_bytes())
                 ledger.artifact(db, stage / name, 'pilot-input' if live else 'simulation-input', archive=True)
             if not live:
+                cache_policy(ledger, db, site, digest((stage/'.sim/site.toml').read_bytes()))
                 ledger.decision(db, 'simulator', 'Pilot authority', list(files), 'offline replay',
                                 'Predefined repository example', 'simulated jobs only', 'full reservation fits')
         stage.rename(root)

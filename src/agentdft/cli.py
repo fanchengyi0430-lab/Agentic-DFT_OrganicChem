@@ -5,9 +5,9 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from .controller import Controller
+from .controller import Controller, WATCHER_ONLY
 from .io import SIM_SITE
-from .ledger import require_attended_review
+from .ledger import require_attended_review, unattended
 from .project import initialize, approve
 from .site.onboarding import onboard, named
 from .transport.ssh import SshTransport
@@ -108,7 +108,10 @@ def parser():
     wake = action(agent, 'wake')
     run.add_argument('--agent-argv', type=Path)
     wake.add_argument('--agent-argv', type=Path)
-    for p in (run, wake, record):
+    target = run.add_mutually_exclusive_group(required=True)
+    target.add_argument('--request', type=int)
+    target.add_argument('--packet', type=Path)
+    for p in (wake, record):
         p.add_argument('--packet', type=Path, required=True)
     action(commands, 'energies')
     table_review = action(commands, 'review-table')
@@ -134,6 +137,7 @@ def parser():
     defs.add_argument('--executable', type=Path, required=True)
     defs.add_argument('--prefix', action='append', default=[])
     for p in (defs, tick):
+        p.add_argument('--max-running', type=int)
         delivery = p.add_mutually_exclusive_group()
         delivery.add_argument('--wake-argv', type=Path)
         delivery.add_argument('--wake', action='store_true')
@@ -142,6 +146,22 @@ def parser():
 
 
 def dispatch(a):
+    action = getattr(a, 'action', None)
+    if unattended():
+        if a.command == 'plan':
+            raise ValueError("Plan approval is the user's; an unattended lead cannot record it.")
+        if (a.command in ('session','site','project','sim') or
+                (a.command == 'cluster' and action != 'submit') or (a.command == 'watch' and action == 'tick') or
+                (a.command == 'agent' and (action == 'wake' or (action == 'check' and a.trial))) or
+                (a.command == 'review' and action == 'run' and a.request is not None)):
+            raise ValueError(WATCHER_ONLY)
+    if a.command == 'watch' and action == 'tick':
+        return tick(a.project, configured_lead=a.wake, lease_seconds=a.lease_seconds, max_running=a.max_running, wake_file=a.wake_argv)
+    if a.command == 'review' and action == 'run' and a.request is not None:
+        if a.agent_argv is not None or a.timeout_seconds != 1800:
+            raise ValueError('a review request uses the configured reviewer and its fixed timeout')
+        from .watch.requests import run_review
+        return run_review(a.project, a.request)
     if a.command == 'review-table' or (a.command, getattr(a, 'action', None)) in (('job', 'review'), ('review', 'record')):
         require_attended_review()
     if a.command == 'structures':
@@ -222,9 +242,7 @@ def dispatch(a):
         if a.action == 'ack':
             return acknowledge(ctrl, a.event, a.token, a.handoff)
         if a.action == 'definitions':
-            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds, wake=a.wake)
-        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None,
-                    configured_lead=a.wake, lease_seconds=a.lease_seconds)
+            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds, wake=a.wake, max_running=a.max_running)
     if a.command == 'sim':
         if ctrl.live:
             raise ValueError('simulation clock requires simulator')
@@ -259,11 +277,11 @@ def main(argv=None):
         escalations = [r['escalation'] for r in [result, *result.get('observations', [])] if 'escalation' in r]
         if 'exit_code' in result and 'error' in result:
             escalations.append(result['error'])
+        response = dict(schema=1, ok=not escalations, result=result)
         if escalations:
-            print(json.dumps({'schema': 1, 'ok': False, 'error': escalations[0], 'result': result}))
-            return 1
-        print(json.dumps({'schema': 1, 'ok': True, 'result': result}))
-        return 0
+            response['error'] = escalations[0]
     except (OSError, ValueError, KeyError, ImportError, sqlite3.Error, NotImplementedError) as exc:
-        print(json.dumps({'schema': 1, 'ok': False, 'error': str(exc)}))
-        return 1
+        response = dict(schema=1, ok=False, error=str(exc))
+    if sys.stdout is not None:
+        print(json.dumps(response))
+    return int(not response['ok'])

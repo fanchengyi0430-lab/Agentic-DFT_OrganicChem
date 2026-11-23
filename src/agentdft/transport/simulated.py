@@ -8,6 +8,15 @@ FAULTS = {'job_fails', 'lost_reply', 'missing_accounting', 'partial_transfer'}
 DURATION = 18
 
 
+def clock(remote):
+    path = remote / 'clock'
+    return int(path.read_bytes()) if path.exists() else 0
+
+
+def checkpoint_bytes(attempt):
+    return encoded({'simulated_attempt': attempt})
+
+
 class SimulatedTransport:
     def __init__(self, remote, project_id, site):
         self.remote = remote
@@ -16,8 +25,7 @@ class SimulatedTransport:
 
     @property
     def now(self):
-        path = self.remote / 'clock'
-        return int(path.read_bytes()) if path.exists() else 0
+        return clock(self.remote)
 
     def advance(self, seconds):
         if type(seconds) is not int or seconds < 0:
@@ -73,7 +81,7 @@ class SimulatedTransport:
             if stamp != identity['parent_checkpoint_sha256']:
                 raise ValueError('simulated parent checkpoint changed')
             publish(folder / 'parent.chk', (folder.parent / identity['parent_attempt'] / 'output.chk').read_bytes())
-        checkpoint_data = encoded({'simulated_attempt': identity['attempt']})
+        checkpoint_data = checkpoint_bytes(identity['attempt'])
         publish(folder / 'output.chk', checkpoint_data)
         if 'job_fails' in faults and replay is None:
             data = b' Error termination of simulated Gaussian job.\n'

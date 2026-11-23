@@ -7,8 +7,10 @@ import re
 import shlex
 import subprocess
 import sys
+from threading import Thread
 
 from ..io import DATA, digest, encoded, publish, read_json
+from ..ledger import unattended
 from .config import configured, validated
 
 
@@ -24,33 +26,53 @@ def agent_command(config, template, values):
     return [prompt if arg == '{prompt}' else arg for arg in argv]
 
 
-def invoke_reviewer(ctrl, packet, config=None, timeout=1800):
+def invoke_reviewer(ctrl, packet, config=None, timeout=1800, *, request=None):
     from ..review import answer_text, record, verify
     if timeout <= 0:
         raise ValueError('review timeout must be positive')
+    if unattended():
+        if config is not None:
+            raise ValueError('an unattended lead may request only the configured reviewer')
+        if timeout != 1800:
+            raise ValueError('the watcher runs the configured reviewer with a timeout of 1800 seconds')
+        with ctrl.ledger.transaction() as db:
+            folder, _, evidence = verify(ctrl, db, packet)
+            configured('reviewer')
+            key = ctrl.ledger.request(db, 'review', folder.relative_to(ctrl.root).as_posix(), fingerprint=evidence[-1])
+        return dict(request=key, message='The watcher will start the configured reviewer at its next check; its answer will wake you as a new event.')
     if config is None:
         program = configured('reviewer')
         source, fingerprint = 'configured reviewer', digest(encoded(program))
     else:
-        if os.environ.get('AGENTDFT_UNATTENDED'):
-            raise ValueError('an unattended lead may start only the configured reviewer')
         raw = config.read_bytes()
         program = validated(json.loads(raw))
         source, fingerprint = 'reviewer given on the command line', digest(raw)
     with ctrl.ledger.transaction() as db:
         folder, _, evidence = verify(ctrl, db, packet)
+        if request and evidence[-1] != request['fingerprint']:
+            raise ValueError('review packet differs from requested fingerprint')
     argv = agent_command(program, 'review-prompt.md', dict(packet=folder))
     log = ctrl.root/'reviews'/(folder.name+'.stderr.log')
     with log.open('ab') as err:
         try:
             result = subprocess.run(argv, shell=False, cwd=folder, stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=err, timeout=timeout)
+                                    stdout=subprocess.PIPE, stderr=err, timeout=timeout,
+                                    creationflags=subprocess.CREATE_NO_WINDOW if request and os.name == 'nt' else 0)
         except subprocess.TimeoutExpired:
             raise ValueError(f'reviewer timeout after {timeout} seconds') from None
     if result.returncode:
         raise ValueError(f'reviewer exited with non-zero status {result.returncode}. See {log}')
     return record(ctrl, folder, answer_text(result.stdout), expected_packet=evidence[-1],
-                  reviewer_program=(program[0], source, fingerprint))
+                  reviewer_program=(program[0], source, fingerprint), request=request)
+
+
+def detached(argv, cwd, stream, env):
+    flags = dict(start_new_session=True)
+    if os.name == 'nt':
+        flags = dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
+    child = subprocess.Popen(argv, cwd=cwd, shell=False, stdin=subprocess.DEVNULL, stdout=stream, stderr=stream, env=env, **flags)
+    Thread(target=child.wait, daemon=True).start()
+    return child
 
 
 def wake(ctrl, packet, config):
@@ -67,25 +89,26 @@ def wake(ctrl, packet, config):
         receipt = packet.with_suffix('.launch.json')
         if receipt.exists():
             raise ValueError('lead already launched for this claim')
-        command = [sys.executable, str(DATA/'dft')]
+        ctrl.prepare_wake(db)
+        python = Path(sys.executable)
+        if python.name.lower() == 'pythonw.exe':
+            python = python.with_name('python.exe')
+        command = [str(python), str(DATA/'dft')]
         values = dict(project=ctrl.root, repository=DATA, packet=packet, events=' '.join(map(str, ids)), token=token,
                       dft=subprocess.list2cmdline(command) if os.name == 'nt' else shlex.join(command))
         if configured('reviewer', required=False):
-            values['reviewer'] = (f'A reviewer program is configured on this computer. Start it with `{values["dft"]} '
-                f'review run --project "{ctrl.root}" --packet PACKET_FOLDER`; the tool records the reviewer\'s answer itself. '
+            values['reviewer'] = (f'A reviewer program is configured on this computer. Request it with `{values["dft"]} '
+                f'review run --project "{ctrl.root}" --packet PACKET_FOLDER`: the watcher starts it within about a minute, '
+                'records its answer itself, and wakes you with that answer as a new event. '
                 'Only AGREE releases the jobs. After DISAGREE or CANNOT TELL, record what you found with `dft job assess` '
-                'and do not start another reviewer for the same checkpoint.')
+                'and do not request another review of the same checkpoint.')
         else:
             values['reviewer'] = ('No reviewer program is configured on this computer: leave the checkpoint and say in the '
                                   'handoff that it waits for a reviewer.')
         argv = agent_command(config or configured('lead'), 'wake-prompt.md', values)
-        flags = dict(start_new_session=True)
-        if os.name == 'nt':
-            flags = dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
         log = packet.with_name('wake-'+token+'.log')
         with log.open('ab') as stream:
-            child = subprocess.Popen(argv, cwd=ctrl.root, shell=False, stdin=subprocess.DEVNULL,
-                                     stdout=stream, stderr=stream, env=dict(os.environ, AGENTDFT_UNATTENDED='1'), **flags)
+            child = detached(argv, ctrl.root, stream, dict(os.environ, AGENTDFT_UNATTENDED='1'))
         launch = dict(time=datetime.now(timezone.utc).isoformat(), pid=child.pid,
                       log=log.relative_to(ctrl.root).as_posix(), program=argv[0])
         publish(receipt, encoded(launch))

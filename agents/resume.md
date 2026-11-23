@@ -25,6 +25,8 @@ Then read the recorded decisions and the check files for anything that finished 
 
 The watcher starts you without a chat window when jobs end, with a prompt that names the project, an event packet, the event IDs and a claim token. Nobody is watching. Do the steps above, handle what the events need within the lead's authority, and finish with `dft watch ack --project PROJECT --token TOKEN --event ID … --handoff TEXT`: what you found, what you recorded and what the next session must do first. Until you acknowledge, the watcher starts no second lead for this project; if you never acknowledge, the events are delivered again after the lease ends. New events that arrive while you work are claimed by `dft resume`, which names a new event packet; acknowledge those too, with the event IDs and the claim token written in that packet.
 
+In that run you never reach the cluster: the watcher, which runs as the user, does it. `dft resume` then reads only the project folder and tells you when the watcher last checked. `dft cluster submit` records a request that the watcher carries out within about a minute, and `dft review run` records a request for the reviewer the user configured, which the watcher starts. `dft status` lists the requests and their state. A refused request and a reviewer's answer come back to you as events, like a finished job.
+
 ## Then carry on as the lead
 
 Read `agents/lead.md` and continue from the first job that needs a decision.

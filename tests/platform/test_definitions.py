@@ -42,14 +42,35 @@ class DefinitionTests(ProjectCase):
         self.start()
         folder = self.root / 'definitions'
         wake = self.root / 'private args.json'
-        result = generate(folder, self.root, sys.executable, ['-B', 'dft'], wake, lease_seconds=900)
+        python = self.root/'python.exe'
+        python.touch()
+        python.with_name('pythonw.exe').touch()
+        with patch.dict(os.environ, USERDOMAIN='DOMAIN', USERNAME='user'):
+            result = generate(folder, self.root, python, ['-B', 'dft'], wake, lease_seconds=900, max_running=2)
         self.assertFalse(result['registered'])
+        raw = (folder/'watch-task.xml').read_bytes()
+        self.assertTrue(raw.startswith(b'\xff\xfe' + '<?xml version="1.0" encoding="UTF-16"?>'.encode('utf-16-le')))
         win = ElementTree.parse(folder / 'watch-task.xml')
-        self.assertEqual(win.findtext('.//{*}Command'), sys.executable)
+        self.assertEqual(win.findtext('.//{*}Command'), str(python.with_name('pythonw.exe')))
+        ns = '{http://schemas.microsoft.com/windows/2004/02/mit/task}'
+        triggers = win.findall(ns+'Triggers/*')
+        self.assertEqual([t.tag for t in triggers], [ns+'RegistrationTrigger', ns+'LogonTrigger'])
+        registration, logon = triggers
+        for trigger, children in [(registration, ['Repetition','Enabled']), (logon, ['Repetition','Enabled','UserId'])]:
+            self.assertEqual([n.tag for n in trigger], [ns+name for name in children])
+            self.assertEqual([(n.tag,n.text) for n in trigger.find(ns+'Repetition')], [(ns+'Interval','PT1M')])
+            self.assertEqual(trigger.findtext(ns+'Enabled'), 'true')
+        self.assertEqual(logon.findtext(ns+'UserId'), r'DOMAIN\user')
+        self.assertEqual(win.findtext('.//{*}Principal/{*}UserId'), r'DOMAIN\user')
+        for key,value in [('LogonType','InteractiveToken'), ('RunLevel','LeastPrivilege'),
+                          ('DisallowStartIfOnBatteries','false'), ('StopIfGoingOnBatteries','false'),
+                          ('MultipleInstancesPolicy','IgnoreNew'), ('ExecutionTimeLimit','PT30M'), ('StartWhenAvailable','true')]:
+            self.assertEqual(win.findtext('.//{*}'+key),value)
+        self.assertEqual(win.findtext('.//{*}Settings/{*}Enabled'),'true')
+        self.assertIn('--max-running 2', win.findtext('.//{*}Arguments'))
         self.assertIn('--wake-argv', win.findtext('.//{*}Arguments'))
         self.assertIn('--lease-seconds 900', win.findtext('.//{*}Arguments'))
-        self.assertIsNotNone(win.find('.//{*}LogonTrigger'))
         mac = plistlib.loads((folder / 'watch-agent.plist').read_bytes())
-        self.assertEqual(mac['ProgramArguments'], [sys.executable, '-B', 'dft', 'watch', 'tick',
-                                                   '--project', str(self.root), '--wake-argv', str(wake), '--lease-seconds', '900'])
+        self.assertEqual(mac['ProgramArguments'], [str(python), '-B', 'dft', 'watch', 'tick',
+                            '--project', str(self.root), '--wake-argv', str(wake), '--lease-seconds', '900', '--max-running', '2'])
         self.assertTrue(mac['RunAtLoad'])

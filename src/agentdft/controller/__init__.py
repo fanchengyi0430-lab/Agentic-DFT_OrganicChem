@@ -9,18 +9,31 @@ from ..gates import compare, evaluate, gaussian_diagnostics, verdict
 from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
 from .recovery import recover
-from ..ledger import Ledger
+from ..ledger import Ledger, unattended
 from ..notices import large_files
 from ..schedulers.slurm import render as slurm
 from ..site import allocation, load
-from ..site.onboarding import mark_passed, matches_binding, named
+from ..site.onboarding import cache_policy, mark_passed, matches_binding, named
 from ..transport.ssh import AccessError, SshTransport
 from ..transport.helper import bill_seconds
 from ..ledger.locking import writer
 import time
-from ..transport.simulated import FAULTS, SimulatedTransport
+from ..transport.simulated import FAULTS, SimulatedTransport, checkpoint_bytes, clock
 
 TERMINAL = ('COMPLETED', 'FAILED', 'CANCELLED')
+WATCHER_ONLY = 'The watcher does this; read dft status.'
+
+
+class LocalTransport:
+    def __init__(self, sim_root):
+        self.sim_root = sim_root
+
+    @property
+    def now(self):
+        return time.time() if self.sim_root is None else clock(self.sim_root)
+
+    def __getattr__(self, name):
+        raise ValueError(WATCHER_ONLY)
 
 
 class Controller:
@@ -33,16 +46,27 @@ class Controller:
             self.protocol = json.loads(self.ledger.verified(db, self.root / 'plan/protocol.json'))
             self.jobs = compile_graph(self.plan)
             self.live = 'site' in self.plan
-            if self.live:
+            self.unattended = unattended()
+            if self.unattended:
+                self.site = json.loads(self.ledger.verified(db, self.root/'watch/site-policy.json'))
+                ref = self.plan.get('site')
+                fingerprint = ref['policy_sha256'] if ref else db.execute(
+                    "SELECT sha256 FROM artifacts WHERE path='.sim/site.toml' ORDER BY id DESC LIMIT 1").fetchone()[0]
+                if self.site.pop('policy_sha256') != fingerprint or (ref and self.site['id'] != ref['id']):
+                    raise ValueError('cached site policy differs from project binding')
+                self.transport = LocalTransport(None if self.live else self.root/'.sim')
+            elif self.live:
                 ref = self.plan['site']
                 self.site = named(ref['id'])
                 if not matches_binding(self.site, ref['policy_sha256']):
                     raise ValueError('site policy changed since project initialization')
+                cache_policy(self.ledger, db, self.site, ref['policy_sha256'])
                 self.transport = SshTransport(self.site, self.root)
             else:
                 path = self.root / '.sim/site.toml'
-                self.ledger.verified(db, path)
+                site_bytes = self.ledger.verified(db, path)
                 self.site = load(path)
+                cache_policy(self.ledger, db, self.site, digest(site_bytes))
                 self.transport = SimulatedTransport(self.root / '.sim', self.project, self.site)
 
     @staticmethod
@@ -148,7 +172,11 @@ class Controller:
             states = self._job_states(db, records)
             if ready_only:
                 return {'ready': [key for key, state in states.items() if state == 'ready']}
-            return {'jobs': states, 'budget': self.ledger.budget(db), **self.access_notice(db),
+            requests = [dict(row) for row in db.execute('SELECT id,kind,target,state,result FROM requests ORDER BY id')]
+            for row in requests:
+                row['result'] = json.loads(row['result']) if row['result'] else None
+            return {'jobs': states, 'budget': self.ledger.budget(db), **self.access_notice(db), 'requests': requests,
+                    **({'mode':'unattended'} if self.unattended else {}),
                     'attempts': {key: {k: record[k] for k in ('count', 'attempt', 'state', 'disposition') if k in record}
                                  for key, record in records.items()}}
 
@@ -199,6 +227,16 @@ class Controller:
         accounting = self.transport.status(json.loads(row['identity']))['accounting']
         return accounting['elapsed'] if accounting else None
 
+    def prepare_wake(self, db):
+        # Older simulators kept elapsed time only in the scheduler. Pin it before a local-only retry.
+        if not self.live:
+            rows = db.execute("""SELECT a.* FROM attempts a JOIN verdict_refs v ON v.attempt=a.id
+                WHERE v.disposition='HOLD' AND a.spent IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM artifacts f WHERE f.attempt=a.id AND f.role='scheduler-accounting')""")
+            for row in rows.fetchall():
+                status = self.transport.status(json.loads(row['identity']))
+                self._account(db, row, status, legacy=True)
+
     def _package(self, db, key, count):
         job = self.jobs[key]
         attempts = self._attempts(db, key)
@@ -230,6 +268,8 @@ class Controller:
             if self.live:
                 inventory = json.loads(self.ledger.verified(db, self.root/'runs'/parent/'inventory.json'))
                 checkpoint = inventory['output.chk']['sha256']
+            elif self.unattended:
+                checkpoint = digest(checkpoint_bytes(parent))
             else:
                 checkpoint = self.transport.checkpoint_hash(parent)
             if resubmit and checkpoint != json.loads(last['identity'])['parent_checkpoint_sha256']:
@@ -314,9 +354,21 @@ class Controller:
                 attempt, _, _, _, _, package = self._package(db, key, len(attempts))
         return {'job': key, 'attempt': attempt, **{name:data.decode('ascii') for name,data in package.items()}}
 
-    def submit(self, task, faults=(), *, initial_only=False):
+    @staticmethod
+    def _at_running_limit(db, limit):
+        # A submitted or uncertain identity may already occupy a scheduler slot.
+        return limit is not None and db.execute(
+            "SELECT count(*) FROM attempts WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED')").fetchone()[0] >= limit
+
+    def submit(self, task, faults=(), *, initial_only=False, request=None, max_running=None):
+        if faults and self.unattended:
+            raise ValueError('simulation faults require an attended submission')
         if set(faults) - FAULTS:
             raise ValueError('unsupported task or fault')
+        if max_running is not None:
+            with self.ledger.transaction() as db:
+                if self._at_running_limit(db, max_running):
+                    return dict(deferred='running limit')
         if self.live:
             if faults:
                 raise ValueError('scripted faults are simulator only')
@@ -328,10 +380,13 @@ class Controller:
                         or not db.execute("SELECT 1 FROM decisions WHERE actor='user' AND decision='approve' AND scope=?",
                                           (self.project,)).fetchone()):
                     raise ValueError('pilot requires user approval')
-        check = self.preflight(once=initial_only)
-        if 'escalation' in check:
-            return check
+        if not self.unattended:
+            check = self.preflight(once=initial_only or request is not None)
+            if 'escalation' in check:
+                return check
         with self.ledger.transaction() as db:
+            if self._at_running_limit(db, max_running):
+                return dict(deferred='running limit')
             if task not in self.jobs:
                 raise ValueError('unknown plan job')
             job = self.jobs[task]
@@ -339,7 +394,8 @@ class Controller:
             attempts = self._attempts(db, task)
             existing = attempts[-1] if attempts else None
             if existing and (initial_only or not self._retry_allowed(db, existing, len(attempts), kind)):
-                return dict(attempt=existing['id'], state=existing['state'], reused=True)
+                if not self.unattended and request is None:
+                    return dict(attempt=existing['id'], state=existing['state'], reused=True)
             state = self._job_states(db)[task]
             if state != 'ready':
                 if initial_only:
@@ -368,6 +424,14 @@ class Controller:
                 if replay is None and self.plan.get('pilot') != 'ethylene':
                     raise ValueError('simulated job requires a pinned replay log: ' + task)
             plan_hash = digest(self.ledger.verified(db, self.root / 'plan/plan.json'))
+            if self.unattended:
+                key = self.ledger.request(db, 'submit', task, expected_attempt=attempt)
+                return dict(request=key, message=f'The watcher will submit job {task} at its next check, normally within a minute.')
+            if request is not None:
+                if request['expected_attempt'] != attempt:
+                    raise ValueError('the requested attempt has already been admitted')
+                db.execute('UPDATE requests SET result=?,updated=CURRENT_TIMESTAMP WHERE id=?',
+                           (json.dumps(dict(attempt=attempt)), request['id']))
             db.execute("""INSERT INTO attempts(id,task,identity,state,reserved,parent,plan_hash,package_hash,parent_hash)
                        VALUES(?,?,?,'INTENT',?,?,?,?,?)""",
                        (attempt, task, json.dumps(identity), reservation, parent, plan_hash, digest(encoded(files)), parent_hash))
@@ -378,7 +442,7 @@ class Controller:
         try:
             reply = self.transport.submit(identity, package, faults=faults, **({'replay': replay} if replay is not None else {}))
         except AccessError as exc:
-            return self.escalate(exc, attempt, once=initial_only)
+            return self.escalate(exc, attempt, once=initial_only or request is not None)
         except (OSError, TimeoutError):
             reply = dict(state='UNCERTAIN', scheduler_id=None)
         with self.ledger.transaction() as db:
@@ -513,13 +577,13 @@ class Controller:
     def _acceptance(self, attempt):
         with self.ledger.transaction() as db:
             result = self.pilot_result(db, attempt)
-        if self.live and result.get('pilot_accepted'):
+        if self.live and not self.unattended and result.get('pilot_accepted'):
             mark_passed(self.site)
         return result
 
-    def _account(self, db, row, status):
+    def _account(self, db, row, status, *, legacy=False):
         accounting = status['accounting']
-        if accounting is None or row['spent'] is not None:
+        if accounting is None or (row['spent'] is not None and not legacy):
             return
         identity = json.loads(row['identity'])
         elapsed = bill_seconds(self.site, accounting['elapsed'])
@@ -528,6 +592,8 @@ class Controller:
         if not 0 < billable_cores <= identity['cores'] or not 0 <= elapsed <= identity['seconds']:
             raise ValueError('accounting outside reserved envelope')
         actual = billable_cores * elapsed
+        if legacy and actual != row['spent']:
+            raise ValueError('simulator accounting differs from settled cost')
         path = self.root / 'runs' / row['id'] / 'accounting.json'
         publish(path, encoded(dict(scheduler_id=status['scheduler_id'], state=status['state'],
                                    allocated_cores=accounting['cores'], elapsed_seconds=accounting['elapsed'],

@@ -1,12 +1,16 @@
 """A deterministic observation tick with claimed, at-least-once local delivery."""
+from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 from uuid import uuid4
 
-from ..controller import TERMINAL
+from ..controller import Controller, TERMINAL, WATCHER_ONLY
 from ..io import DATA, encoded, publish
+from ..ledger.locking import writer
+from .requests import launch_reviews, submissions
 
 LEASE_SECONDS = 120
 
@@ -22,10 +26,17 @@ def validate_wake(argv, placeholder='{packet}'):
 
 def queued(ctrl):
     with ctrl.ledger.transaction() as db:
-        return [dict(row) for row in db.execute("""SELECT e.id AS event_id,e.attempt,a.state,a.collected,v.disposition,c.disposition AS comparison
-                FROM events e JOIN attempts a ON a.id=e.attempt LEFT JOIN verdict_refs v ON v.attempt=a.id
-                LEFT JOIN comparison_refs c ON c.attempt=a.id
-                WHERE e.acknowledged=0 ORDER BY e.id""")]
+        rows = db.execute("""SELECT e.id AS event_id,e.attempt,a.state,a.collected,v.disposition,c.disposition AS comparison,
+                e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
+                LEFT JOIN verdict_refs v ON v.attempt=a.id LEFT JOIN comparison_refs c ON c.attempt=a.id
+                LEFT JOIN requests r ON r.id=e.request WHERE e.acknowledged=0 ORDER BY e.id""")
+        return [_request_event(r) if r['request'] else {k:r[k] for k in ('event_id','attempt','state','collected','disposition','comparison')}
+                for r in rows]
+
+
+def _request_event(row):
+    return dict(event_id=row['event_id'], request=row['request'], kind=row['kind'], target=row['target'],
+                outcome=row['outcome'], detail=json.loads(row['result']))
 
 
 def _backoff(deliveries):
@@ -43,9 +54,10 @@ def _packet(ctrl, launching):
                        (row['expires'] + _backoff(row['deliveries']), row['id']))
         if launching and db.execute('SELECT 1 FROM events WHERE launched=1 AND acknowledged=0 AND expires>?', (now,)).fetchone():
             return None
-        rows = db.execute("""SELECT e.id,a.id AS attempt,a.state,a.collected,v.disposition,f.path,
+        rows = db.execute("""SELECT e.id AS event_id,e.request,r.kind,r.target,r.state AS outcome,r.result,
+                          a.id AS attempt,a.state,a.collected,v.disposition,f.path,
                           c.disposition AS comparison,cf.path AS comparison_path,d.decision
-                          FROM events e JOIN attempts a ON a.id=e.attempt
+                          FROM events e LEFT JOIN attempts a ON a.id=e.attempt LEFT JOIN requests r ON r.id=e.request
                           LEFT JOIN verdict_refs v ON v.attempt=a.id LEFT JOIN artifacts f ON f.id=v.artifact
                           LEFT JOIN comparison_refs c ON c.attempt=a.id LEFT JOIN artifacts cf ON cf.id=c.artifact
                           LEFT JOIN decisions d ON d.scope=a.id AND d.actor='lead' AND d.question='Review comparison'
@@ -53,7 +65,9 @@ def _packet(ctrl, launching):
         if not rows:
             return None
         token = uuid4().hex
-        ids = [r['id'] for r in rows]
+        ids = [r['event_id'] for r in rows]
+        requests = [_request_event(r) for r in rows if r['request']]
+        rows = [r for r in rows if r['attempt']]
         packet = dict(schema=1, project_id=ctrl.project, event_ids=ids, sequence=max(ids),
                       attempt_ids=[r['attempt'] for r in rows], scheduler_states=[r['state'] for r in rows],
                       collection_state=['collected' if r['collected'] else 'pending' for r in rows],
@@ -63,6 +77,8 @@ def _packet(ctrl, launching):
                                       (r['comparison'] == 'HOLD' and not r['decision'])],
                       budget_remaining=ctrl.ledger.budget(db)['remaining'], resume_command=['dft', 'resume', '--project', '.'],
                       claim_token=token)
+        if requests:
+            packet.update(job_event_ids=[r['event_id'] for r in rows], request_events=requests)
         path = ctrl.root / 'reviews' / ('events-' + token + '.json')
         publish(path, encoded(packet))
         path.chmod(0o444)
@@ -84,8 +100,9 @@ def acknowledge(ctrl, ids, token, handoff):
                 continue
             if row['expires'] <= ctrl.transport.now:
                 raise ValueError('expired event claim')
-            ctrl.ledger.decision(db, 'lead', 'Accept event handoff', [i, row['attempt']], 'acknowledge',
-                                 handoff, row['attempt'], 'resume from this handoff')
+            scope = row['attempt'] or f"request-{row['request']}"
+            ctrl.ledger.decision(db, 'lead', 'Accept event handoff', [i, scope], 'acknowledge',
+                                 handoff, scope, 'resume from this handoff')
             if row['updated']:
                 db.execute('UPDATE events SET launched=0,updated=0,token=NULL,expires=NULL WHERE id=?', (i,))
             else:
@@ -93,7 +110,75 @@ def acknowledge(ctrl, ids, token, handoff):
     return {'acknowledged': ids}
 
 
-def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3600):
+def _log(root, result):
+    folder = root/'watch'
+    folder.mkdir(exist_ok=True)
+    line = dict(time=datetime.now(timezone.utc).isoformat(), busy=result['busy'], observations=len(result['observations']),
+                submissions=len(result['advanced']), review_launches=len(result['review_launches']), wake=result.get('wake', 'none'))
+    error = result.get('error') or next((o['escalation'] for o in result['observations'] if 'escalation' in o), None)
+    if error:
+        line['error'] = str(error)[:4000]
+    data = (json.dumps(line)+'\n').encode()
+    path = folder/'tick.log'
+    with writer(folder, wait=True, filename='.log.lock'):
+        if path.exists() and path.stat().st_size + len(data) >= 1_000_000:
+            with path.open('rb') as stream:
+                stream.seek(-500_000, 2)
+                stream.readline()
+                tail = stream.read()
+            publish(path, tail + data)
+        else:
+            with path.open('ab') as stream:
+                stream.write(data)
+
+
+def local_resume(ctrl):
+    path = ctrl.root/'watch/tick.log'
+    last = None
+    if path.exists():
+        with writer(path.parent, wait=True, filename='.log.lock'):
+            lines = path.read_bytes().splitlines()
+            if lines:
+                last = json.loads(lines[-1])['time']
+    result = dict(events=queued(ctrl), budget=ctrl.budget(), last_watcher_tick=last,
+                  message='The watcher reconciles with the cluster. Last watcher tick: ' + (last or 'none recorded'))
+    with ctrl.ledger.transaction() as db:
+        result.update(ctrl.access_notice(db))
+    claim = _packet(ctrl, False)
+    if claim:
+        result['packet'] = claim[0].relative_to(ctrl.root).as_posix()
+    return result
+
+
+def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3600, max_running=None, wake_file=None):
+    root = ctrl.root if isinstance(ctrl, Controller) else Path(ctrl).resolve()
+    result = dict(busy=False, observations=[], events=[], advanced=[], review_launches=[])
+    try:
+        if not isinstance(ctrl, Controller):
+            ctrl = Controller(root)
+        if ctrl.unattended:
+            if inbox:
+                return local_resume(ctrl)
+            raise ValueError(WATCHER_ONLY)
+        with writer(root/'watch', filename='.tick.lock') as acquired:
+            if not acquired:
+                result['busy'] = True
+                return result
+            if wake_file:
+                wake = json.loads(wake_file.read_bytes())
+            _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running)
+        return result
+    except Exception as exc:
+        result['error'] = str(exc)
+        raise
+    finally:
+        if not inbox and (root/'ledger.sqlite').is_file():
+            _log(root, result)
+
+
+def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running):
+    if max_running is not None and (type(max_running) != int or max_running < 0):
+        raise ValueError('max-running must be a nonnegative integer')
     if type(lease_seconds) != int or lease_seconds <= 0:
         raise ValueError('launch lease must be a positive number of seconds')
     if configured_lead:
@@ -104,22 +189,30 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
         validate_wake(wake)
     with ctrl.ledger.transaction(wait=False) as db:
         if db is None:
-            return {'busy': True, 'observations': [], 'events': []}
+            result['busy'] = True
+            return
         ids = [r[0] for r in db.execute("""SELECT a.id FROM attempts a LEFT JOIN events e ON a.id=e.attempt
                   LEFT JOIN verdict_refs v ON v.attempt=a.id
                   WHERE a.spent IS NULL OR v.attempt IS NULL OR e.attempt IS NULL ORDER BY a.rowid""")]
     ctrl.sync_site_status()
-    observations = []
+    observations = result['observations']
     for attempt in ids:
-        result = ctrl.poll(attempt, tick=True)
-        observations.append(result)
-        if result['state'] == 'ACCESS_REQUIRED':
+        observation = ctrl.poll(attempt, tick=True)
+        observations.append(observation)
+        if observation['state'] == 'ACCESS_REQUIRED':
             break
-        if result['state'] in TERMINAL:
+        if observation['state'] in TERMINAL:
             with ctrl.ledger.transaction() as db:
-                db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, result['state']))
-    advanced = []
-    ready = [] if observations and observations[-1]['state'] == 'ACCESS_REQUIRED' else ctrl.job_status(ready_only=True)['ready']
+                db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, observation['state']))
+    advanced = result['advanced']
+    def access_failed():
+        return observations and observations[-1]['state'] == 'ACCESS_REQUIRED'
+
+    if not inbox and not access_failed():
+        submissions(ctrl, max_running, advanced, observations)
+        if not access_failed():
+            launch_reviews(ctrl, result['review_launches'])
+    ready = [] if access_failed() else ctrl.job_status(ready_only=True)['ready']
     for key in ready:
         job = ctrl.jobs[key]
         parent = ctrl.jobs.get(job.get('parent'), {})
@@ -129,28 +222,29 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
             with ctrl.ledger.transaction() as db:
                 started = db.execute('SELECT 1 FROM attempts WHERE task=?', (key,)).fetchone()
             if not started:
-                submission = ctrl.submit(key, initial_only=True)
+                submission = ctrl.submit(key, initial_only=True, max_running=max_running)
                 if 'escalation' in submission:
                     observations.append(submission)
                     break
                 if not submission.get('reused') and 'deferred' not in submission:
                     advanced.append(submission)
-    result = {'busy': False, 'observations': observations, 'events': queued(ctrl), 'advanced': advanced, 'budget': ctrl.budget()}
+    result.update(events=queued(ctrl), budget=ctrl.budget())
     with ctrl.ledger.transaction() as db:
         result.update(ctrl.access_notice(db))
-    if wake is None and not inbox:
-        return result
+    if not inbox and (wake is None or access_failed()):
+        return
     claimed = _packet(ctrl, wake is not None)
     if claimed is None:
-        return result
+        return
     path, token = claimed
     result['packet'] = path.relative_to(ctrl.root).as_posix()
     if wake is None:
-        return result
+        return
     argv = [str(path) if arg == '{packet}' else arg for arg in wake]
     try:
         completed = subprocess.run(argv, shell=False, cwd=ctrl.root, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False,
+                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         if completed.returncode:
             raise ValueError(f'wake exited {completed.returncode}')
         with ctrl.ledger.transaction() as db:
@@ -163,4 +257,3 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
             for row in db.execute('SELECT id,deliveries FROM events WHERE token=? AND acknowledged=0', (token,)).fetchall():
                 db.execute('UPDATE events SET launched=0,token=NULL,expires=? WHERE id=?',
                            (ctrl.transport.now + _backoff(row['deliveries']), row['id']))
-    return result

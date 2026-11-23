@@ -17,8 +17,12 @@ LEAD_ANSWER = 'answer supplied by the lead'
 REVIEW_PROGRAM = 'reviewer program started by dft review run'
 
 
+def unattended():
+    return bool(os.environ.get('AGENTDFT_UNATTENDED'))
+
+
 def require_attended_review():
-    if os.environ.get('AGENTDFT_UNATTENDED'):
+    if unattended():
         raise ValueError("an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer, or leave the checkpoint for an attended session")
 
 
@@ -31,6 +35,13 @@ ATTEMPTS = """CREATE TABLE attempts(
 
 COMPARISONS = """CREATE TABLE comparison_refs(attempt TEXT PRIMARY KEY REFERENCES attempts,
  disposition TEXT NOT NULL, artifact INTEGER NOT NULL REFERENCES artifacts)"""
+
+REQUESTS = """CREATE TABLE requests(id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('submit','review')),
+ target TEXT NOT NULL, fingerprint TEXT, expected_attempt TEXT, requested TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','launched','done','refused','failed')),
+ token TEXT, expires REAL, result TEXT, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"""
+ACTIVE = "CREATE UNIQUE INDEX active_request ON requests(kind,target) WHERE state IN ('pending','launched')"
+EVENT_REQUEST = 'CREATE UNIQUE INDEX request_event ON events(request)'
 
 DDL = f"""
 CREATE TABLE project(id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap >= 0));
@@ -46,10 +57,14 @@ CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT N
  successor_condition TEXT NOT NULL, supersedes TEXT REFERENCES decisions, recorded_at TEXT);
 CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
  state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
- acknowledged INTEGER NOT NULL DEFAULT 0, launched INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0);
+ acknowledged INTEGER NOT NULL DEFAULT 0, launched INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0,
+ request INTEGER REFERENCES requests);
+{REQUESTS};
+{ACTIVE};
+{EVENT_REQUEST};
 {COMPARISONS};
 CREATE INDEX attempts_by_task ON attempts(task);
-PRAGMA user_version=4;
+PRAGMA user_version=5;
 """
 
 
@@ -102,7 +117,16 @@ class Ledger:
                 db.execute('ALTER TABLE events ADD COLUMN updated INTEGER NOT NULL DEFAULT 0')
                 db.execute('PRAGMA user_version=4')
                 db.commit()
-            elif version != 4:
+                version = 4
+            if version == 4:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute(REQUESTS)
+                db.execute(ACTIVE)
+                db.execute('ALTER TABLE events ADD COLUMN request INTEGER REFERENCES requests')
+                db.execute(EVENT_REQUEST)
+                db.execute('PRAGMA user_version=5')
+                db.commit()
+            elif version != 5:
                 raise ValueError('unknown project ledger version')
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')
@@ -185,6 +209,21 @@ class Ledger:
         if not row:
             raise ValueError('stale observation claim')
         return row
+
+    @staticmethod
+    def request(db, kind, target, *, fingerprint=None, expected_attempt=None):
+        if db.execute("SELECT 1 FROM requests WHERE kind=? AND target=? AND state IN ('pending','launched')",
+                      (kind, target)).fetchone():
+            raise ValueError(f'{kind} request already pending or launched for {target}')
+        return db.execute('INSERT INTO requests(kind,target,fingerprint,expected_attempt) VALUES(?,?,?,?)',
+                          (kind, target, fingerprint, expected_attempt)).lastrowid
+
+    @staticmethod
+    def finish_request(db, request, state, result):
+        db.execute('UPDATE requests SET state=?,result=?,token=NULL,expires=NULL,updated=CURRENT_TIMESTAMP WHERE id=?',
+                   (state, json.dumps(result), request))
+        if state != 'done' or 'answer' in result:
+            db.execute('INSERT INTO events(request,state) VALUES(?,?)', (request, state))
 
     @staticmethod
     def budget(db):

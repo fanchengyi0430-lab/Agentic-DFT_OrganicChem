@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import time
 from unittest.mock import patch
 from xml.etree import ElementTree
 
@@ -405,6 +406,17 @@ class PacketReviews(ProjectCase):
         from agentdft.io import encoded
         configure('reviewer', config)
         source += f', configured reviewer (argv SHA-256 {digest(encoded(read_json(config)))})'
+        def complete(request):
+            self.assertIn(request,self.command('watch','tick')['review_launches'])
+            deadline = time.monotonic()+15
+            while time.monotonic() < deadline:
+                row = next(r for r in self.command('status')['requests'] if r['id']==request)
+                if row['state'] != 'launched':
+                    self.assertEqual(row['state'],'done',row)
+                    return row['result']
+                time.sleep(0.05)
+            self.fail('review worker did not finish')
+
         with patch.dict(os.environ, AGENTDFT_UNATTENDED='0'):
             job = self.packet('--job','asp')
             for args in (['review','record','--packet',str(job),'--answer-file',str(answer)],
@@ -418,10 +430,14 @@ class PacketReviews(ProjectCase):
             self.assertNotIn('asp', self.command('next')['ready'])
             with self.assertRaisesRegex(ValueError, 'only the configured reviewer'):
                 invoke_reviewer(self.ctrl, job, config)
-            self.command('review','run','--packet',job)
-            self.assertIn('asp', self.command('next')['ready'])
+            request = self.command('review','run','--packet',job)['request']
+            self.assertNotIn('asp', self.command('next')['ready'])
+        complete(request)
+        self.assertIn('asp', self.command('next')['ready'])
+        with patch.dict(os.environ, AGENTDFT_UNATTENDED='1'):
             table = self.packet('--table')
-            result = self.command('review','run','--packet',table)
+            request = self.command('review','run','--packet',table)['request']
+        result = complete(request)
         with self.ctrl.ledger.transaction() as db:
             evidence = json.loads(db.execute('SELECT evidence FROM decisions WHERE id=?', (result['decision'],)).fetchone()[0])
             self.assertEqual((evidence[0], evidence[-1]), (read_json(table/'manifest.json')['review_digest'], source))

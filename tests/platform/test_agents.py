@@ -96,10 +96,11 @@ class AgentSettings(ProjectCase):
                 time.sleep(0.05)
             if reviewer:
                 dft = next(s.removeprefix('Run the command as: ') for s in prompt.splitlines() if s.startswith('Run the command as: '))
-                expected = (f'A reviewer program is configured on this computer. Start it with `{dft} review run '
-                    f'--project "{c.root}" --packet PACKET_FOLDER`; the tool records the reviewer\'s answer itself. Only AGREE '
+                expected = (f'A reviewer program is configured on this computer. Request it with `{dft} review run '
+                    f'--project "{c.root}" --packet PACKET_FOLDER`: the watcher starts it within about a minute, '
+                    'records its answer itself, and wakes you with that answer as a new event. Only AGREE '
                     'releases the jobs. After DISAGREE or CANNOT TELL, record what you found with `dft job assess` and do '
-                    'not start another reviewer for the same checkpoint.')
+                    'not request another review of the same checkpoint.')
             else:
                 expected = 'No reviewer program is configured on this computer: leave the checkpoint and say in the handoff that it waits for a reviewer.'
             self.assertIn(expected,prompt)

@@ -184,12 +184,15 @@ def verify(ctrl, db, folder):
     return folder, manifest, [path.relative_to(ctrl.root).as_posix(), digest(raw)]
 
 
-def record(ctrl, folder, text, *, expected_packet=None, reviewer_program=None):
+def record(ctrl, folder, text, *, expected_packet=None, reviewer_program=None, request=None):
     with ctrl.ledger.transaction() as db:
         folder, manifest, evidence = verify(ctrl, db, folder)
         if expected_packet is not None and evidence[-1] != expected_packet:
             raise ValueError('review packet changed during the run')
         answer = answer_word(text)
+        if request and not db.execute("SELECT 1 FROM requests WHERE id=? AND state='launched' AND token=? AND expires>?",
+                                      (request['id'], request['token'], ctrl.transport.now)).fetchone():
+            raise ValueError('expired review request claim')
         if manifest['checkpoint'] == 'table':
             result = record_table(ctrl, db, answer, text, evidence, manifest['review_digest'], reviewer_program=reviewer_program)
         else:
@@ -202,7 +205,11 @@ def record(ctrl, folder, text, *, expected_packet=None, reviewer_program=None):
                              key, 'parent qualified', reviewer_program=reviewer_program) for key in manifest['jobs']]
             result = dict(decisions=decisions)
         if expected_packet is not None:
-            path = _inside(ctrl.root/'reviews/answers'/(folder.name+'.md'), ctrl.root)
+            name = folder.name + (f"-request-{request['id']}" if request else '')
+            path = _inside(ctrl.root/'reviews/answers'/(name+'.md'), ctrl.root)
             publish(path, text.encode('utf-8'))
             result['answer_file'] = str(path)
+        if request:
+            result['answer'] = answer.upper().replace('-', ' ')
+            ctrl.ledger.finish_request(db, request['id'], 'done', result)
     return result

@@ -73,6 +73,17 @@ def policy(site):
     return {key: site[key] for key in POLICY if key in site}
 
 
+def cache_policy(ledger, db, site, fingerprint):
+    path = ledger.root/'watch/site-policy.json'
+    data = encoded(dict(policy(site), policy_sha256=fingerprint))
+    if not path.exists() or path.read_bytes() != data:
+        if path.exists():
+            path.chmod(0o600)
+        publish(path, data)
+    path.chmod(0o444)
+    ledger.artifact(db, path, 'site-policy')
+
+
 def binding(site):
     # Acceptance is a result. Publishing it must preserve the approved policy and session.
     return digest(encoded({k: v for k, v in site.items() if k != 'pilot_status'}))

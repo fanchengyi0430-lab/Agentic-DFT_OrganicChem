@@ -9,6 +9,7 @@ from tempfile import gettempdir, TemporaryDirectory, TemporaryFile
 import time
 
 from ..io import DATA, encoded, publish, read_json
+from ..ledger import unattended
 from ..ledger.locking import writer
 from ..site.onboarding import private_dir, settings
 from ..watch import validate_wake
@@ -51,7 +52,7 @@ def configured(role, *, required=True):
 
 
 def configure(role, path):
-    if os.environ.get('AGENTDFT_UNATTENDED'):
+    if unattended():
         raise ValueError('an unattended lead cannot configure agent programs')
     argv = validated(read_json(path))
     folder = settings()
