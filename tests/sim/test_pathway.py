@@ -326,18 +326,19 @@ class PacketReviews(ProjectCase):
                           "assert str(p) in sys.argv[1] and (p/'manifest.json').exists() and not sys.stdin.read()\n"
                           "print('stderr evidence', file=sys.stderr)\nprint('**AGREE**.\\nFull finding.')\n")
         config = self.root.parent/'argv.json'
-        config.write_text(json.dumps([sys.executable, '-B', str(script), '{prompt}']))
+        config.write_text(json.dumps([sys._base_executable, '-B', str(script), '{prompt}']))
         result = self.command('review','run','--packet',plan,'--agent-argv',config)
         answer = Path(result['answer_file']).read_bytes().decode('utf-8')
         self.assertEqual(answer.splitlines(), ['**AGREE**.', 'Full finding.'])
         self.assertIn('stderr evidence', (self.root/'reviews/plan-1.stderr.log').read_text())
-        source = f'reviewer program started by dft review run ({Path(sys.executable).name})'
+        source = f'reviewer program started by dft review run ({Path(sys._base_executable).name})'
         self.assertIn('plan — AGREE, ' + source, (self.root/self.command('report')['report']).read_text(encoding='utf-8'))
         with self.ctrl.ledger.transaction() as db:
             row = db.execute("SELECT * FROM decisions WHERE question='Plan'").fetchone()
             self.assertEqual((row['reason'], row['decision']), (answer, 'agree'))
             self.assertEqual(json.loads(row['evidence']), [digest((plan/'plan/plan.json').read_bytes()),
-                             'reviews/packets/plan-1/manifest.json', digest((plan/'manifest.json').read_bytes()), source])
+                             'reviews/packets/plan-1/manifest.json', digest((plan/'manifest.json').read_bytes()),
+                             source + f', reviewer given on the command line (argv SHA-256 {digest(config.read_bytes())})'])
         for code, message in [('raise SystemExit(4)', 'non-zero'), ("print('maybe')", 'unreadable'),
                               ('import time; time.sleep(10)', 'timeout')]:
             script.write_text(code)
@@ -400,6 +401,10 @@ class PacketReviews(ProjectCase):
         config = self.root.parent/'reviewer.json'
         config.write_text(json.dumps([sys.executable, '-B', '-c', "print('AGREE')", '{prompt}']))
         source = f'reviewer program started by dft review run ({Path(sys.executable).name})'
+        from agentdft.agent.config import configure
+        from agentdft.io import encoded
+        configure('reviewer', config)
+        source += f', configured reviewer (argv SHA-256 {digest(encoded(read_json(config)))})'
         with patch.dict(os.environ, AGENTDFT_UNATTENDED='0'):
             job = self.packet('--job','asp')
             for args in (['review','record','--packet',str(job),'--answer-file',str(answer)],
@@ -411,10 +416,12 @@ class PacketReviews(ProjectCase):
             with self.ctrl.ledger.transaction() as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE actor='reviewer'").fetchone()[0], 0)
             self.assertNotIn('asp', self.command('next')['ready'])
-            self.command('review','run','--packet',job,'--agent-argv',config)
+            with self.assertRaisesRegex(ValueError, 'only the configured reviewer'):
+                invoke_reviewer(self.ctrl, job, config)
+            self.command('review','run','--packet',job)
             self.assertIn('asp', self.command('next')['ready'])
             table = self.packet('--table')
-            result = self.command('review','run','--packet',table,'--agent-argv',config)
+            result = self.command('review','run','--packet',table)
         with self.ctrl.ledger.transaction() as db:
             evidence = json.loads(db.execute('SELECT evidence FROM decisions WHERE id=?', (result['decision'],)).fetchone()[0])
             self.assertEqual((evidence[0], evidence[-1]), (read_json(table/'manifest.json')['review_digest'], source))

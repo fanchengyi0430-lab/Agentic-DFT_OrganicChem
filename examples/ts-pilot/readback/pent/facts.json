@@ -3,10 +3,10 @@
   "formula": "C5H8O",
   "charge": 0,
   "multiplicity": 1,
-  "origin": "literature",
-  "source_file": null,
-  "source_fragment_id": null,
-  "source_sha256": "efe06ddad87f722e60726a8ff168de9aed5338893d312ea874c0e5c1ab57ef95",
+  "origin": "user-drawn",
+  "source_file": "claisen.cdxml",
+  "source_fragment_id": "40",
+  "source_sha256": "c80c8b1d1b89c8699e77976a4135cbac39a5cb5c3453b9081445ca7a0d859f55",
   "numbering": "supplied",
   "hydrogen_numbering": "tool by parent",
   "atoms": [
@@ -15,65 +15,65 @@
       "map": 1,
       "element": "C",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "1"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "41"
     },
     {
       "xyz_index_1based": 2,
       "map": 2,
       "element": "C",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "2"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "42"
     },
     {
       "xyz_index_1based": 3,
       "map": 3,
       "element": "O",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "3"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "43"
     },
     {
       "xyz_index_1based": 4,
       "map": 4,
       "element": "C",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "6"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "46"
     },
     {
       "xyz_index_1based": 5,
       "map": 5,
       "element": "C",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "5"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "45"
     },
     {
       "xyz_index_1based": 6,
       "map": 6,
       "element": "C",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
-      "source_node_id": "4"
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "44"
     },
     {
       "xyz_index_1based": 7,
       "map": 7,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 1,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "41",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -81,11 +81,11 @@
       "map": 8,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 1,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "41",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -93,11 +93,11 @@
       "map": 9,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 2,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "42",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -105,11 +105,11 @@
       "map": 10,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 4,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "46",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -117,11 +117,11 @@
       "map": 11,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 4,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "46",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -129,11 +129,11 @@
       "map": 12,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 5,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "45",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -141,11 +141,11 @@
       "map": 13,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 6,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "44",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     },
     {
@@ -153,11 +153,11 @@
       "map": 14,
       "element": "H",
       "formal_charge": 0,
-      "source_file": null,
-      "source_fragment_id": null,
+      "source_file": "claisen.cdxml",
+      "source_fragment_id": "40",
       "source_node_id": null,
       "parent_map": 6,
-      "parent_cdxml_id": null,
+      "parent_cdxml_id": "44",
       "hydrogen_origin": "expanded source implicit/label hydrogen"
     }
   ],
@@ -172,9 +172,9 @@
     "id": "pent",
     "name": "4-pentenal",
     "role": "product",
-    "origin": "literature",
-    "contributor": "agent",
-    "source": "C(C=O)CC=C",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "claisen.cdxml#40",
     "atoms": [
       "C",
       "C",

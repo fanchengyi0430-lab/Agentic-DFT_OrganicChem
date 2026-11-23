@@ -97,9 +97,17 @@ def parser():
     record = action(reviews, 'record')
     record.add_argument('--answer-file', type=Path, required=True)
     agent = commands.add_parser('agent').add_subparsers(dest='action', required=True)
+    configure = agent.add_parser('configure')
+    configure.add_argument('--argv-file', type=Path, required=True)
+    agent.add_parser('show')
+    check = agent.add_parser('check')
+    check.add_argument('--try', dest='trial', action='store_true')
+    check.add_argument('--timeout-seconds', type=int, default=600)
+    for p in (configure, check):
+        p.add_argument('--role', choices=('lead','reviewer'), required=True)
     wake = action(agent, 'wake')
-    for p in (run, wake):
-        p.add_argument('--agent-argv', type=Path, required=True)
+    run.add_argument('--agent-argv', type=Path)
+    wake.add_argument('--agent-argv', type=Path)
     for p in (run, wake, record):
         p.add_argument('--packet', type=Path, required=True)
     action(commands, 'energies')
@@ -116,7 +124,6 @@ def parser():
     action(commands, 'resume')
     watch = commands.add_parser('watch').add_subparsers(dest='action', required=True)
     tick = action(watch, 'tick')
-    tick.add_argument('--wake-argv', type=Path)
     tick.add_argument('--lease-seconds', type=int, default=3600)
     ack = action(watch, 'ack')
     ack.add_argument('--event', type=int, action='append', required=True)
@@ -126,7 +133,10 @@ def parser():
     defs.add_argument('--output', type=Path, required=True)
     defs.add_argument('--executable', type=Path, required=True)
     defs.add_argument('--prefix', action='append', default=[])
-    defs.add_argument('--wake-argv', type=Path)
+    for p in (defs, tick):
+        delivery = p.add_mutually_exclusive_group()
+        delivery.add_argument('--wake-argv', type=Path)
+        delivery.add_argument('--wake', action='store_true')
     defs.add_argument('--lease-seconds', type=int)
     return top
 
@@ -137,6 +147,13 @@ def dispatch(a):
     if a.command == 'structures':
         from .intake.commands import execute
         return execute(a)
+    if a.command == 'agent' and a.action != 'wake':
+        from .agent.config import check, configure, show
+        if a.action == 'configure':
+            return configure(a.role, a.argv_file)
+        if a.action == 'check':
+            return check(a.role, a.trial, a.timeout_seconds)
+        return show()
     if a.command == 'session':
         from .session import manage, open_broker
         site = named(a.site)
@@ -205,8 +222,9 @@ def dispatch(a):
         if a.action == 'ack':
             return acknowledge(ctrl, a.event, a.token, a.handoff)
         if a.action == 'definitions':
-            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds)
-        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None, lease_seconds=a.lease_seconds)
+            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds, wake=a.wake)
+        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None,
+                    configured_lead=a.wake, lease_seconds=a.lease_seconds)
     if a.command == 'sim':
         if ctrl.live:
             raise ValueError('simulation clock requires simulator')
@@ -239,6 +257,8 @@ def main(argv=None):
     try:
         result = dispatch(parser().parse_args(argv))
         escalations = [r['escalation'] for r in [result, *result.get('observations', [])] if 'escalation' in r]
+        if 'exit_code' in result and 'error' in result:
+            escalations.append(result['error'])
         if escalations:
             print(json.dumps({'schema': 1, 'ok': False, 'error': escalations[0], 'result': result}))
             return 1

@@ -17,6 +17,41 @@ from tests.support import ProjectCase
 
 
 class ContinuityTests(ProjectCase):
+    def test_outage_stops_polling_and_submission_until_access_returns(self):
+        from agentdft.io import EXAMPLE
+        from agentdft.transport.ssh import AccessError
+        from tests.sim.test_plan_execution import PlanExecutionTests
+        plan = read_json(EXAMPLE/'plan.json')
+        plan['pilot'] = 'offline'
+        plan['jobs']['single_point']['watch_submit'] = True
+        for task in ('other', 'third'):
+            plan['jobs'][task] = dict(plan['jobs']['minimum'], on_pass=[])
+        logs = {key:(EXAMPLE/('single_point.fixture' if key == 'single_point' else 'minimum.fixture')).read_bytes()
+                for key in plan['jobs']}
+        c = self.ctrl = PlanExecutionTests.open_project(self, plan, logs)
+        self.finish('minimum')
+        ids = [c.submit(key)['attempt'] for key in ('other','third')]
+        c.transport.advance(20)
+        with patch.object(c.transport,'status',side_effect=AccessError('Sign in again.')) as status:
+            for i in range(5):
+                result = tick(c,inbox=i==4)
+                self.assertEqual(len(result['observations']),1)
+                self.assertEqual(result['advanced'],[])
+                self.assertRegex(result['cluster_access'],r'^Cluster access needed since \d{4}-.* UTC$')
+                self.assertEqual(self.command('status')['cluster_access'],result['cluster_access'])
+                c.transport.advance(60)
+            self.assertEqual(status.call_count,5)
+        with c.ledger.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Restore cluster access'").fetchone()[0],1)
+        result = tick(c)
+        self.assertTrue(set(ids) <= {e['attempt'] for e in result['events'] if e['disposition'] == 'PASS'})
+        self.assertEqual(len(result['advanced']),1)
+        self.assertNotIn('cluster_access',self.command('status'))
+        with patch.object(c.transport,'status',side_effect=AccessError('Sign in again.')):
+            self.assertIn('cluster_access',tick(c))
+        with c.ledger.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Restore cluster access'").fetchone()[0],2)
+
     def test_downtime_recovers_each_job_once_via_resume(self):
         from agentdft.io import EXAMPLE
         from agentdft.project import initialize

@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from agentdft import cli
 from agentdft.controller import Controller
@@ -18,6 +19,7 @@ class ProjectCase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(dir=scratch)
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / 'pilot space β'
+        self.enterContext(patch.dict('os.environ', DFT_SETTINGS_DIR=str(self.root.parent/'settings')))
 
     def command(self, *args):
         out = io.StringIO()

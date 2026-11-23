@@ -100,6 +100,27 @@ class TransitionStatePilotExample(ProjectCase):
             self.assertAlmostEqual(dist(xyz[i-1], xyz[j-1]), target, delta=1e-6)
         self.assertEqual(record['shape'], 'chair')
 
+    def test_drawing_reproduces_the_endpoint_readback(self):
+        import runpy
+        from agentdft.intake import survey
+        from agentdft.intake.commands import structure_set
+        runpy.run_path(str(EXAMPLE/'make_drawing.py'))['main'](self.root.parent)
+        file = self.root.parent/'claisen.cdxml'
+        self.assertEqual(file.read_bytes(),(EXAMPLE/file.name).read_bytes())
+        result = survey(file)
+        self.assertEqual([(f['fragment_id'],f['flags'],f['isomeric_smiles'],f['formula']) for f in result['fragments']],
+                         [('10',[],'C=CCOC=C','C5H8O'),('40',[],'C=CCCC=O','C5H8O')])
+        self.assertEqual([(obj['kind'],obj['text']) for obj in result['objects']], [('arrow',''),('t','Claisen rearrangement')])
+        _, records, changes = structure_set(read_json(EXAMPLE/'structures.json'),file.parent)
+        models = read_json(EXAMPLE/'readback/models.json')
+        self.assertEqual(changes,models['reaction_changes'])
+        for item in models['species']:
+            facts = records[item['id']]
+            self.assertEqual(facts['species'],item)
+            self.assertEqual(facts['source_sha256'],result['sha256'])
+            self.assertEqual((item['origin'],item['contributor']),('user-drawn','user'))
+            self.assertEqual([a['parent_map'] for a in facts['atoms'][6:]],[1,1,2,4,4,5,6,6])
+
     def test_energy_lists_build_an_unresolved_table(self):
         from agentdft.energy.pathway import export
         export(self.ctrl)

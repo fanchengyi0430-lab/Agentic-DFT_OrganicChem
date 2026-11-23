@@ -45,17 +45,25 @@ class Controller:
                 self.site = load(path)
                 self.transport = SimulatedTransport(self.root / '.sim', self.project, self.site)
 
-    def escalate(self, exc, attempt=None):
+    @staticmethod
+    def access_notice(db):
+        row = db.execute("""SELECT recorded_at FROM decisions WHERE actor='controller' AND question='Restore cluster access'
+            AND rowid > (SELECT coalesce(max(rowid),0) FROM decisions WHERE actor='controller' AND question='Cluster access restored')
+            ORDER BY rowid LIMIT 1""").fetchone()
+        return {'cluster_access': 'Cluster access needed since ' + (row[0] + ' UTC' if row[0] else 'an unrecorded time')} if row else {}
+
+    def escalate(self, exc, attempt=None, *, once=False):
         with self.ledger.transaction() as db:
-            self.ledger.decision(db, 'controller', 'Restore cluster access', [attempt] if attempt else [],
-                                 'escalate', str(exc), attempt or self.project, 'restore access and reconcile')
+            if not once or not self.access_notice(db):
+                self.ledger.decision(db, 'controller', 'Restore cluster access', [attempt] if attempt else [],
+                                     'escalate', str(exc), attempt or self.project, 'restore access and reconcile')
         return dict(state='ACCESS_REQUIRED', escalation=str(exc), attempt=attempt)
 
-    def preflight(self):
+    def preflight(self, *, once=False):
         try:
             return self.transport.preflight()
         except AccessError as exc:
-            return self.escalate(exc)
+            return self.escalate(exc, once=once)
 
     def budget(self):
         with self.ledger.transaction() as db:
@@ -140,7 +148,7 @@ class Controller:
             states = self._job_states(db, records)
             if ready_only:
                 return {'ready': [key for key, state in states.items() if state == 'ready']}
-            return {'jobs': states, 'budget': self.ledger.budget(db),
+            return {'jobs': states, 'budget': self.ledger.budget(db), **self.access_notice(db),
                     'attempts': {key: {k: record[k] for k in ('count', 'attempt', 'state', 'disposition') if k in record}
                                  for key, record in records.items()}}
 
@@ -320,7 +328,7 @@ class Controller:
                         or not db.execute("SELECT 1 FROM decisions WHERE actor='user' AND decision='approve' AND scope=?",
                                           (self.project,)).fetchone()):
                     raise ValueError('pilot requires user approval')
-        check = self.preflight()
+        check = self.preflight(once=initial_only)
         if 'escalation' in check:
             return check
         with self.ledger.transaction() as db:
@@ -370,7 +378,7 @@ class Controller:
         try:
             reply = self.transport.submit(identity, package, faults=faults, **({'replay': replay} if replay is not None else {}))
         except AccessError as exc:
-            return self.escalate(exc, attempt)
+            return self.escalate(exc, attempt, once=initial_only)
         except (OSError, TimeoutError):
             reply = dict(state='UNCERTAIN', scheduler_id=None)
         with self.ledger.transaction() as db:
@@ -527,7 +535,7 @@ class Controller:
         self.ledger.artifact(db, path, 'scheduler-accounting', row['id'], archive=True)
         db.execute('UPDATE attempts SET reserved=0,spent=? WHERE id=?', (actual, row['id']))
 
-    def poll(self, attempt):
+    def poll(self, attempt, *, tick=False):
         token = self.ledger.claim(attempt)
         if not token:
             with self.ledger.transaction() as db:
@@ -540,7 +548,7 @@ class Controller:
                 result.update(self._acceptance(attempt))
             return result
         except AccessError as exc:
-            return self.escalate(exc, attempt)
+            return self.escalate(exc, attempt, once=tick)
         finally:
             with self.ledger.transaction() as db:
                 db.execute('UPDATE attempts SET claim=NULL,expires=NULL WHERE id=? AND claim=?', (attempt, token))
@@ -556,6 +564,9 @@ class Controller:
         result = dict(attempt=attempt, state=state)
         with self.ledger.transaction() as db:
             row = self.ledger.require_claim(db, attempt, token)
+            if self.access_notice(db):
+                self.ledger.decision(db, 'controller', 'Cluster access restored', [attempt], 'observed',
+                                     'Cluster observation succeeded.', self.project, 'continue polling')
             db.execute('UPDATE attempts SET state=?,scheduler_id=? WHERE id=?', (state, status['scheduler_id'], attempt))
             self._account(db, row, status)
             done = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (attempt,)).fetchone()

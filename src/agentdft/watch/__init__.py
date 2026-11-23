@@ -2,10 +2,11 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 from uuid import uuid4
 
 from ..controller import TERMINAL
-from ..io import encoded, publish
+from ..io import DATA, encoded, publish
 
 LEASE_SECONDS = 120
 
@@ -92,9 +93,13 @@ def acknowledge(ctrl, ids, token, handoff):
     return {'acknowledged': ids}
 
 
-def tick(ctrl, wake=None, *, inbox=False, lease_seconds=3600):
+def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3600):
     if type(lease_seconds) != int or lease_seconds <= 0:
         raise ValueError('launch lease must be a positive number of seconds')
+    if configured_lead:
+        from ..agent.config import configured
+        configured('lead')
+        wake = [sys.executable, '-B', str(DATA/'dft'), 'agent', 'wake', '--project', str(ctrl.root), '--packet', '{packet}']
     if wake is not None:
         validate_wake(wake)
     with ctrl.ledger.transaction(wait=False) as db:
@@ -106,13 +111,16 @@ def tick(ctrl, wake=None, *, inbox=False, lease_seconds=3600):
     ctrl.sync_site_status()
     observations = []
     for attempt in ids:
-        result = ctrl.poll(attempt)
+        result = ctrl.poll(attempt, tick=True)
         observations.append(result)
+        if result['state'] == 'ACCESS_REQUIRED':
+            break
         if result['state'] in TERMINAL:
             with ctrl.ledger.transaction() as db:
                 db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, result['state']))
     advanced = []
-    for key in ctrl.job_status(ready_only=True)['ready']:
+    ready = [] if observations and observations[-1]['state'] == 'ACCESS_REQUIRED' else ctrl.job_status(ready_only=True)['ready']
+    for key in ready:
         job = ctrl.jobs[key]
         parent = ctrl.jobs.get(job.get('parent'), {})
         permitted = ((job['kind'] == 'sp' and parent.get('kind') == 'min' and job['input']['type'] in ('parent', 'checkpoint')) or
@@ -122,9 +130,14 @@ def tick(ctrl, wake=None, *, inbox=False, lease_seconds=3600):
                 started = db.execute('SELECT 1 FROM attempts WHERE task=?', (key,)).fetchone()
             if not started:
                 submission = ctrl.submit(key, initial_only=True)
+                if 'escalation' in submission:
+                    observations.append(submission)
+                    break
                 if not submission.get('reused') and 'deferred' not in submission:
                     advanced.append(submission)
     result = {'busy': False, 'observations': observations, 'events': queued(ctrl), 'advanced': advanced, 'budget': ctrl.budget()}
+    with ctrl.ledger.transaction() as db:
+        result.update(ctrl.access_notice(db))
     if wake is None and not inbox:
         return result
     claimed = _packet(ctrl, wake is not None)

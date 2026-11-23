@@ -1,6 +1,6 @@
 # Claisen transition-state pilot
 
-**Status: run to its end on a real cluster on 22 November 2026. All nineteen jobs passed, the transition state is verified, and the IRC connects it in both directions to allyl vinyl ether and 4-pentenal.** The free-energy barrier is 33.0 kcal/mol from the lowest reactant shape found and the reaction free energy is −17.3 kcal/mol; see [what the second run showed](#what-the-second-run-showed). A first run on 21 November stopped at the transition-state search; see [what the first run showed](#what-the-first-run-showed). After the second run the plan was changed in three ways, described in [changes after the second run](#changes-after-the-second-run), so its fingerprint is no longer the one that ran; the second run's own logs, with site details removed, are in [`replay/`](replay/) and let you [rehearse the whole example offline](#rehearse-it-offline). The plan, the rule files and the method entry are drafts awaiting review by a computational chemist, and the barrier accuracy of this method has not been validated here. This folder holds the plan and the starting structures for the first transition-state example: the Claisen rearrangement of allyl vinyl ether to 4-pentenal through the chair transition state. It is the worked example for the [lead instructions](../../agents/lead.md).
+**Status: run to its end on a real cluster on 22 November 2026. All nineteen jobs passed, the transition state is verified, and the IRC connects it in both directions to allyl vinyl ether and 4-pentenal.** The free-energy barrier is 33.0 kcal/mol from the lowest reactant shape found and the reaction free energy is −17.3 kcal/mol; see [what the second run showed](#what-the-second-run-showed). A first run on 21 November stopped at the transition-state search; see [what the first run showed](#what-the-first-run-showed). After the second run the plan was changed in four ways, described in [changes after the second run](#changes-after-the-second-run), so its fingerprint is no longer the one that ran; the second run's own logs, with site details removed, are in [`replay/`](replay/) and let you [rehearse the whole example offline](#rehearse-it-offline). The plan, the rule files and the method entry are drafts awaiting review by a computational chemist, and the barrier accuracy of this method has not been validated here. This folder holds the plan and the starting structures for the first transition-state example: the Claisen rearrangement of allyl vinyl ether to 4-pentenal through the chair transition state. It is the worked example for the [lead instructions](../../agents/lead.md).
 
 ## The question
 
@@ -28,13 +28,15 @@ The rearrangement breaks the O3–C4 bond and forms the C1–C6 bond. Four other
 
 ## The structures and where each came from
 
-The [structure read-back](readback/readback.md) shows the redrawn picture of each structure with its formula, charge and multiplicity. Check it before approving the plan.
+The reaction comes as a ChemDraw drawing, [`claisen.cdxml`](claisen.cdxml): allyl vinyl ether, an arrow, 4-pentenal. It stands in for the drawing a chemist would bring; the lead wrote it with [`make_drawing.py`](make_drawing.py), which reproduces it byte for byte. The tool reads each molecule from the drawing and numbers its atoms as the plan does. The [structure read-back](readback/readback.md) shows the redrawn picture of each structure with its formula, charge and multiplicity. Check it before approving the plan.
 
 | Species | Origin | Supplied by |
 |---|---|---|
-| Allyl vinyl ether, C5H8O, neutral singlet | user-described | the user, by naming the reaction |
-| 4-Pentenal, C5H8O, neutral singlet | literature | the agent, as the product of the named reaction |
+| Allyl vinyl ether, C5H8O, neutral singlet | user-drawn | the user, fragment 10 of `claisen.cdxml` |
+| 4-Pentenal, C5H8O, neutral singlet | user-drawn | the user, fragment 40 of `claisen.cdxml` |
 | Chair transition state | literature | the agent; the two starting distances are the agent's own |
+
+Until 23 November the two molecules were given as typed structure text (SMILES) instead; the drawing gives the same molecules, the same atom numbers and byte-identical starting structures and Gaussian inputs.
 
 Literature: L. Claisen, *Ber. Dtsch. Chem. Ges.* **1912**, *45*, 3157 (the reaction). F. W. Schuler and G. W. Murphy, *J. Am. Chem. Soc.* **1950**, *72*, 3155 (gas-phase kinetics of this ether). R. L. Vance, N. G. Rondan, K. N. Houk, F. Jensen, W. T. Borden, A. Komornicki and E. Wimmer, *J. Am. Chem. Soc.* **1988**, *110*, 2314 (chair and boat transition structures). The measured activation energy is usually quoted as close to 30 kcal/mol; read the 1950 paper before citing a number. It is context for the reader, not a pass mark for the calculation. Only the 1950 citation was checked against a bibliographic record while this example was prepared; check the other two before citing them.
 
@@ -93,7 +95,8 @@ The force field finds no shape of allyl vinyl ether folded the way the transitio
 |---|---|
 | `plan.json` | the plan: species, step, jobs, method, cap |
 | `states.csv`, `changes.csv` | the energy states and the differences the report will give |
-| `structures.json` | the structure request behind the read-back and the starting shapes |
+| `claisen.cdxml`, `make_drawing.py` | the ChemDraw drawing of the reaction, and the script that wrote it |
+| `structures.json` | the structure request behind the read-back and the starting shapes: which fragment of the drawing is which species, and how its atoms are numbered |
 | `readback/` | the redrawn structures and their facts |
 | `prepared/` | every force-field candidate with its review |
 | `*.xyz` | the six starting structures named in the plan |
@@ -205,11 +208,12 @@ All six are repaired and tested offline, including a replay of this run's own lo
 
 ## Changes after the second run
 
-The plan was changed in three ways after the run of 22 November. None changes a number of that run.
+The plan was changed in four ways after the run of 22 November. None changes a number of that run.
 
 1. **Atoms that must not move.** The guess and the transition-state jobs now name H9 and H12 as spectators and all eight hydrogens as atoms that must not transfer (see [the steps](#the-steps)). In the second run these limits were not applied, and a reviewer checked by hand that no C–H stretch takes part. The roles were chosen after seeing that run's data, which weakens them as a test of that run. On its logs the guess and the transition state pass every one of them: the largest share of the mode on one hydrogen is 0.128 in the guess and 0.104 in the transition state (both H8, limit 0.15), the largest C–H stretch 0.030 (H9, transition state, limit 0.05), and the spectators carry at most 0.005 (limit 0.05).
 2. **The zero of the diagram.** The step, its barrier and the diagram now start from the lowest reactant shape found and end at the lowest product shape found (see [the steps](#the-steps)). The step barrier becomes 33.0 kcal/mol instead of 31.9, and the diagram draws the numbers that answer the question. The differences table is unchanged.
 3. **Method revision.** The plan pins revision 2 of the method entry, which adds only a stability route.
+4. **A drawing as the starting point.** Allyl vinyl ether and 4-pentenal are now read from the ChemDraw drawing `claisen.cdxml` (see [the structures](#the-structures-and-where-each-came-from)), as the release test asks. Only the plan's notes on where the two molecules came from changed: every starting structure, and the Gaussian input and job script of all nineteen jobs, are byte-identical to the previous plan's, and the offline replay gives the same verdicts and energy tables.
 
 Because of these changes the plan's fingerprint differs from the one the user approved for the second run. A new live run needs a new approval.
 

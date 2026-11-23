@@ -161,7 +161,10 @@ class Ledger:
         if actor == 'reviewer':
             if reviewer_program is None:
                 require_attended_review()
-            source = LEAD_ANSWER if reviewer_program is None else f'{REVIEW_PROGRAM} ({Path(reviewer_program).name})'
+                source = LEAD_ANSWER
+            else:
+                program, selection, fingerprint = reviewer_program
+                source = f'{REVIEW_PROGRAM} ({Path(program).name}), {selection} (argv SHA-256 {fingerprint})'
             evidence = [*evidence, source]
         key = uuid4().hex
         db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',

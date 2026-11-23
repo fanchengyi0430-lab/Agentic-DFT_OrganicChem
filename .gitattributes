@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 examples/ts-pilot/replay/*.log -whitespace
+# PowerShell reads this script on standard input and runs its last block only after an empty line
+bootstrap/install-windows.ps1 -whitespace

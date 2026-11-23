@@ -4,7 +4,7 @@
 
 ![Redrawn molecular graph](ave/readback.svg)
 
-C5H8O · charge 0 · multiplicity 1 · user-described
+C5H8O · charge 0 · multiplicity 1 · user-drawn
 
 Isomeric SMILES `C=CCOC=C`
 
@@ -25,7 +25,7 @@ Atom numbering: supplied. Hydrogen numbering: tool by parent.
 
 ![Redrawn molecular graph](pent/readback.svg)
 
-C5H8O · charge 0 · multiplicity 1 · literature
+C5H8O · charge 0 · multiplicity 1 · user-drawn
 
 Isomeric SMILES `C=CCCC=O`
 

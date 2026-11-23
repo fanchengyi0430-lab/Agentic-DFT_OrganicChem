@@ -19,9 +19,13 @@ def answer_text(raw):
         raise ValueError('unreadable reviewer answer: expected UTF-8') from None
 
 
-def answer_word(text):
+def first_line(text):
     line = next((s for s in text.splitlines() if s.strip()), '')
-    line = re.sub(r'^[\s*_#>]+|[\s*_#>]+$', '', line)
+    return re.sub(r'^[\s*_#>]+|[\s*_#>]+$', '', line)
+
+
+def answer_word(text):
+    line = first_line(text)
     match = re.match(r'(CANNOT TELL|DISAGREE|AGREE)(.*)$', line)
     if match:
         tail = match[2].lstrip('*_').lstrip()

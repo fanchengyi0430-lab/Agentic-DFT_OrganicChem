@@ -31,6 +31,7 @@ reviews/
 **/gates/*.json
 !references/gates/*.json
 *.cdxml
+!examples/ts-pilot/claisen.cdxml
 *.cdx
 *.gjf
 *.xyz
