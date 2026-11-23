@@ -5,6 +5,7 @@ from math import dist, isfinite, sqrt
 import re
 
 from ..codes.gaussian16.parser import H2K, Z_BY_SYMBOL, number, parse
+from .planned import spin
 from .geometry import atom_index as _atom, dot as _dot, sub as _sub, stereo_value, window_value
 from ..io import DATA, read_json
 
@@ -402,20 +403,36 @@ def _matrix(g, rows, parent):
     return sqrt(sum(v*v for v in diffs) / len(diffs)) if diffs else 0.0, max(diffs, default=0.0)
 
 
-def _single_point(g, links, protocol, rule, parent, plan, consistency):
+def _fixed_geometry(g, links, protocol, rule, parent, plan, consistency, input_bytes, gate_dir):
     if not _basics(g, links, rule['normal_terminations'], rule, exact=True):
         return
     link = links[-1]
-    _consistency(g, link, plan, consistency)
-    level = protocol['single_point']
-    wanted = (level['functional'].replace('-', '') + '/' + level['basis']).lower()
+    stability = rule['id'] == 'stability'
     route = link.get('route', '').lower()
-    level_ok = re.search(r'(?<![\w-])[ru]?' + re.escape(wanted) + r'(?=\s|$)', route)
-    g.check('single-point level and keywords', level_ok and not re.search(r'\b(?:opt|freq)\b', route),
-            route, wanted, 'single_point_level_mismatch')
-    if g.check('SCF converged', 'energy' in link, link.get('energy'), 'SCF Done', 'scf_not_converged'):
+    if stability:
+        from ..codes.gaussian16.inputs import scf_route
+        base = protocol['routes']['stability']
+        wanted = _input_routes(input_bytes) if input_bytes else [base]
+        allowed = [_route(base)]
+        if _route(route) != allowed[0] and input_bytes:
+            recovery = read_json(gate_dir.parent / 'recovery.json')
+            allowed.append(_route(scf_route(base, recovery['routes']['scf_xqc'])))
+        g.check('generated stability route', _route(route) in allowed and [_route(route)] == [_route(r) for r in wanted],
+                route, wanted, 'input_mismatch', 'ERROR')
+        statements = link.get('stability', [])
+        g.check('wavefunction stability', bool(statements) and all(s['stable'] for s in statements), statements, 'stable',
+                'wavefunction_unstable' if statements else 'stability_not_reported', 'HOLD' if statements else 'ERROR')
+    else:
+        _consistency(g, link, plan, consistency)
+        level = protocol['single_point']
+        wanted = (level['functional'].replace('-', '') + '/' + level['basis']).lower()
+        level_ok = re.search(r'(?<![\w-])[ru]?' + re.escape(wanted) + r'(?=\s|$)', route)
+        g.check('single-point level and keywords', level_ok and not re.search(r'\b(?:opt|freq)\b', route),
+                route, wanted, 'single_point_level_mismatch')
+    if g.check('SCF converged', 'energy' in link, link.get('energy'), 'SCF Done', 'scf_not_converged') and not stability:
         g.rec['measurements']['energy_hartree'] = link['energy']
-    result = _matrix(g, link['geometry'], parent)
+    rows = link['checkpoint_geometry']['rows'] if stability and 'checkpoint_geometry' in link else link['geometry']
+    result = _matrix(g, rows, parent)
     if result:
         g.check('parent distance matrix', result[1] <= rule['max_geometry_difference_angstrom'], result[1],
                 rule['max_geometry_difference_angstrom'], 'geometry_mismatch')
@@ -573,7 +590,7 @@ def _irc(g, ts, directions, roles, rule, plan, consistency):
     g.rec['measurements']['sides'] = endpoints
 
 
-REVISIONS = dict(minimum=2, single_point=1, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0)
+REVISIONS = dict(minimum=2, single_point=1, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0, stability=1)
 
 
 def _limits(rule, overrides):
@@ -617,6 +634,12 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
             species, = [s for s in plan['species'] if s['id'] == roles['species_id']]
         else:
             species, = plan['species']
+        spin_rule = None
+        if species['multiplicity'] > 1 and kind != 'same_minimum':
+            spin_rule = read_json(gate_dir / 'spin.json')
+            if spin_rule['id'] != 'spin' or spin_rule['revision'] != 1:
+                g.check('spin revision', False, spin_rule['revision'], 1, 'unsupported_rule', 'ERROR')
+                return g.finish()
         if parent_attempt is not None:
             g.rec['measurements']['parent_attempt'] = parent_attempt
         if roles.get('parent_attempt') is not None:
@@ -625,12 +648,16 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
                 return g.finish()
         links = parse(raw)
         g.rec['locations']['links'] = [link['locations'] for link in links]
+        if spin_rule and kind != 'irc':
+            spin(g, links, species['multiplicity'], spin_rule)
         if kind == 'scan':
             _scan(g, raw, links, plan, species, roles, rule, gate_dir, input_bytes)
         elif kind == 'irc':
             logs = []
             for tag, direction in (directions or {}).items():
                 evidence = parse(direction)
+                if spin_rule:
+                    spin(g, evidence, species['multiplicity'], spin_rule, tag)
                 if not g.check(tag + ' execution step', len(evidence) == 1, len(evidence), 1, 'irc_ambiguous'):
                     continue
                 logs.append((tag, evidence[0]))
@@ -661,12 +688,12 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
                 g.rec['measurements']['outcome'] = outcome
                 g.check('same minimum', outcome == 'SAME', outcome, 'SAME', rule['distinct_reason'], rule['outcomes'][outcome])
         else:
-            if kind == 'single_point':
+            if kind in ('single_point','stability'):
                 parent = parse(parent_raw)[-1] if parent_raw is not None else {}
                 parent_rows = parent.get('geometry') or [s.split() for s in parent_geometry.decode().splitlines()]
                 if parent:
                     g.rec['locations']['parent'] = parent['locations']
-                _single_point(g, links, protocol, rule, parent_rows, plan, consistency)
+                _fixed_geometry(g, links, protocol, rule, parent_rows, plan, consistency, input_bytes, gate_dir)
             else:
                 routes = _input_routes(input_bytes) if input_bytes else roles.get('routes', [roles.get('route', '')])
                 _optimization(g, kind, links, plan, species, roles, rule, gate_dir, routes, consistency, stereo)

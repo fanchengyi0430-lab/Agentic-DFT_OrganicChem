@@ -1,3 +1,204 @@
-def build_packet(checkpoint, evidence):
-    """Fresh-context reviewer packets. Planned interface under specification §6, 10."""
-    raise NotImplementedError("Fresh-context reviewer packets not implemented (spec §6, 10)")
+"""Read-only evidence packets for independent checkpoint reviews."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+import unicodedata
+
+from ..energy.pathway import project_table, publish_table, record_table, review_digest
+from ..io import DATA, digest, encoded, publish
+from ..transport.helper import file_hash
+
+
+def answer_text(raw):
+    try:
+        return raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        raise ValueError('unreadable reviewer answer: expected UTF-8') from None
+
+
+def answer_word(text):
+    line = next((s for s in text.splitlines() if s.strip()), '')
+    line = re.sub(r'^[\s*_#>]+|[\s*_#>]+$', '', line)
+    match = re.match(r'(CANNOT TELL|DISAGREE|AGREE)(.*)$', line)
+    if match:
+        tail = match[2].lstrip('*_').lstrip()
+        if not tail or unicodedata.category(tail[0]).startswith('P'):
+            return match[1].lower().replace(' ', '-')
+    raise ValueError('unreadable reviewer answer: first line must begin with AGREE, DISAGREE or CANNOT TELL')
+
+
+def _inside(path, root):
+    if path.resolve() != path or not path.is_relative_to(root):
+        raise ValueError('packet evidence must stay inside the project')
+    return path
+
+
+def _ancestors(ctrl, db, jobs):
+    sources = set()
+    for job in jobs:
+        definition = ctrl.jobs.get(job, {})
+        if not definition.get('reviewer_checkpoint'):
+            raise ValueError('expected a planned reviewer checkpoint: ' + job)
+        parent = definition.get('parent')
+        ctrl._qualified_parent(db, parent)
+        while parent and parent not in sources:
+            sources.add(parent)
+            ancestor = ctrl.jobs[parent]
+            if ancestor['kind'] == 'irc':
+                partner = ancestor.get('partner') or next(k for k,j in ctrl.jobs.items()
+                    if j['kind'] == 'irc' and j['parent'] == ancestor['parent'] and
+                    j['input']['direction'] != ancestor['input']['direction'])
+                sources.add(partner)
+            parent = ancestor.get('parent')
+    return [key for key in ctrl.jobs if key in sources]
+
+
+def _brief(ctrl, checkpoint, jobs, role, files):
+    checkpoints = {'plan': ('the plan before approval', 'The plan,'),
+                   'table': ('the final energy table', 'The final energy table.')}
+    sections = [checkpoints[checkpoint]] if checkpoint in checkpoints else []
+    for key in jobs:
+        job = ctrl.jobs[key]
+        parent = ctrl.jobs[job['parent']]
+        step = parent.get('step') or job.get('step')
+        if parent['kind'] == 'ts':
+            title = 'the transition state' + (f' of step {step}' if step else '') + ' before its IRC'
+            sections.append((title, 'The first transition state'))
+        elif parent['kind'] == 'irc':
+            sections.append(('the IRC before the end minima', 'The first IRC.'))
+        else:
+            sections.append(('job checkpoint', None))
+    lines = ['# Independent review', '', ctrl.plan['question'], '']
+    for title, marker in dict.fromkeys(sections):
+        prefix = '- **' + marker if marker else 'A packet:'
+        paragraph = next(s for s in role.splitlines() if s.startswith(prefix))
+        lines.extend(['## ' + title, '', '> ' + paragraph.removeprefix('- '), ''])
+    if jobs:
+        lines.extend(['Agreement releases ' + ', '.join(jobs) + '.', ''])
+    lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
+                  '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
+                  '', 'The manifest also fingerprints REVIEW.md.', ''])
+    return '\n'.join(lines).encode('utf-8')
+
+
+def build_packet(ctrl, checkpoint, jobs=()):
+    jobs = list(dict.fromkeys(jobs))
+    packets = _inside(ctrl.root/'reviews/packets', ctrl.root)
+    packets.mkdir(exist_ok=True)
+    with ctrl.ledger.transaction() as db, TemporaryDirectory(dir=packets) as tmp:
+        stage = Path(tmp)/'packet'
+        stage.mkdir()
+        files = []
+        def add(name, data):
+            dest = stage/name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            files.append(dict(path=name, size=len(data), sha256=digest(data)))
+        def copy(source, name):
+            src = _inside(ctrl.root/source, ctrl.root)
+            pin = db.execute('SELECT size,sha256 FROM artifacts WHERE path=? ORDER BY id DESC LIMIT 1', (source,)).fetchone()
+            if not pin:
+                raise ValueError('missing pinned packet evidence: ' + source)
+            dest = stage/name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            if dest.stat().st_size != pin['size'] or file_hash(dest) != pin['sha256']:
+                raise ValueError('artifact fingerprint mismatch: ' + source)
+            files.append(dict(path=name, size=pin['size'], sha256=pin['sha256']))
+        names = ['plan.json', 'protocol.json', 'recovery.json', 'energy.json']
+        if 'energy' in ctrl.plan:
+            names.extend(ctrl.plan['energy'][k] for k in ('states_file', 'differences_file'))
+        for name in names:
+            copy('plan/'+name, 'plan/'+name)
+        for row in db.execute("""SELECT DISTINCT path FROM artifacts WHERE role IN ('simulation-input','pilot-input')
+                                 AND path GLOB 'plan/rules/*.json' ORDER BY path"""):
+            copy(row[0], row[0])
+        for name in sorted({j['input']['file'] for j in ctrl.jobs.values() if j['input']['type'] == 'file'}):
+            copy('inputs/'+name, 'plan/inputs/'+name)
+        role = (DATA/'agents/reviewer.md').read_bytes()
+        add('reviewer.md', role)
+        manifest = dict(checkpoint=checkpoint, jobs=jobs, files=files)
+        sources = []
+        if checkpoint == 'table':
+            table = project_table(ctrl, db)
+            publish_table(ctrl, db, table)
+            manifest['review_digest'] = review_digest(table)
+            for name in ('results/energy-table.json', 'results/state-energies.csv', 'results/differences.csv'):
+                copy(name, name)
+            sources = ctrl.jobs
+        elif checkpoint == 'job':
+            sources = _ancestors(ctrl, db, jobs)
+        for key in sources:
+            (stage/'jobs'/key).mkdir(parents=True)
+            for ordinal, row in enumerate(ctrl._attempts(db, key), 1):
+                attempt = row['id']
+                folder = f'jobs/{key}/{ordinal}/'
+                for name in ('input.gjf','output.log'):
+                    copy(f'runs/{attempt}/{name}', folder+name)
+                copy(f'gates/{attempt}.json', folder+'check.json')
+        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files))
+        raw = encoded(manifest)
+        (stage/'manifest.json').write_bytes(raw)
+        for path in stage.rglob('*'):
+            if path.is_file():
+                path.chmod(0o444)
+        occupied = {p.name for p in packets.iterdir()}
+        occupied.update(Path(row[0]).parent.name for row in db.execute("SELECT path FROM artifacts WHERE role='review-packet'"))
+        n = 1 + max((int(name.split('-')[1]) for name in occupied if re.fullmatch(checkpoint+r'-[0-9]+', name)), default=0)
+        packet = packets/f'{checkpoint}-{n}'
+        stage.rename(packet)
+        ctrl.ledger.artifact(db, packet/'manifest.json', 'review-packet')
+    return dict(packet=str(packet), sha256=digest(raw))
+
+
+def verify(ctrl, db, folder):
+    folder = Path(folder)
+    if not folder.is_absolute() and not folder.exists():
+        folder = ctrl.root/folder
+    folder = _inside(Path(os.path.abspath(folder)), ctrl.root)
+    if folder.parent != ctrl.root/'reviews/packets' or not re.fullmatch(r'(plan|table|job)-[1-9][0-9]*', folder.name):
+        raise ValueError('expected a review packet of this project')
+    path = _inside(folder/'manifest.json', ctrl.root)
+    raw = ctrl.ledger.verified(db, path)
+    manifest = json.loads(raw)
+    listed = {f['path']:f for f in manifest['files']}
+    found = set()
+    for item in folder.rglob('*'):
+        _inside(item, folder)
+        if item.is_dir() or item == path:
+            continue
+        name = item.relative_to(folder).as_posix()
+        f = listed.get(name)
+        if not f or not item.is_file() or item.stat().st_size != f['size'] or file_hash(item) != f['sha256']:
+            raise ValueError('packet file mismatch: ' + name)
+        found.add(name)
+    if found != listed.keys():
+        raise ValueError('packet files missing')
+    return folder, manifest, [path.relative_to(ctrl.root).as_posix(), digest(raw)]
+
+
+def record(ctrl, folder, text, *, expected_packet=None, reviewer_program=None):
+    with ctrl.ledger.transaction() as db:
+        folder, manifest, evidence = verify(ctrl, db, folder)
+        if expected_packet is not None and evidence[-1] != expected_packet:
+            raise ValueError('review packet changed during the run')
+        answer = answer_word(text)
+        if manifest['checkpoint'] == 'table':
+            result = record_table(ctrl, db, answer, text, evidence, manifest['review_digest'], reviewer_program=reviewer_program)
+        else:
+            evidence.insert(0, digest(ctrl.ledger.verified(db, ctrl.root/'plan/plan.json')))
+            if manifest['checkpoint'] == 'plan':
+                decisions = [ctrl.ledger.decision(db, 'reviewer', 'Plan', evidence, answer, text,
+                             ctrl.project, 'plan before approval', reviewer_program=reviewer_program)]
+            else:
+                decisions = [ctrl.ledger.decision(db, 'reviewer', 'Job checkpoint', evidence, answer, text,
+                             key, 'parent qualified', reviewer_program=reviewer_program) for key in manifest['jobs']]
+            result = dict(decisions=decisions)
+        if expected_packet is not None:
+            path = _inside(ctrl.root/'reviews/answers'/(folder.name+'.md'), ctrl.root)
+            publish(path, text.encode('utf-8'))
+            result['answer_file'] = str(path)
+    return result

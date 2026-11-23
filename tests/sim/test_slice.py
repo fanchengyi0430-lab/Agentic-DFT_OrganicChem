@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
 from agentdft.controller import Controller
+from agentdft.energy.pathway import review_table
 from agentdft.ledger import ATTEMPTS
 from agentdft.io import EXAMPLE, digest, read_json
 from agentdft.project import initialize
@@ -26,6 +27,7 @@ class SliceTests(ProjectCase):
         with self.assertRaisesRegex(ValueError, 'does not apply'):
             c.decide(m['attempt'], 'minimum', 'retry', 'Repeat passing work')
         self.assertEqual(self.finish('single_point')['verdict'], 'PASS')
+        review_table(c, 'agree', 'The composite uses the qualified minimum.')
         write(c)
         table = read_json(self.root / 'results/energy-table.json')
         row = table['states'][0]
@@ -33,7 +35,10 @@ class SliceTests(ProjectCase):
         self.assertAlmostEqual(row['h'], -78.600000 + 0.055723)
         self.assertEqual(table['conventions']['temperature_k'], 298)
         self.assertEqual(row['evidence']['minimum']['attempt'], m['attempt'])
-        self.assertIn('synthetic', (self.root / 'results/report.md').read_text(encoding='utf-8'))
+        report = (self.root / 'results/report.md').read_text(encoding='utf-8')
+        self.assertIn('synthetic', report)
+        self.assertIn('energy table reviewed by a fresh reviewer: AGREE', report)
+        self.assertIn('energy table — AGREE, answer supplied by the lead', report)
         self.assertEqual(c.budget()['spent'], 144)
         self.assertEqual(c.budget()['reserved'], 0)
         with c.ledger.transaction() as db:
@@ -95,9 +100,11 @@ class SliceTests(ProjectCase):
             db.execute('DROP TABLE attempts')
             db.execute('ALTER TABLE legacy RENAME TO attempts')
             db.execute('ALTER TABLE decisions DROP COLUMN recorded_at')
+            db.execute('ALTER TABLE events DROP COLUMN launched')
+            db.execute('ALTER TABLE events DROP COLUMN updated')
             db.execute('PRAGMA user_version=1')
         with c.ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 4)
             self.assertIsNone(db.execute('SELECT recorded_at FROM decisions').fetchone()[0])
             self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())

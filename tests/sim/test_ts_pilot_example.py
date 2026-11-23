@@ -1,8 +1,13 @@
 """The transition-state example must stay loadable: its plan, structures and energy lists."""
 import hashlib
+import importlib.util
 import json
+import os
 import re
 from math import dist
+from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree
 
 from agentdft.codes.gaussian16.inputs import job_roles, make_input, xyz_rows
 from agentdft.controller import Controller
@@ -47,6 +52,23 @@ class TransitionStatePilotExample(ProjectCase):
             resources = job.get('resources', self.plan['resources'])
             self.assertEqual(helper.validate_input(deck, GATES[job['kind']], resources), source == 'checkpoint', key)
 
+    def test_stability_deck_from_the_ts_checkpoint(self):
+        from agentdft.graph import compile_graph
+        job = dict(kind='stability', species='ts', parent='ts', input=dict(type='checkpoint'))
+        self.plan['jobs']['stable'] = job
+        self.assertEqual(compile_graph(self.plan)['stable'], job)
+        deck = make_input(job, self.plan, self.ctrl.protocol, roles={})
+        self.assertTrue(helper.validate_input(deck, 'stability', self.plan['resources']))
+        self.assertIn(b'%oldchk=parent.chk', deck)
+        for before, after in [(b'Stable',b'Stable=Opt'), (b'#p',b'#'), (b'Guess=Read',b'Guess=Mix'),
+                              (b'6-31G(d)',b'6-311+G(d,p)'), (b'%oldchk=parent.chk\n',b'')]:
+            with self.assertRaises(ValueError):
+                helper.validate_input(deck.replace(before, after), 'stability', self.plan['resources'])
+        for parent, source in [('guess','checkpoint'), ('ts','parent')]:
+            job.update(parent=parent, input=dict(type=source))
+            with self.assertRaisesRegex(ValueError, 'stability requires'):
+                compile_graph(self.plan)
+
     def test_structures_match_the_plan(self):
         species = {s['id']: s for s in self.plan['species']}
         atoms = species['ave']['atoms']
@@ -85,6 +107,127 @@ class TransitionStatePilotExample(ProjectCase):
         named = {s['id']: s for s in table['states']}
         self.assertEqual(named['ts']['name'], 'chair TS')
         self.assertTrue(all(s['status'] == 'unresolved' and s['g'] is None for s in table['states']))
+        self.assertEqual(named[table['conventions']['reference_zero']]['origin'], 'user-described')
         self.assertTrue(all(row['delta_g'] is None for row in table['differences']))
         self.assertEqual(table['steps'][0]['status'], 'unresolved')
         self.assertIsNone(table['paths'][0]['highest_span'])
+
+
+SHAPES = ('ave_c1', 'ave_c2', 'pent_c1', 'pent_c2', 'pent_c3')
+ENDS = ('ave_irc_min', 'pent_irc_min')
+JOBS = {'guess', 'ts', 'irc_f', 'irc_r', 'ts_sp', 'ave_irc_sp', 'pent_irc_sp',
+        *ENDS, *SHAPES, *(job + '_sp' for job in SHAPES)}
+DIFFERENCES = """name,from,to,delta_e,delta_h,delta_g,delta_gq
+barrier_connected,ave_irc,ts,30.55,29.18,31.87,31.31
+reaction_connected,ave_irc,pent_irc,-17.68,-17.78,-17.64,-17.76
+reverse_barrier_connected,pent_irc,ts,48.23,46.96,49.50,49.07
+ave_c1_vs_connected,ave_irc,ave_c1,-1.96,-1.73,-0.88,-1.24
+ave_c2_vs_connected,ave_irc,ave_c2,-2.42,-2.19,-1.14,-1.50
+pent_c1_vs_connected,pent_irc,pent_c1,-0.93,-0.93,-0.76,-0.86
+pent_c2_vs_connected,pent_irc,pent_c2,-1.02,-1.00,-0.50,-0.71
+pent_c3_vs_connected,pent_irc,pent_c3,0.37,0.42,0.25,0.32
+barrier_from_lowest_reactant,ave_irc|ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81
+barrier_from_located_shapes,ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81
+reaction_between_located_shapes,ave_c1|ave_c2,pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12
+reaction_lowest_to_lowest,ave_irc|ave_c1|ave_c2,pent_irc|pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12
+"""
+
+
+class PilotRehearsal(ProjectCase):
+    def test_published_logs(self):
+        logs = list((EXAMPLE/'replay').iterdir())
+        self.assertEqual({p.name for p in logs}, {job+'.1.log' for job in JOBS} | {'ts.2.log'})
+        for path in logs:
+            with self.subTest(log=path.name):
+                data = path.read_bytes()
+                self.assertTrue(data.isascii() and data.endswith(b'\n') and b'\r' not in data)
+                self.assertIsNone(re.search(rb'/opt/|/home/|GINC-(?!NODE)', data, re.I))
+
+    def test_cli_walkthrough(self):
+        command = self.command
+        def submit(job, *fault):
+            return command('cluster', 'submit', '--job', job, *fault)['attempt']
+        def resume(seconds):
+            command('sim', 'advance', '--seconds', seconds)
+            return command('resume')
+        def reason(file, text):
+            path = self.root.parent/file
+            path.write_text(text, encoding='utf8')
+            return path
+        def gate(attempt):
+            return read_json(self.root/'gates'/(attempt+'.json'))
+
+        command('project', 'init', '--plan', EXAMPLE/'plan.json', '--site', EXAMPLE/'rehearsal-site.toml',
+                '--replay-dir', EXAMPLE/'replay')
+        self.assertEqual(command('next')['ready'], [*SHAPES, 'guess'])
+        guess = submit('guess')
+        resume(600)
+        self.assertEqual(gate(guess)['disposition'], 'PASS')
+        first = submit('ts', '--fault', 'job_fails')
+        resume(600)
+        held = command('status')['attempts']['ts']['attempt']
+        self.assertEqual(first, held)
+        verdict = gate(held)
+        self.assertEqual((verdict['disposition'], verdict['reasons']), ('HOLD', ['scheduler_failed', 'wrong_eigenvalues']))
+        command('decide', '--attempt', held, '--verdict', 'transition_state', '--kind', 'retry',
+                '--reason-file', reason('restart.txt', 'Restart from the third optimization step with a smaller step.'),
+                '--recovery-file', reason('recovery.json', '{"recipe":"ts_search","step":3}'))
+        ts = submit('ts')
+        resume(600)
+        for attempt in (guess, ts):
+            verdict = gate(attempt)
+            self.assertEqual(verdict['disposition'], 'PASS')
+            for kind, count in [('spectator share', 2), ('nontransferring atom stretch', 8), ('nontransferring atom share', 8)]:
+                self.assertEqual([c['ok'] for c in verdict['checks'] if c['check'] == kind], [True]*count)
+
+        directions = ('irc_f', 'irc_r')
+        r1 = reason('ts-review.txt', 'AGREE\nThe imaginary mode follows the forming and breaking bonds.')
+        for job in directions:
+            command('job', 'review', '--job', job, '--reason-file', r1)
+        ircs = {job:submit(job, '--fault', 'job_fails') for job in directions}
+        resume(6000)
+        ctrl = Controller(self.root)
+        jobs = ctrl.job_status()['jobs']
+        self.assertEqual([jobs[j] for j in directions], ['passed']*2)
+        self.assertEqual([jobs[j] for j in ENDS], ['waiting for reviewer checkpoint']*2)
+        packet = command('review', 'packet', '--job', ENDS[0], '--job', ENDS[1])['packet']
+        contents = Path(packet)
+        self.assertEqual({p.name for p in (contents/'jobs').iterdir()}, {'guess','ts',*directions})
+        self.assertEqual({p.name for p in (contents/'jobs/ts').iterdir()}, {'1','2'})
+        self.assertIn('the IRC before the end minima', (contents/'REVIEW.md').read_text(encoding='utf-8'))
+        r2 = reason('irc-review.txt', 'AGREE\nThe two directions reach opposite sides of the reaction.')
+        for job in ENDS:
+            command('job', 'review', '--job', job, '--reason-file', r2)
+        attempts = {job:submit(job) for job in (*SHAPES, 'ts_sp', *ENDS)}
+        resume(6000)
+        for job, direction, side, line in [(ENDS[0], 'irc_r', 'reactant', 10447), (ENDS[1], 'irc_f', 'product', 8274)]:
+            m = gate(attempts[job])['measurements']
+            self.assertEqual(m['parent_attempt'], ircs[direction])
+            self.assertEqual(m['geometry_source'], dict(job=direction, attempt=ircs[direction], side=side, frame_line=line))
+        resume(6000)
+        self.assertEqual(ctrl.job_status()['jobs'], dict.fromkeys(JOBS, 'passed'))
+
+        command('energies')
+        results = self.root/'results'
+        self.assertEqual((results/'differences.csv').read_bytes(), DIFFERENCES.encode('ascii'))
+        table = read_json(results/'energy-table.json')
+        step, = table['steps']
+        self.assertEqual((step['id'], step['status'], round(step['barrier'], 2), round(step['delta_g'], 2)),
+                         ('claisen', 'verified', 33.00, -17.26))
+        names = {s['id']:s['name'] for s in table['states']}
+        self.assertEqual((names[step['reactant']], names[step['product']]),
+                         ('allyl vinyl ether, shape 2 (lowest of 3)', '4-pentenal, shape 1 (lowest of 4)'))
+        command('review-table', '--answer', 'agree', '--reason-file',
+                reason('table-review.txt', 'AGREE\nThe qualified shapes and the connected endpoints support the reported differences.'))
+        command('report')
+        self.assertIn('Review status — energy table reviewed by a fresh reviewer: AGREE',
+                      (results/'report.md').read_text(encoding='utf8'))
+        if importlib.util.find_spec('matplotlib') is not None:
+            with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
+                command('diagram')
+            labels = [n.text for n in ElementTree.parse(results/'profile.svg').iter('{http://www.w3.org/2000/svg}text')]
+            self.assertTrue(any(s.startswith('Energy table reviewed') for s in labels))
+            self.assertIn('Free-energy profile relative to ' + names[step['reactant']], ' '.join(labels))
+            for label in ('allyl vinyl ether, shape 2', '(lowest of 3)', '4-pentenal, shape 1', '(lowest of 4)'):
+                self.assertIn(label, labels)
+            self.assertNotIn('|', ' '.join(labels))

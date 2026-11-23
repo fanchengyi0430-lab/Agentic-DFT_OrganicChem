@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 GATES = {'min': 'minimum', 'sp': 'single_point', 'constrained': 'constrained',
-         'constrained_freq': 'constrained', 'ts': 'transition_state', 'irc': 'irc', 'scan': 'scan'}
+         'constrained_freq': 'constrained', 'ts': 'transition_state', 'irc': 'irc', 'scan': 'scan', 'stability': 'stability'}
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*')
 
 
@@ -48,8 +48,10 @@ def compile_graph(plan):
             raise ValueError('input requires a parent job')
         if job['kind'] == 'sp' and not parent:
             raise ValueError('single point needs its reference geometry parent')
-        if source == 'checkpoint' and job['kind'] not in ('irc','sp'):
-            raise ValueError('checkpoint source requires IRC or single point')
+        if source == 'checkpoint' and job['kind'] not in ('irc','sp','stability'):
+            raise ValueError('checkpoint source requires IRC, stability or single point')
+        if job['kind'] == 'stability' and (source != 'checkpoint' or jobs[parent]['kind'] not in ('min','ts')):
+            raise ValueError('stability requires a minimum or TS checkpoint')
         if job['kind'] == 'irc' and (source != 'checkpoint' or jobs[parent]['kind'] != 'ts'
                                      or job['input'].get('direction') not in ('Forward','Reverse')):
             raise ValueError('IRC needs a TS checkpoint and a direction')
@@ -122,6 +124,11 @@ def readiness(jobs, job_id, records, reviewed, remaining, cost):
         parents.append(job['same_as'])
     if any(not records.get(parent, {}).get('passed') for parent in parents):
         return 'parent not qualified'
+    if job['input']['type'] == 'irc_end':
+        sides = records[job['parent']]['measurements']['sides']
+        qualified = {r['attempt'] for r in records.values() if r.get('passed')}
+        if job['input']['side'] not in {s['side'] for s in sides} or any(s['attempt'] not in qualified for s in sides):
+            return 'parent not qualified'
     cond = job.get('run_if')
     if cond:
         record = records.get(cond['job'], {})

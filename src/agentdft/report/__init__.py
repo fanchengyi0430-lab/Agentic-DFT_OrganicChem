@@ -1,5 +1,6 @@
 """Publish the qualified ethylene state with its evidence and cost."""
 from ..energy import assemble
+from ..energy.pathway import project_table, review_line
 from ..gates import gaussian_diagnostics
 from ..io import encoded, publish
 
@@ -43,6 +44,7 @@ def verdict_history(controller, db):
 
 def write(controller):
     with controller.ledger.transaction() as db:
+        from .pathway import reviewer_checkpoints
         history, entries = verdict_history(controller, db)
         if 'energy' in controller.plan:
             from .pathway import write_pathway
@@ -52,7 +54,10 @@ def write(controller):
         qualified = {e['verdict'] for e in entries if e['disposition'] == 'PASS'}
         if not {'minimum', 'single_point'} <= qualified:
             path = controller.root / 'results/report.md'
-            lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '', *history, '']
+            lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '']
+            if controller.plan.get('pilot') == 'ethylene':
+                lines.extend(['**Review status** — ' + review_line(project_table(controller, db)) + '.', ''])
+            lines.extend([*history, *reviewer_checkpoints(db), ''])
             publish(path, '\n'.join(lines).encode())
             controller.ledger.artifact(db, path, 'publication', archive=True)
             return {'report': 'results/report.md'}
@@ -64,7 +69,7 @@ def write(controller):
             '# Ethylene simulation report', '', table['question'], '',
             'The ethylene minimum passed the scientific gate. The single-point energy is synthetic. '
             'These results demonstrate the workflow and have no predictive interpretation.', '',
-            '**Review status** — awaiting independent review.', '',
+            '**Review status** — ' + review_line(table) + '.', '',
             '## Qualified state', '',
             '| State | Origin | Status | E (Eh) | H (Eh) | G (Eh) | ΔG (Eh) |',
             '|---|---|---|---:|---:|---:|---:|',
@@ -93,7 +98,7 @@ def write(controller):
         if not controller.plan['outputs']['archive_raw']:
             report[report.index('Archived raw bytes are in ../archive/ by SHA-256. The ledger maps each file to its digest.')] = (
                 'Working logs and remote inventory fingerprints are in the attempt folders. Raw archiving was off.')
-        report.extend([*history, ''])
+        report.extend([*history, *reviewer_checkpoints(db), ''])
         for name, data in [('energy-table.json', encoded(table)), ('report.md', '\n'.join(report).encode())]:
             path = controller.root / 'results' / name
             publish(path, data)

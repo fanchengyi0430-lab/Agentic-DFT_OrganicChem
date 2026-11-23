@@ -227,7 +227,7 @@ ELEMENTS = set(("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr M
                 "Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb "
                 "Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm "
                 "Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og").split())
-KINDS = ('minimum', 'single_point', 'constrained', 'transition_state', 'irc', 'scan')
+KINDS = ('minimum', 'single_point', 'constrained', 'transition_state', 'irc', 'scan', 'stability')
 OPTIONS = {
     'opt': set(('tight', 'calcfc', 'ts', 'modredundant', 'cartesian', 'noeigentest', 'recalcfc=20',
                 'maxcycles=100', 'maxcycles=160', 'maxcycles=200', 'maxcycles=240', 'maxstep=10')),
@@ -237,6 +237,12 @@ OPTIONS = {
 
 def validate_route(line, task, checkpoint):
     fields = line.lower().split()
+    if task == 'stability':
+        base = '#p m062x/6-31g(d) int=ultrafine {} stable geom=allcheck guess=read'
+        if not checkpoint or not any(fields == base.format(scf).split() for scf in
+                                     ('scf=(tight,maxcycle=256)', 'scf=(tight,xqc,maxcycle=512)')):
+            raise ValueError('invalid checkpoint stability route')
+        return
     level = 'm062x/6-311+g(d,p)' if task == 'single_point' else 'm062x/6-31g(d)'
     if len(fields) < 3 or fields[:2] not in (['#', level], ['#p', level]):
         raise ValueError('invalid Gaussian route or level')
@@ -402,6 +408,8 @@ class Helper:
             record = json.loads(safe(parent / 'intent.json').read_text('utf-8'))['identity']
             if self.folder(record) != parent or record['project'] != ident['project']:
                 raise ValueError('foreign parent checkpoint')
+            if ident['task'] == 'stability' and record['task'] not in ('minimum','transition_state'):
+                raise ValueError('stability requires a minimum or transition-state checkpoint')
             inventory = json.loads(safe(parent / 'inventory.json').read_text('utf-8'))
             if inventory.get('output.chk', {}).get('sha256') != ident['parent_checkpoint_sha256']:
                 raise ValueError('parent checkpoint fingerprint mismatch')

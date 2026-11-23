@@ -8,7 +8,7 @@ from ..io import publish
 from ..project import project_id
 
 
-def generate(folder, project, executable, prefix=(), wake_file=None):
+def generate(folder, project, executable, prefix=(), wake_file=None, lease_seconds=None):
     folder = Path(folder)
     project = Path(project).resolve()
     if not Path(executable).is_absolute():
@@ -16,6 +16,10 @@ def generate(folder, project, executable, prefix=(), wake_file=None):
     args = [*map(str, prefix), 'watch', 'tick', '--project', str(project)]
     if wake_file:
         args.extend(['--wake-argv', str(Path(wake_file).resolve())])
+    if lease_seconds is not None:
+        if lease_seconds <= 0:
+            raise ValueError('launch lease must be positive')
+        args.extend(['--lease-seconds', str(lease_seconds)])
     label = 'org.agentdft.watch.' + project_id(project)
     return write_files(folder, label, str(executable), args)
 

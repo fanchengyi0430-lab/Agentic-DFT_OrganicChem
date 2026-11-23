@@ -1,8 +1,29 @@
 """Publish a pathway and its evidence from one ledger snapshot."""
 import re
-from ..energy.pathway import project_table, publish_table, terms
+from ..energy.pathway import expression_name, project_table, publish_table, review_line
 from ..io import publish
+from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from . import decision_block
+
+
+def reviewer_checkpoints(db):
+    groups = {}
+    for row in db.execute("""SELECT *, json_extract(evidence,'$[#-1]') AS source FROM decisions WHERE actor='reviewer'
+                             AND question IN ('Job checkpoint', 'Energy table', 'Plan') ORDER BY rowid"""):
+        groups.setdefault(row['reason'], []).append(row)
+    lines = ['', '## Reviewer checkpoints', '']
+    for reviews in groups.values():
+        targets = []
+        for review in reviews:
+            when = review['recorded_at'] + ' UTC' if review['recorded_at'] else 'time unrecorded'
+            target = review['scope'] if review['question'] == 'Job checkpoint' else review['question'].lower()
+            target += ' — ' + review['decision'].upper().replace('-', ' ')
+            source = review['source']
+            if source == LEAD_ANSWER or (isinstance(source, str) and source.startswith(REVIEW_PROGRAM + ' (')):
+                target += ', ' + source
+            targets.append(f'{target} ({when})')
+        lines.extend(['- ' + ', '.join(targets), *decision_block(reviews[0])])
+    return lines
 
 
 def write_pathway(ctrl, db, history, entries):
@@ -12,7 +33,7 @@ def write_pathway(ctrl, db, history, entries):
     conventions, budget = table['conventions'], table['budget']
     states = {s['id']:s for s in table['states']}
     def name(expr):
-        return ' + '.join(' | '.join(states.get(k, {}).get('name', k) for k in group) for group in terms(expr))
+        return expression_name(states, expr)
     def fmt(x, decimals=2):
         return '' if x is None else f'{x:.{decimals}f}'
     def cell(s):
@@ -33,7 +54,7 @@ def write_pathway(ctrl, db, history, entries):
     else:
         summary.append('The plan contains no elementary steps.')
     lines = ['# Pathway report', '', table['question'], '', ' '.join(summary), '',
-             'Review status — ' + table['review'] + '.', '', '## States', '',
+             'Review status — ' + review_line(table) + '.', '', '## States', '',
              '| State | Origin | Qualification | E (Eh) | H (Eh) | G harmonic (Eh) | G quasi-harmonic (Eh) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
              '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for s in table['states']:
@@ -57,15 +78,17 @@ def write_pathway(ctrl, db, history, entries):
                                        *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
     lines.append('')
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
+    labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     for step in table['steps']:
         label = f"{step['id']} ({name(step['reactant'])} → {name(step['product'])})"
         if step['status'] == 'verified':
             lines.append(f"- {label} — {name(step['reactant'])} → {name(step['ts'])}, ΔG‡ {fmt(step['barrier'])} kcal/mol.")
         else:
-            lines.append(f"- {label} — barrier unresolved.")
+            missing = ', '.join(map(name, step['missing_states']))
+            lines.append(f"- {label} — barrier unresolved." + (f" No qualified energy yet for: {missing}." if missing else ''))
         for decision in decisions:
-            if decision['scope'] == step['id'] and decision['question'] == 'Assess unresolved step':
-                lines.extend(['', '  Lead assessment', *decision_block(decision)])
+            if decision['scope'] == step['id'] and decision['question'] in labels:
+                lines.extend(['', '  ' + labels[decision['question']], *decision_block(decision)])
                 displayed.add(decision['id'])
     lines += ['', '## Ordered paths', '']
     for path in table['paths']:
@@ -88,10 +111,13 @@ def write_pathway(ctrl, db, history, entries):
     c = conventions['concentration_mol_l']
     lines.append(f'Concentration standard state {c} mol/L. Each separated species contributes RT ln(C°RT/p°).'
                  if c is not None else 'Gas-phase pressure standard state.')
+    if any('|' in expr for expr in states) or any('|' in d[k] for d in table['differences'] for k in ('from', 'to')):
+        lines.append('A state written “lowest of N” is the alternative with the lowest harmonic free energy among N qualified alternatives, and it stays unresolved until all N are qualified.')
     lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history]
     for d in decisions:
         if d['id'] not in displayed:
             lines.extend(['', f"- {d['question']} — {d['scope']}", *decision_block(d)])
+    lines.extend(reviewer_checkpoints(db))
     lines.extend(['', '## Lead decision history', ''])
     for d in decisions:
         when = d['recorded_at'] + ' UTC' if d['recorded_at'] else 'time unrecorded'

@@ -21,6 +21,10 @@ Then read the recorded decisions and the check files for anything that finished 
 - If the sign-in session is gone, the user has to open it again. Tell them so; do not look for another way in.
 - If a monitor or watcher was running before, check whether it still is before starting another.
 
+## If the watcher started you
+
+The watcher starts you without a chat window when jobs end, with a prompt that names the project, an event packet, the event IDs and a claim token. Nobody is watching. Do the steps above, handle what the events need within the lead's authority, and finish with `dft watch ack --project PROJECT --token TOKEN --event ID … --handoff TEXT`: what you found, what you recorded and what the next session must do first. Until you acknowledge, the watcher starts no second lead for this project; if you never acknowledge, the events are delivered again after the lease ends. New events that arrive while you work are claimed by `dft resume`, which names a new event packet; acknowledge those too, with the event IDs and the claim token written in that packet.
+
 ## Then carry on as the lead
 
 Read `agents/lead.md` and continue from the first job that needs a decision.

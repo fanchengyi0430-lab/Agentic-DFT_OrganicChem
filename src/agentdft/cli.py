@@ -7,6 +7,7 @@ import sys
 
 from .controller import Controller
 from .io import SIM_SITE
+from .ledger import require_attended_review
 from .project import initialize, approve
 from .site.onboarding import onboard, named
 from .transport.ssh import SshTransport
@@ -69,7 +70,7 @@ def parser():
     decide = action(commands, 'decide')
     decide.add_argument('--recovery-file', type=Path, help='recipe, named step or changed resources as JSON')
     decide.add_argument('--attempt', required=True)
-    decide.add_argument('--verdict', required=True, choices=['minimum', 'single_point', 'constrained','transition_state','irc','scan','comparison'])
+    decide.add_argument('--verdict', required=True, choices=['minimum', 'single_point', 'constrained','transition_state','irc','scan','stability','comparison'])
     decide.add_argument('--kind', required=True, choices=['retry', 'close', 'explained-difference'])
     decide.add_argument('--reason-file', required=True, type=Path)
     action(commands, 'next')
@@ -86,7 +87,25 @@ def parser():
     select.add_argument('--job', required=True)
     select.add_argument('--point', type=int, required=True)
     select.add_argument('--reason-file', type=Path, required=True)
+    reviews = commands.add_parser('review').add_subparsers(dest='action', required=True)
+    packet = action(reviews, 'packet').add_mutually_exclusive_group(required=True)
+    packet.add_argument('--plan', action='store_true')
+    packet.add_argument('--table', action='store_true')
+    packet.add_argument('--job', action='append')
+    run = action(reviews, 'run')
+    run.add_argument('--timeout-seconds', type=int, default=1800)
+    record = action(reviews, 'record')
+    record.add_argument('--answer-file', type=Path, required=True)
+    agent = commands.add_parser('agent').add_subparsers(dest='action', required=True)
+    wake = action(agent, 'wake')
+    for p in (run, wake):
+        p.add_argument('--agent-argv', type=Path, required=True)
+    for p in (run, wake, record):
+        p.add_argument('--packet', type=Path, required=True)
     action(commands, 'energies')
+    table_review = action(commands, 'review-table')
+    table_review.add_argument('--answer', required=True, choices=('agree', 'disagree', 'cannot-tell'))
+    table_review.add_argument('--reason-file', type=Path, required=True)
     action(commands, 'report')
     diagram = commands.add_parser('diagram')
     source = diagram.add_mutually_exclusive_group(required=True)
@@ -96,7 +115,9 @@ def parser():
     action(commands, 'budget')
     action(commands, 'resume')
     watch = commands.add_parser('watch').add_subparsers(dest='action', required=True)
-    action(watch, 'tick').add_argument('--wake-argv', type=Path)
+    tick = action(watch, 'tick')
+    tick.add_argument('--wake-argv', type=Path)
+    tick.add_argument('--lease-seconds', type=int, default=3600)
     ack = action(watch, 'ack')
     ack.add_argument('--event', type=int, action='append', required=True)
     ack.add_argument('--token', required=True)
@@ -106,10 +127,13 @@ def parser():
     defs.add_argument('--executable', type=Path, required=True)
     defs.add_argument('--prefix', action='append', default=[])
     defs.add_argument('--wake-argv', type=Path)
+    defs.add_argument('--lease-seconds', type=int)
     return top
 
 
 def dispatch(a):
+    if a.command == 'review-table' or (a.command, getattr(a, 'action', None)) in (('job', 'review'), ('review', 'record')):
+        require_attended_review()
     if a.command == 'structures':
         from .intake.commands import execute
         return execute(a)
@@ -153,24 +177,36 @@ def dispatch(a):
             with ctrl.ledger.transaction() as db:
                 from .energy.pathway import project_table
                 table = project_table(ctrl, db)
-                if not any(s['id'] == a.step and s['status']=='unresolved' for s in table['steps']):
-                    raise ValueError('assessment requires an unresolved step')
-                decision = ctrl.ledger.decision(db, 'lead', 'Assess unresolved step',
+                step, = [s for s in table['steps'] if s['id'] == a.step]
+                question = 'Assess unresolved step' if step['status'] == 'unresolved' else 'Lead note on resolved step'
+                decision = ctrl.ledger.decision(db, 'lead', question,
                     [ctrl.plan['id']], 'assess', reason, a.step, 'review on new evidence')
             return {'decision':decision}
         if a.action == 'select-point':
             return ctrl.select_scan_point(a.job, a.point, a.reason_file.read_text(encoding='utf-8-sig'))
-        return ctrl.review_checkpoint(a.job, a.reason_file.read_text(encoding='utf-8-sig'))
+        from .review import answer_text
+        return ctrl.review_checkpoint(a.job, answer_text(a.reason_file.read_bytes()))
     if a.command == 'plan':
         return approve(ctrl, a.user_confirmation_file, a.cap_core_hours)
+    if a.command == 'review':
+        from .review import answer_text, build_packet, record
+        if a.action == 'packet':
+            return build_packet(ctrl, 'plan' if a.plan else 'table' if a.table else 'job', a.job or [])
+        if a.action == 'record':
+            return record(ctrl, a.packet, answer_text(a.answer_file.read_bytes()))
+        from .agent import invoke_reviewer
+        return invoke_reviewer(ctrl, a.packet, a.agent_argv, a.timeout_seconds)
+    if a.command == 'agent':
+        from .agent import wake
+        return wake(ctrl, a.packet, a.agent_argv)
     if a.command == 'resume':
         return tick(ctrl, inbox=True)
     if a.command == 'watch':
         if a.action == 'ack':
             return acknowledge(ctrl, a.event, a.token, a.handoff)
         if a.action == 'definitions':
-            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv)
-        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None)
+            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds)
+        return tick(ctrl, json.loads(a.wake_argv.read_bytes()) if a.wake_argv else None, lease_seconds=a.lease_seconds)
     if a.command == 'sim':
         if ctrl.live:
             raise ValueError('simulation clock requires simulator')
@@ -183,6 +219,9 @@ def dispatch(a):
     if a.command == 'energies':
         from .energy.pathway import export
         return export(ctrl)
+    if a.command == 'review-table':
+        from .energy.pathway import review_table
+        return review_table(ctrl, a.answer, a.reason_file.read_text(encoding='utf-8-sig'))
     if a.command == 'report':
         return write(ctrl)
     if a.command == 'budget':

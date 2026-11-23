@@ -69,6 +69,10 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
     protocol = select_protocol(read_json(proto_file), repository_pilot=bool(plan.get('pilot')))
     if plan['protocol_revision'] != protocol['revision']:
         raise ValueError('protocol revision mismatch')
+    if any(s['multiplicity'] > 1 for s in plan['species']) and protocol['valid_classes'] == ['closed-shell main-group']:
+        raise ValueError('protocol only admits closed-shell species')
+    if any(j['kind'] == 'stability' for j in jobs.values()) and not protocol.get('routes', {}).get('stability'):
+        raise ValueError('protocol has no stability route')
     seconds = plan['cap_core_hours'] * 3600 if cap is None else cap
     if int(seconds) != seconds or not 0 <= seconds <= plan['cap_core_hours'] * 3600:
         raise ValueError('simulation cap must be within the pilot envelope')
@@ -94,7 +98,7 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         if plan.get('pilot') == 'ethylene':
             files.update({'plan/pilot.json': DATA / 'references/pilots/ethylene.json',
                           'plan/expected.json': EXAMPLE / 'expected.json'})
-        for rule in (*set(GATES.values()), 'covalent_radii', 'stereo', 'log_consistency', 'same_minimum'):
+        for rule in (*set(GATES.values()), 'covalent_radii', 'stereo', 'log_consistency', 'same_minimum', 'spin'):
             files[f'plan/rules/{rule}.json'] = DATA / 'references/gates' / (rule + '.json')
         if not live:
             files['.sim/site.toml'] = Path(site_path)

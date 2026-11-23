@@ -1,6 +1,6 @@
 {
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
   "id": "m062x-631gd-6311pgdp-gas-tight",
   "status": "pilot",
@@ -47,14 +47,16 @@
     "transition_state",
     "irc",
     "single_point",
-    "scan"
+    "scan",
+    "stability",
+    "spin"
   ],
   "limitations": [
     "no solvent model",
     "the quasi-harmonic value is a comparison, not the protocol's free energy",
     "not validated here for barrier accuracy"
   ],
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 2 adds a wavefunction stability route at the geometry level, read from the parent checkpoint; nothing else changes.",
   "routes": {
     "min": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(Tight,CalcFC,MaxCycles=200) Freq=NoRaman Temperature={T} Pressure={P}",
     "constrained": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100)",
@@ -62,6 +64,7 @@
     "ts": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(TS,Tight,CalcFC,MaxCycles=160) Freq=NoRaman Temperature={T} Pressure={P}",
     "irc": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) IRC=({fc},{direction},MaxPoints=80,StepSize=10) Geom=AllCheck Guess=Read",
     "sp": "#p M062X/6-311+G(d,p) Int=UltraFine SCF=(Tight,MaxCycle=256) SP",
-    "scan": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100)"
+    "scan": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100)",
+    "stability": "#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Stable Geom=AllCheck Guess=Read"
   }
 }

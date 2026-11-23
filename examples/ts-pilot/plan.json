@@ -4,7 +4,7 @@
   "question": "What are the free-energy barrier and the reaction free energy of the Claisen rearrangement of allyl vinyl ether to 4-pentenal through the chair transition state, in the gas phase at 298.15 K and 1 atm?",
   "pilot": "claisen",
   "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
-  "protocol_revision": 1,
+  "protocol_revision": 2,
   "temperature_k": 298.15,
   "pressure_atm": 1,
   "cap_core_hours": 100,
@@ -421,8 +421,8 @@
           "core_seconds": 50400
         }
       ],
-      "reactant": "ave_irc",
-      "product": "pent_irc",
+      "reactant": "ave_irc|ave_c1|ave_c2",
+      "product": "pent_irc|pent_c1|pent_c2|pent_c3",
       "ts": "ts"
     }
   ],
@@ -644,6 +644,48 @@
             ],
             "target": 1.9
           }
+        ],
+        "spectator_groups": [
+          [
+            9
+          ],
+          [
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 4
+          },
+          {
+            "atom": 11,
+            "attached_to": 4
+          },
+          {
+            "atom": 12,
+            "attached_to": 5
+          },
+          {
+            "atom": 13,
+            "attached_to": 6
+          },
+          {
+            "atom": 14,
+            "attached_to": 6
+          }
         ]
       },
       "on_pass": [
@@ -674,6 +716,48 @@
           11,
           13,
           14
+        ],
+        "spectator_groups": [
+          [
+            9
+          ],
+          [
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 4
+          },
+          {
+            "atom": 11,
+            "attached_to": 4
+          },
+          {
+            "atom": 12,
+            "attached_to": 5
+          },
+          {
+            "atom": 13,
+            "attached_to": 6
+          },
+          {
+            "atom": 14,
+            "attached_to": 6
+          }
         ]
       },
       "on_pass": [
@@ -825,13 +909,13 @@
   "energy": {
     "states_file": "states.csv",
     "differences_file": "changes.csv",
-    "reference_zero": "ave_irc",
+    "reference_zero": "ave_irc|ave_c1|ave_c2",
     "paths": [
       {
         "id": "chair",
         "states": [
-          "ave_irc",
-          "pent_irc"
+          "ave_irc|ave_c1|ave_c2",
+          "pent_irc|pent_c1|pent_c2|pent_c3"
         ],
         "steps": [
           "claisen"

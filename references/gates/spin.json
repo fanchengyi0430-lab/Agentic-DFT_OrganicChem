@@ -1,0 +1,16 @@
+{
+  "id": "spin",
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "new; written for the spin check that the specification asks for open-shell species. No earlier in-house project had one. Not yet applied to a real open-shell calculation.",
+  "applies_to": "every job of a species whose planned multiplicity is above 1; closed-shell singlets are not checked",
+  "measure": "the spin expectation value <S**2> before annihilation, last value printed in each execution step of the log",
+  "expected": "S(S+1), with S = (multiplicity - 1) / 2",
+  "max_relative_deviation": 0.10,
+  "on_failure": "HOLD",
+  "failure_reason": "spin_contamination",
+  "on_missing": "ERROR",
+  "missing_reason": "spin_not_reported",
+  "note": "A wavefunction whose <S**2> is more than 10 % above S(S+1) mixes in higher spin states, and its energy and geometry are not those of the planned state. No automatic change of method follows a HOLD: the lead decides."
+}

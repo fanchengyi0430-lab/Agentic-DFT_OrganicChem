@@ -42,13 +42,14 @@ class DefinitionTests(ProjectCase):
         self.start()
         folder = self.root / 'definitions'
         wake = self.root / 'private args.json'
-        result = generate(folder, self.root, sys.executable, ['-B', 'dft'], wake)
+        result = generate(folder, self.root, sys.executable, ['-B', 'dft'], wake, lease_seconds=900)
         self.assertFalse(result['registered'])
         win = ElementTree.parse(folder / 'watch-task.xml')
         self.assertEqual(win.findtext('.//{*}Command'), sys.executable)
         self.assertIn('--wake-argv', win.findtext('.//{*}Arguments'))
+        self.assertIn('--lease-seconds 900', win.findtext('.//{*}Arguments'))
         self.assertIsNotNone(win.find('.//{*}LogonTrigger'))
         mac = plistlib.loads((folder / 'watch-agent.plist').read_bytes())
         self.assertEqual(mac['ProgramArguments'], [sys.executable, '-B', 'dft', 'watch', 'tick',
-                                                   '--project', str(self.root), '--wake-argv', str(wake)])
+                                                   '--project', str(self.root), '--wake-argv', str(wake), '--lease-seconds', '900'])
         self.assertTrue(mac['RunAtLoad'])

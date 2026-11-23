@@ -242,6 +242,12 @@ def _step(lines, first, archive_records):
             data['frames'].append(frame)
             data['geometry'] = frame['rows']
             loc['geometry'] = frame['row_lines']
+        elif line.startswith('S**2 before annihilation') and (m := re.match(r'S\*\*2 before annihilation\s+('+NUMBER+r'),', line)):
+            data['spin_before'] = dict(value=number(m[1]), line=n)
+        elif '<S**2>' in line and (m := re.search(r'<S\*\*2>\s*=\s*('+NUMBER+r')', line)):
+            data['spin_expectation'] = dict(value=number(m[1]), line=n)
+        elif line == 'The wavefunction is stable under the perturbations considered.' or line.startswith('The wavefunction has an'):
+            data.setdefault('stability', []).append(dict(statement=line, line=n, stable=line.startswith('The wavefunction is stable')))
         elif line.startswith('SCF Done:'):
             m = SCF.match(line)
             if m:

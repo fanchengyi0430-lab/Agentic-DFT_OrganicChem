@@ -1,7 +1,7 @@
 """Apply an approved recipe to the failed attempt's route and geometry evidence."""
 import re
 from ..codes.gaussian16.parser import parse, displace
-from ..codes.gaussian16.inputs import final_input_rows
+from ..codes.gaussian16.inputs import final_input_rows, scf_route
 from ..gates import gaussian_diagnostics
 
 
@@ -48,9 +48,7 @@ def modify_route(route, change, table, direction=None):
             replacement = 'Opt=(' + ','.join(options) + ')'
         return route[:opt.start()] + replacement + route[opt.end():]
     if change == 'scf_xqc':
-        if re.search(r'\bSCF=\([^)]*\)', route, re.I):
-            return re.sub(r'\bSCF=\([^)]*\)', table[change], route, flags=re.I)
-        return route + ' ' + table[change]
+        return scf_route(route, table[change])
     if change in ('one_direction','short_direction'):
         if direction not in ('Forward','Reverse') or not re.search(r'\bIRC=\(',route,re.I):
             raise ValueError('retry needs a named IRC direction')
@@ -61,9 +59,31 @@ def modify_route(route, change, table, direction=None):
     return route
 
 
-def recover(table, job, verdict, decision, history, raw, route, rows, resources, ceiling):
+def recover(table, job, verdict, decision, history, raw, route, rows, resources, ceiling, *, elapsed=None):
     code = decision.get('recipe', verdict.get('retry_code'))
     recipe = table['recipes'].get(code)
+    if code == 'resubmit':
+        if not (recipe and table['revision'] >= 2 and recipe.get('after_scheduler_hold') and recipe.get('lead_selected')
+                and recipe['source'] == 'submitted' and verdict['disposition'] == 'HOLD' and verdict['reasons']
+                and all(r.startswith('scheduler_') for r in verdict['reasons'])
+                and all(c['ok'] or c['check'] == 'scheduler state' for c in verdict['checks'])):
+            raise ValueError('resubmit requires a pinned recipe and a scheduler-only HOLD')
+        requested = decision.get('resources', {})
+        if (set(decision) - {'recipe','resources'} or not isinstance(requested, dict)
+                or ('resources' in decision and set(requested) != {'limit_minutes'})
+                or set(requested) - set(recipe['may_change'])):
+            raise ValueError('resubmit may only change the time limit')
+        old_limit = resources['limit_minutes']
+        limit = requested.get('limit_minutes', old_limit)
+        if type(limit) != int or limit > ceiling['limit_minutes']:
+            raise ValueError('retry outside planned resource ceiling')
+        if elapsed is None:
+            raise ValueError('resubmit requires settled elapsed seconds')
+        if recipe['raise_limit_after_time_limit'] and elapsed >= old_limit * 60 and limit <= old_limit:
+            raise ValueError('attempt ran to its time limit; raise limit_minutes to resubmit')
+        if requested and limit <= old_limit:
+            raise ValueError('a supplied time limit must rise')
+        return route, rows, dict(resources, limit_minutes=limit)
     if verdict['disposition'] == 'HOLD':
         diagnostics = {error['code'] for error in gaussian_diagnostics(verdict)}
         if not (decision.get('recipe') and recipe and recipe.get('lead_selected') and diagnostics

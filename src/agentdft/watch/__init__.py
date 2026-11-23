@@ -10,11 +10,11 @@ from ..io import encoded, publish
 LEASE_SECONDS = 120
 
 
-def validate_wake(argv):
+def validate_wake(argv, placeholder='{packet}'):
     if not isinstance(argv, list) or not argv or not all(isinstance(v, str) and '\0' not in v for v in argv):
         raise ValueError('wake command must be a nonempty argument array')
-    if not Path(argv[0]).is_absolute() or argv.count('{packet}') != 1 or any('{packet}' in v and v != '{packet}' for v in argv):
-        raise ValueError('wake needs an absolute executable and one whole {packet} argument')
+    if not Path(argv[0]).is_absolute() or argv.count(placeholder) != 1 or any(placeholder in v and v != placeholder for v in argv):
+        raise ValueError('command needs an absolute executable and one whole ' + placeholder + ' argument')
     if os.name == 'nt' and Path(argv[0]).suffix.lower() in ('.bat', '.cmd'):
         raise ValueError('wake requires a directly executable program')
 
@@ -27,10 +27,20 @@ def queued(ctrl):
                 WHERE e.acknowledged=0 ORDER BY e.id""")]
 
 
-def _packet(ctrl):
+def _backoff(deliveries):
+    return min(60, 2 ** min(deliveries, 6))
+
+
+def _packet(ctrl, launching):
     now = ctrl.transport.now
     with ctrl.ledger.transaction(wait=False) as db:
         if db is None:
+            return None
+        expired = db.execute('SELECT id,expires,deliveries FROM events WHERE launched=1 AND acknowledged=0 AND expires<=?', (now,))
+        for row in expired.fetchall():
+            db.execute('UPDATE events SET launched=0,token=NULL,expires=? WHERE id=?',
+                       (row['expires'] + _backoff(row['deliveries']), row['id']))
+        if launching and db.execute('SELECT 1 FROM events WHERE launched=1 AND acknowledged=0 AND expires>?', (now,)).fetchone():
             return None
         rows = db.execute("""SELECT e.id,a.id AS attempt,a.state,a.collected,v.disposition,f.path,
                           c.disposition AS comparison,cf.path AS comparison_path,d.decision
@@ -56,8 +66,8 @@ def _packet(ctrl):
         publish(path, encoded(packet))
         path.chmod(0o444)
         ctrl.ledger.artifact(db, path, 'wake-packet')
-        db.executemany('UPDATE events SET token=?,expires=?,deliveries=deliveries+1 WHERE id=?',
-                       [(token, now + LEASE_SECONDS, i) for i in ids])
+        db.executemany('UPDATE events SET token=?,expires=?,launched=?,updated=0,deliveries=deliveries+1 WHERE id=?',
+                       [(token, now + LEASE_SECONDS, launching, i) for i in ids])
     return path, token
 
 
@@ -75,11 +85,16 @@ def acknowledge(ctrl, ids, token, handoff):
                 raise ValueError('expired event claim')
             ctrl.ledger.decision(db, 'lead', 'Accept event handoff', [i, row['attempt']], 'acknowledge',
                                  handoff, row['attempt'], 'resume from this handoff')
-            db.execute('UPDATE events SET acknowledged=1 WHERE id=?', (i,))
+            if row['updated']:
+                db.execute('UPDATE events SET launched=0,updated=0,token=NULL,expires=NULL WHERE id=?', (i,))
+            else:
+                db.execute('UPDATE events SET acknowledged=1 WHERE id=?', (i,))
     return {'acknowledged': ids}
 
 
-def tick(ctrl, wake=None, *, inbox=False):
+def tick(ctrl, wake=None, *, inbox=False, lease_seconds=3600):
+    if type(lease_seconds) != int or lease_seconds <= 0:
+        raise ValueError('launch lease must be a positive number of seconds')
     if wake is not None:
         validate_wake(wake)
     with ctrl.ledger.transaction(wait=False) as db:
@@ -112,7 +127,7 @@ def tick(ctrl, wake=None, *, inbox=False):
     result = {'busy': False, 'observations': observations, 'events': queued(ctrl), 'advanced': advanced, 'budget': ctrl.budget()}
     if wake is None and not inbox:
         return result
-    claimed = _packet(ctrl)
+    claimed = _packet(ctrl, wake is not None)
     if claimed is None:
         return result
     path, token = claimed
@@ -125,12 +140,14 @@ def tick(ctrl, wake=None, *, inbox=False):
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
         if completed.returncode:
             raise ValueError(f'wake exited {completed.returncode}')
+        with ctrl.ledger.transaction() as db:
+            db.execute('UPDATE events SET expires=? WHERE token=? AND acknowledged=0', (ctrl.transport.now + lease_seconds, token))
         result['wake'] = 'launched'
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         result['wake'] = 'failed'
         result['error'] = str(exc)
         with ctrl.ledger.transaction() as db:
             for row in db.execute('SELECT id,deliveries FROM events WHERE token=? AND acknowledged=0', (token,)).fetchall():
-                backoff = min(60, 2 ** min(row['deliveries'], 6))
-                db.execute('UPDATE events SET token=NULL,expires=? WHERE id=?', (ctrl.transport.now + backoff, row['id']))
+                db.execute('UPDATE events SET launched=0,token=NULL,expires=? WHERE id=?',
+                           (ctrl.transport.now + _backoff(row['deliveries']), row['id']))
     return result

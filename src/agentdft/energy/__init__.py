@@ -27,7 +27,8 @@ def assemble(controller, db):
     plan = controller.plan
     state = plan['states'][0]
     thermal = samples['minimum']['thermochemistry']
-    composite, = project_table(controller, db)['states']
+    current = project_table(controller, db)
+    composite, = current['states']
     hc, gc = thermal['enthalpy_correction'], thermal['gibbs_correction']
     conventions = dict(controller.protocol['thermochemistry'], temperature_k=plan['temperature_k'],
                        low_frequency='harmonic with a separate quasi-harmonic sensitivity', standard_state='ideal gas, 1 atm', pressure_atm=plan['pressure_atm'], symmetry_number=thermal['symmetry_number'],
@@ -37,6 +38,7 @@ def assemble(controller, db):
                status='verified', terms=state['terms'], conformer=state['conformer_id'],
                **{k:composite[k] for k in ('e','h','g','gq','delta_gq','qshift','warnings')},
                h_correction=hc, g_correction=gc, delta_e=0.0, delta_h=0.0, delta_g=0.0, evidence=evidence)
-    return dict(schema=1, review='awaiting independent review', mode=controller.site['login_mode'], question=plan['question'],
+    return dict(schema=1, review=current['review'], reviewed_at=current.get('reviewed_at'),
+                mode=controller.site['login_mode'], question=plan['question'],
                 protocol=controller.protocol, conventions=conventions, states=[row], paths=[], steps=[],
                 budget=ledger.budget(db))

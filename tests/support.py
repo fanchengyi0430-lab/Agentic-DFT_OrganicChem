@@ -1,7 +1,11 @@
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from agentdft import cli
 from agentdft.controller import Controller
 from agentdft.project import initialize
 from tests import ROOT
@@ -14,6 +18,13 @@ class ProjectCase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(dir=scratch)
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / 'pilot space β'
+
+    def command(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = cli.main([*map(str, args), '--project', str(self.root)])
+        self.assertEqual(rc, 0, out.getvalue())
+        return json.loads(out.getvalue())['result']
 
     def start(self, cap=None):
         initialize(self.root, cap=cap)

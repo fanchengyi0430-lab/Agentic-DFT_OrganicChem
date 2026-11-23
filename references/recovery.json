@@ -1,8 +1,8 @@
 {
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot.",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed.",
   "default_max_attempts": 3,
   "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
   "recipes": {
@@ -51,6 +51,15 @@
         "ts_noeigen"
       ],
       "lead_selected": true
+    },
+    "resubmit": {
+      "after_scheduler_hold": true,
+      "source": "submitted",
+      "changes": [],
+      "lead_selected": true,
+      "may_change": ["limit_minutes"],
+      "raise_limit_after_time_limit": true,
+      "note": "For a HOLD whose reasons are all scheduler codes and whose other checks all passed: the job was stopped from outside, not by Gaussian or by a failed check. Repeat the submitted input unchanged, from the same qualified parent. Only the time limit may change, within the job's resource ceiling, and it must rise if the attempt ran to its limit."
     },
     "irc_direction": {
       "source": "checkpoint",

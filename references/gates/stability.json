@@ -1,0 +1,26 @@
+{
+  "id": "stability",
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "new; written for the wavefunction stability check that the specification asks for. No earlier in-house project ran one. Not yet applied to a real calculation.",
+  "termination": {
+    "max_steps": "RETRY",
+    "internal_coordinates": "RETRY",
+    "scf_failure": "RETRY",
+    "memory": "RETRY",
+    "disk": "RETRY",
+    "wrong_eigenvalues": "HOLD",
+    "error_termination": "HOLD",
+    "incomplete": "RETRY"
+  },
+  "electronic_state": "match plan",
+  "normal_terminations": 1,
+  "route": "the protocol's stability route: geometry level, Stable, geometry and guess from the parent checkpoint",
+  "scf": "converged",
+  "max_geometry_difference_angstrom": 0.0001,
+  "stable": "PASS when Gaussian reports that the wavefunction is stable under the perturbations considered",
+  "unstable": "HOLD when Gaussian reports any instability (for example RHF -> UHF, or internal); the reason is wavefunction_unstable and the check records the printed statement",
+  "not_reported": "ERROR with reason stability_not_reported when the log has no stability statement",
+  "note": "The check tests the parent's wavefunction at the parent's geometry. A HOLD does not switch the job to an unrestricted or broken-symmetry treatment; that is a change of method for the lead to decide and the user to approve if it changes the question."
+}

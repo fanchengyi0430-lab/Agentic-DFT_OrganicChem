@@ -2,7 +2,7 @@
 from math import dist
 import re
 
-from .parser import Z_BY_SYMBOL, extract, number, parse
+from .parser import Z_BY_SYMBOL, number, parse
 from .distances import preparation_limits, set_distances
 
 
@@ -31,6 +31,12 @@ def irc(routes, plan, source):
                                 direction=source['direction'])
 
 
+def scf_route(route, keyword):
+    if re.search(r'\bSCF=\([^)]*\)', route, re.I):
+        return re.sub(r'\bSCF=\([^)]*\)', keyword, route, flags=re.I)
+    return route + ' ' + keyword
+
+
 def single_point(routes, plan, source):
     route = routes['sp']
     if source['type'] == 'checkpoint':
@@ -49,6 +55,10 @@ ROUTES = dict(min=minimum, sp=single_point, ts=transition_state, constrained=con
 def route_for(job, protocol, plan):
     kind = job['kind']
     routes = protocol.get('routes')
+    if kind == 'stability':
+        if not routes or not routes.get(kind) or job['input']['type'] != 'checkpoint':
+            raise ValueError('stability requires a protocol route and a checkpoint')
+        return routes[kind]
     if routes is None:
         level = protocol['single_point' if kind == 'sp' else 'opt_freq']
         prefix = '# ' + level['functional'].replace('-', '') + '/' + level['basis'] + ' '
@@ -78,7 +88,7 @@ def job_roles(job, plan, key):
 def make_input(job, plan, protocol, *, roles, rows=None, from_file=False, route=None, resources=None, title='DFT calculation', limits=None):
     kind = job['kind']
     checkpoint = job['input']['type'] == 'checkpoint'
-    if (kind == 'irc' and not checkpoint) or (checkpoint and kind not in ('irc','sp')):
+    if (kind in ('irc','stability') and not checkpoint) or (checkpoint and kind not in ('irc','sp','stability')):
         raise ValueError('incompatible checkpoint source')
     r = resources or job.get('resources', plan['resources'])
     lines = ['%chk=output.chk', '%nprocshared=' + str(r['cores']), '%mem=' + str(r['gaussian_gb']) + 'GB']
@@ -137,11 +147,17 @@ def final_input_rows(raw):
     return next((f['rows'] for f in reversed(frames) if f['kind'] == 'Input'), frames[-1]['rows'])
 
 
-def endpoint_rows(raw, endpoint):
+def endpoint_frame(raw, endpoint):
     link, = parse(raw)
+    if endpoint['line'] == link['locations'].get('geometry'):
+        return link['frames'][-1]
     for point in link['points']:
         if point['line'] == endpoint['line']:
-            return extract(raw, point['frame_line'])
-    if endpoint['line'] == link['locations'].get('geometry'):
-        return link['geometry']
+            for frame in link['frames']:
+                if frame['line'] == point['frame_line']:
+                    return frame
     raise ValueError('IRC endpoint has no corresponding source geometry')
+
+
+def endpoint_rows(raw, endpoint):
+    return endpoint_frame(raw, endpoint)['rows']

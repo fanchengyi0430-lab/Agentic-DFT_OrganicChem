@@ -188,7 +188,8 @@
               "constrained_freq",
               "ts",
               "irc",
-              "scan"
+              "scan",
+              "stability"
             ]
           },
           "species": {
@@ -231,6 +232,7 @@
                 ]
               },
               "side": {
+                "description": "For irc_end, the parent names either direction of a qualified IRC pair. The side selects the attempt supplying the endpoint geometry and recorded as the attempt's parent.",
                 "enum": [
                   "reactant",
                   "product"

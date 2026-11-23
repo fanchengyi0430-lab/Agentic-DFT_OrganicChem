@@ -16,6 +16,7 @@ class RelaxedScanTests(ProjectCase):
         scan = dict(kind='scan',species='s1',input=dict(type='file',file='ethylene.xyz'),scan=self.spec)
         self.plan['jobs'] = dict(sweep=scan,saddle=dict(kind='ts',species='s1',parent='sweep',input=dict(type='scan_point')))
         self.protocol = read_json(DATA/'references/protocols'/(self.plan['protocol_id']+'.json'))
+        self.plan['protocol_revision'] = self.protocol['revision']
         self.route = route_for(scan,self.protocol,self.plan)
 
     def scan_log(self,end):

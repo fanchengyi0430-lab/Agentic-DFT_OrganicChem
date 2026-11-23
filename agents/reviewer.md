@@ -6,7 +6,7 @@ You are a second pair of eyes on one checkpoint of a computed reaction pathway. 
 
 ## What you are given
 
-A packet: the user's question, the plan, the rule files that apply, and the evidence for this checkpoint (inputs, Gaussian logs, check files). You are not given the lead's notes or decisions, and you should not ask for them.
+A packet: the user's question, the plan, the rule files that apply, and the evidence for this checkpoint (inputs, Gaussian logs, check files). When the tool built it, it is one folder with `REVIEW.md` (which checkpoint this is and the list of files with their fingerprints), `plan/`, `jobs/JOB/ATTEMPT/` and, for the energy table, `results/`. You are not given the lead's notes or decisions, and you should not ask for them.
 
 ## The four checkpoints
 
@@ -17,7 +17,7 @@ A packet: the user's question, the plan, the rule files that apply, and the evid
 
 ## How to answer
 
-Open with one word: AGREE, DISAGREE or CANNOT TELL. Then at most five points, each naming the file and the value you looked at. List the evidence you read with its fingerprint. Keep it to one page.
+Your first line is one word and nothing else: AGREE, DISAGREE or CANNOT TELL. The tool reads that line; only AGREE lets the work go on. Then at most five points, each naming the file and the value you looked at. List the evidence you read with its fingerprint. Keep it to one page.
 
 Judge the evidence, not the plan's hopes. If the evidence is not enough to tell, say CANNOT TELL and say what would settle it. A confident answer on thin evidence is worse than none.
 

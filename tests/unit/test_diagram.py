@@ -47,6 +47,9 @@ class DiagramTests(unittest.TestCase):
         self.assertEqual(sum(i.startswith('connection-Verified') for i in ids), 2)
         self.assertFalse(any(i.startswith('connection-Alternate') for i in ids))
         self.assertEqual(text.count('Highest forward span'), 1)
+        labels = [node.text for node in tree.iter('{http://www.w3.org/2000/svg}text')]
+        self.assertIn('s1   ΔG Reactant → Product = −2.0', labels)
+        self.assertIn('s1   ΔG‡ Reactant → Saddle = 9.5', labels)
 
     def test_all_unresolved_has_no_numeric_axis(self):
         t = self.table
@@ -68,6 +71,14 @@ class DiagramTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'barrier disagrees'):
             checked_paths(self.table)
         self.assertFalse(self.output.exists())
+
+    def test_standalone_review_binds_all_table_fields(self):
+        self.table['budget'] = {'spent': 2}
+        self.table['review']['table_sha256'] = review_digest(self.table)
+        checked_paths(self.table)
+        self.table['budget']['spent'] = 3
+        with self.assertRaisesRegex(ValueError, 'fingerprint'):
+            checked_paths(self.table)
 
     def test_profile_uses_reference_name_and_falls_back_to_id(self):
         self.table['states'][0]['name'] = 'Named reference'
@@ -101,7 +112,9 @@ class DiagramTests(unittest.TestCase):
             self.assertIn(f'ΔG‡ {start} → {saddle} = 9.5', joined)
             if len(self.table['paths'][0]['steps']) == 1:
                 self.assertIn(f'Highest forward span {start} → {saddle} = 9.5', joined)
-                self.assertGreater(len(notes.splitlines()), 3)
+                for label in ('ΔG', 'ΔG‡', 'Highest forward span'):
+                    self.assertTrue(any(label + ' Separated' in line for line in notes.splitlines()))
+                self.assertGreater(len(notes.splitlines()), 4)
             for text in fig.findobj(Text):
                 if text.get_visible() and text.get_text():
                     box = text.get_window_extent(renderer)
@@ -117,6 +130,22 @@ class DiagramTests(unittest.TestCase):
             self.table['steps'].append(dict(id='back',reactant='b',product='a',status='unresolved',delta_g=2))
             render(self.table,self.output.with_suffix(''),from_project=True)
         self.assertEqual(len(seen),4)
+
+    @unittest.skipUnless(importlib.util.find_spec('matplotlib'), 'Matplotlib diagram extra is unavailable')
+    def test_long_unspaced_state_name_fits_with_its_label(self):
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+        from agentdft.energy.diagram import _path
+        self.table['states'][0]['name'] = 'Reactant' * 40
+        states, values, steps, paths = checked_paths(self.table, from_project=True)
+        fig = Figure(figsize=(7, 4))
+        renderer = FigureCanvasAgg(fig).get_renderer()
+        ax = fig.subplots()
+        _path(ax, paths[0], states, values, steps, renderer)
+        label = ax.xaxis.label
+        self.assertLessEqual(label.get_window_extent(renderer).width, ax.get_window_extent(renderer).width)
+        for prefix in ('ΔG', 'ΔG‡', 'Highest forward span'):
+            self.assertTrue(any(prefix + ' Reactant' in line for line in label.get_text().splitlines()))
 
     def test_import_is_lazy(self):
         env = dict(os.environ, PYTHONPATH=str(ROOT / 'src'), PYTHONDONTWRITEBYTECODE='1')

@@ -68,6 +68,63 @@ class GeneralGates(unittest.TestCase):
         held = self.gate('transition_state', self.optimization())
         self.assertTrue({'mode_spectator','mode_stretch','mode_atom'} <= set(held['reasons']))
 
+    def test_spin_per_step_prefers_pre_annihilation(self):
+        self.species['multiplicity'] = 2
+        raw = self.optimization().replace(b'Multiplicity = 1', b'Multiplicity = 2')
+        preferred = b'S**2 before annihilation   0.7612,   after   0.7501\n'
+        fallback = b'<S**2>= 0.7600 S= 0.5055\n'
+        raw = raw.replace(ENERGY.encode(), ENERGY.encode()+fallback)
+        raw = raw.replace(fallback, preferred.replace(b'0.7612', b'0.9000')+preferred+fallback, 1)
+        gate = self.gate('transition_state', raw)
+        self.assertEqual(gate['disposition'], 'PASS', gate['reasons'])
+        checks = [c['value'] for c in gate['checks'] if c['check'] == 'spin contamination']
+        self.assertEqual([c['value'] for c in checks], [0.7612,0.76])
+        for check in checks:
+            self.assertIn(b'S**2', raw.splitlines()[check['line']-1])
+        boundary = raw.replace(preferred, preferred.replace(b'0.7612', b'0.8250'))
+        self.assertEqual(self.gate('transition_state', boundary)['disposition'], 'PASS')
+        held = self.gate('transition_state', boundary.replace(b'0.8250', b'0.8251'))
+        self.assertEqual((held['disposition'], held['reasons']), ('HOLD', ['spin_contamination']))
+        missing = self.gate('transition_state', raw.replace(fallback,b''))
+        self.assertEqual((missing['disposition'], missing['reasons']), ('ERROR', ['spin_not_reported']))
+
+    def test_open_shell_gates_include_missing_spin_and_irc_direction_lines(self):
+        self.species['multiplicity'] = 3
+        for kind in ('minimum','constrained','single_point','scan','stability'):
+            gate = self.gate(kind, b'Error termination\n')
+            self.assertEqual(gate['disposition'], 'ERROR')
+            self.assertIn('spin_not_reported', gate['reasons'])
+        directions = dict(forward=b'<S**2>= 2.02 S= 1.0\n', reverse=b'Error termination\n')
+        irc = self.gate('irc', self.optimization(), directions=directions)
+        spin = [c for c in irc['checks'] if c['check'] == 'spin contamination']
+        self.assertEqual([(c['ok'], c['value']['attempt'], c['value']['line']) for c in spin],
+                         [(True,'forward',1),(False,'reverse',None)])
+
+    def test_stability_statements_and_geometry(self):
+        route = '#p M062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Stable Geom=AllCheck Guess=Read'
+        protocol = dict(routes=dict(stability=route))
+        parent = self.optimization(last_x=1.0)
+        def evaluate_log(statement, geometry=1.0, echo=route):
+            log = (echo+'\n-----\n'+STATE+frame(geometry)+ENERGY+statement+'\n'+NORMAL).encode()
+            return evaluate('stability', log, self.plan, protocol, parent_raw=parent)
+        stable = 'The wavefunction is stable under the perturbations considered.'
+        gate = evaluate_log(stable)
+        self.assertEqual(gate['disposition'], 'PASS', gate['reasons'])
+        self.assertNotIn('energy_hartree', gate['measurements'])
+        unrestricted = 'The wavefunction has an RHF -> UHF instability.'
+        internal = 'The wavefunction has an internal instability.'
+        first_line = len((route+'\n-----\n'+STATE+frame()+ENERGY).splitlines())+1
+        for statements in ([unrestricted], [internal], [stable, unrestricted], [unrestricted, stable]):
+            with self.subTest(statements=statements):
+                gate = evaluate_log('\n'.join(statements))
+                self.assertEqual((gate['disposition'],gate['reasons']), ('HOLD',['wavefunction_unstable']))
+                value = next(c['value'] for c in gate['checks'] if c['check'] == 'wavefunction stability')
+                self.assertEqual(value, [dict(statement=s, line=n, stable=s == stable) for n,s in enumerate(statements, first_line)])
+        missing = evaluate_log('')
+        self.assertEqual((missing['disposition'],missing['reasons']), ('ERROR',['stability_not_reported']))
+        self.assertIn('geometry_mismatch', evaluate_log(stable, 1.2)['reasons'])
+        self.assertIn('input_mismatch', evaluate_log(stable, echo=route.replace('Stable','SP'))['reasons'])
+
     def test_extract_and_displace(self):
         raw = self.optimization()
         self.assertEqual(extract(raw)[1][1], '1.3')

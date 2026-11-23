@@ -1,6 +1,7 @@
 """Transactional project ledger. Costs use integer allocated core-seconds."""
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -11,6 +12,15 @@ from uuid import uuid4
 
 from ..io import digest, publish
 from .locking import writer
+
+LEAD_ANSWER = 'answer supplied by the lead'
+REVIEW_PROGRAM = 'reviewer program started by dft review run'
+
+
+def require_attended_review():
+    if os.environ.get('AGENTDFT_UNATTENDED'):
+        raise ValueError("an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer, or leave the checkpoint for an attended session")
+
 
 ATTEMPTS = """CREATE TABLE attempts(
  id TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks, identity TEXT NOT NULL,
@@ -36,10 +46,10 @@ CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT N
  successor_condition TEXT NOT NULL, supersedes TEXT REFERENCES decisions, recorded_at TEXT);
 CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
  state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
- acknowledged INTEGER NOT NULL DEFAULT 0);
+ acknowledged INTEGER NOT NULL DEFAULT 0, launched INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0);
 {COMPARISONS};
 CREATE INDEX attempts_by_task ON attempts(task);
-PRAGMA user_version=3;
+PRAGMA user_version=4;
 """
 
 
@@ -85,7 +95,14 @@ class Ledger:
                 db.execute('ALTER TABLE decisions ADD COLUMN recorded_at TEXT')
                 db.execute('PRAGMA user_version=3')
                 db.commit()
-            elif version != 3:
+                version = 3
+            if version == 3:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('ALTER TABLE events ADD COLUMN launched INTEGER NOT NULL DEFAULT 0')
+                db.execute('ALTER TABLE events ADD COLUMN updated INTEGER NOT NULL DEFAULT 0')
+                db.execute('PRAGMA user_version=4')
+                db.commit()
+            elif version != 4:
                 raise ValueError('unknown project ledger version')
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')
@@ -140,10 +157,15 @@ class Ledger:
             raise ValueError('artifact fingerprint mismatch: ' + name)
         return data
 
-    def decision(self, db, actor, question, evidence, answer, reason, scope, successor):
+    def decision(self, db, actor, question, evidence, answer, reason, scope, successor, supersedes=None, *, reviewer_program=None):
+        if actor == 'reviewer':
+            if reviewer_program is None:
+                require_attended_review()
+            source = LEAD_ANSWER if reviewer_program is None else f'{REVIEW_PROGRAM} ({Path(reviewer_program).name})'
+            evidence = [*evidence, source]
         key = uuid4().hex
-        db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,NULL,CURRENT_TIMESTAMP)',
-                   (key, actor, question, json.dumps(evidence), answer, reason, scope, successor))
+        db.execute('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
+                   (key, actor, question, json.dumps(evidence), answer, reason, scope, successor, supersedes))
         return key
 
     def claim(self, attempt, seconds=120):

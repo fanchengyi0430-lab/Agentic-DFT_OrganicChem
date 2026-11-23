@@ -21,6 +21,8 @@ dft = "agentdft.cli:main"
 where = ["src"]
 
 [tool.setuptools.data-files]
+"share/agentdft" = ["dft", "SKILL.md"]
+"share/agentdft/agents" = ["agents/*.md"]
 "share/agentdft/references" = ["references/recovery.json", "references/geometry-preparation.json", "references/energy.json"]
 "share/agentdft/references/protocols" = ["references/protocols/*.json"]
 "share/agentdft/references/gates" = ["references/gates/*.json"]

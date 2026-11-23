@@ -37,6 +37,7 @@ reviews/
 !examples/ethylene/ethylene.xyz
 !examples/ts-pilot/**/*.xyz
 *.log
+!examples/ts-pilot/replay/*.log
 .test-tmp/
 # Private regression data that must never be committed: role maps and paths for
 # real, unpublished calculations kept on the developer's own computer.

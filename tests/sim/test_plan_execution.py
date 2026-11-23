@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from agentdft.codes.gaussian16.inputs import route_for
 from agentdft.controller import Controller
-from agentdft.io import DATA, EXAMPLE, read_json
+from agentdft.io import DATA, EXAMPLE, digest, read_json
 from agentdft.project import initialize
 from agentdft.watch import tick
 from tests.support import ProjectCase
@@ -27,6 +27,71 @@ class PlanExecutionTests(ProjectCase):
         initialize(self.root, plan_path=path, replay_dir=folder)
         return Controller(self.root)
 
+    def test_mismatched_revision_and_absent_stability_route_refused(self):
+        plan = self.plan()
+        entry = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        plan['protocol_revision'] = entry['revision'] + 1
+        with self.assertRaisesRegex(ValueError, 'protocol revision mismatch'):
+            self.open_project(plan, {})
+        plan['protocol_revision'] = entry['revision']
+        plan['jobs']['test'] = dict(kind='stability', species='s1', parent='minimum', input=dict(type='checkpoint'))
+        with self.assertRaisesRegex(ValueError, 'no stability route'):
+            self.open_project(plan, {})
+
+    def test_synthetic_open_shell_stability_and_pinned_spin(self):
+        plan = self.plan()
+        plan.update(protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
+        protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        plan['protocol_revision'] = protocol['revision']
+        plan['species'][0].update(atoms=['C']*3, bonds=[[1,2],[1,3],[2,3]], multiplicity=2, charge=1)
+        minimum = plan['jobs']['minimum']
+        minimum['on_pass'] = ['stable']
+        plan['jobs'] = dict(minimum=minimum, stable=dict(kind='stability', species='s1', parent='minimum',
+                                                         input=dict(type='checkpoint')))
+        xyz = b'3\nsynthetic\nC 0 0 0\nC 1 0 0\nC 0 1 0\n'
+        with self.assertRaisesRegex(ValueError, 'closed-shell'):
+            self.open_project(plan, {}, xyz)
+        plan['protocol_id'] = 'synthetic-doublet'
+        protocol.update(id=plan['protocol_id'], valid_classes=['open-shell test'])
+        for key in ('opt_freq','single_point'):
+            protocol[key]['electronic_state'] = 'doublet'
+        refs = self.root.parent/'references'
+        shutil.copytree(DATA/'references', refs)
+        (refs/'protocols/synthetic-doublet.json').write_text(json.dumps(protocol))
+        route = route_for(minimum, protocol, plan)
+        log = fixtures.GeneralGates().optimization(route=route, value=120, last_x=1.0)
+        spin = b'S**2 before annihilation   0.7612,   after   0.7501\n'
+        log = log.replace(fixtures.STATE.encode(), b'Charge = 1 Multiplicity = 2\n')
+        log = log.replace(fixtures.ENERGY.encode(), fixtures.ENERGY.encode()+spin)
+        stable = (protocol['routes']['stability']+'\n-----\nCharge = 1 Multiplicity = 2\n'+fixtures.frame()+
+                  fixtures.ENERGY+spin.decode()+'The wavefunction is stable under the perturbations considered.\n'+fixtures.NORMAL)
+        with patch('agentdft.project.DATA', self.root.parent):
+            xqc = read_json(refs/'recovery.json')['routes']['scf_xqc']
+            failed = spin+b'Convergence failure\nError termination\n'
+            logs = {'minimum':log, 'stable.1':failed,
+                    'stable.2':stable.replace('SCF=(Tight,MaxCycle=256)', xqc).encode()}
+            self.ctrl = self.open_project(plan, logs, xyz)
+        self.assertEqual(self.finish('minimum')['verdict'], 'PASS')
+        first = self.finish('stable')
+        self.assertEqual(first['verdict'], 'RETRY')
+        self.ctrl.decide(first['attempt'], 'stability', 'retry', 'Retry SCF at the same checkpoint.')
+        preview = self.ctrl.show_job('stable')['input.gjf']
+        from agentdft.transport.helper import validate_input
+        self.assertTrue(validate_input(preview.encode(), 'stability', plan['resources']))
+        self.assertIn(xqc, preview)
+        attempt = self.ctrl.submit('stable')['attempt']
+        self.ctrl.transport.advance(20)
+        pin = self.root/'plan/rules/spin.json'
+        original = pin.read_bytes()
+        pin.write_bytes(original+b' ')
+        with self.assertRaisesRegex(ValueError, 'fingerprint mismatch'):
+            self.ctrl.poll(attempt)
+        pin.write_bytes(original)
+        self.assertEqual(self.ctrl.poll(attempt)['verdict'], 'PASS')
+        gate = read_json(self.root/'gates'/(attempt+'.json'))
+        self.assertNotIn('energy_hartree', gate['measurements'])
+        self.assertTrue(next(c['ok'] for c in gate['checks'] if c['check'] == 'spin contamination'))
+
     def test_preview_checkpoint_and_watcher_permission(self):
         plan = self.plan()
         sp = plan['jobs']['single_point']
@@ -44,7 +109,7 @@ class PlanExecutionTests(ProjectCase):
         ctrl.transport.advance(20)
         self.assertEqual(tick(ctrl)['advanced'], [])
         self.assertEqual(ctrl.job_status()['jobs']['single_point'], 'waiting for reviewer checkpoint')
-        ctrl.review_checkpoint('single_point', 'Parent evidence reviewed')
+        ctrl.review_checkpoint('single_point', 'AGREE\nParent evidence reviewed')
         next_deck = ctrl.show_job('single_point')
         self.assertIn('%oldchk=parent.chk', next_deck['input.gjf'])
         [submission] = tick(ctrl)['advanced']
@@ -79,10 +144,117 @@ class PlanExecutionTests(ProjectCase):
         ctrl.transport.advance(20)
         self.assertEqual(ctrl.poll(retry)['verdict'], 'PASS')
 
-    def failed_search(self, *, kind='ts', max_attempts=3, cap=4, revision=1,
+    def scheduler_project(self, plan):
+        logs = {key:(EXAMPLE/('single_point.fixture' if job['kind'] == 'sp' else 'minimum.fixture')).read_bytes()
+                for key, job in plan['jobs'].items()}
+        self.ctrl = self.open_project(plan, logs)
+        return self.ctrl
+
+    def test_resubmit_repeats_the_deck_and_only_raises_wall_time(self):
+        plan = self.plan()
+        plan['jobs']['minimum']['resource_ceiling'] = dict(plan['resources'], limit_minutes=15)
+        ctrl = self.scheduler_project(plan)
+        choice = dict(recipe='resubmit')
+        first = self.finish('minimum', ['job_fails'])['attempt']
+        gate = read_json(self.root/'gates'/(first+'.json'))
+        self.assertEqual((gate['disposition'], gate['reasons']), ('HOLD', ['scheduler_failed']))
+        self.assertTrue(gate['checks'] and all(c['ok'] for c in gate['checks']))
+        for extra in [dict(step=1), dict(source_attempt=first), dict(other=True), dict(resources={}),
+                      *(dict(resources=r) for r in [dict(cores=2), dict(limit_minutes=15, cores=4),
+                                                     dict(limit_minutes=9), dict(limit_minutes=16)])]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                ctrl.decide(first, 'minimum', 'retry', 'Repeat held input', dict(choice, **extra))
+        ctrl.decide(first, 'minimum', 'retry', 'Repeat held input', choice)
+        receipt = (self.root/'runs'/first/'accounting.json').read_bytes()
+        with ctrl.ledger.transaction() as db:
+            evidence = json.loads(ctrl._lead(db, first, 'minimum')['evidence'])
+            self.assertIn(digest(receipt), evidence)
+            self.assertEqual(json.loads(receipt)['core_seconds'], ctrl._attempts(db, 'minimum')[0]['spent'])
+        with patch('agentdft.transport.simulated.DURATION', 600):
+            second = ctrl.submit('minimum', ['job_fails'])['attempt']
+        ctrl.transport.advance(600)
+        self.assertEqual(ctrl.poll(second)['verdict'], 'HOLD')
+        with self.assertRaisesRegex(ValueError, 'ran to its time limit.*raise limit_minutes'):
+            ctrl.decide(second, 'minimum', 'retry', 'Repeat held input', choice)
+        ctrl.decide(second, 'minimum', 'retry', 'Allow more time', dict(choice, resources=dict(limit_minutes=15)))
+        third = ctrl.submit('minimum')['attempt']
+        folder = self.root/'runs'
+        decks = [(folder/attempt/'input.gjf').read_bytes() for attempt in (first, second, third)]
+        self.assertEqual(decks, [decks[0]]*3)
+        scripts = [(folder/attempt/'job.slurm').read_bytes() for attempt in (first, second, third)]
+        self.assertEqual(scripts[0], scripts[1])
+        self.assertIn(b'#SBATCH --time=15\n', scripts[2])
+        self.assertEqual(scripts[0].replace(b'#SBATCH --time=10\n', b'#SBATCH --time=15\n'), scripts[2])
+
+    def test_resubmit_refusals_leave_the_hold_open(self):
+        for case, message in [('old pin', 'pinned recipe'), ('science', 'scheduler-only'),
+                              ('attempts', 'attempt limit'), ('cap', 'full reservation'), ('accounting', 'settled')]:
+            with self.subTest(case=case):
+                self.root = self.root.parent/case
+                plan = self.plan()
+                source = DATA
+                if case == 'old pin':
+                    source = self.root.parent
+                    shutil.copytree(DATA/'references', source/'references')
+                    path = source/'references/recovery.json'
+                    table = read_json(path)
+                    del table['recipes']['resubmit']
+                    path.write_text(json.dumps(dict(table, revision=1)), encoding='utf8')
+                elif case == 'science':
+                    plan['species'][0]['bonds'].pop()
+                elif case == 'attempts':
+                    plan['jobs']['minimum']['max_attempts'] = 1
+                elif case == 'cap':
+                    plan['cap_core_hours'] = 2/3
+                with patch('agentdft.project.DATA', source):
+                    ctrl = self.scheduler_project(plan)
+                faults = ['job_fails', 'missing_accounting'] if case == 'accounting' else ['job_fails']
+                attempt = self.finish('minimum', faults)['attempt']
+                gate = read_json(self.root/'gates'/(attempt+'.json'))
+                self.assertEqual((gate['disposition'], gate['reasons']), ('HOLD', ['scheduler_failed']))
+                if case == 'science':
+                    self.assertTrue(any(not c['ok'] for c in gate['checks']))
+                with self.assertRaisesRegex(ValueError, message):
+                    ctrl.decide(attempt, 'minimum', 'retry', 'Repeat after scheduler stop', dict(recipe='resubmit'))
+                self.assertEqual(ctrl.job_status()['jobs']['minimum'], 'HOLD')
+
+    def test_resubmit_rechecks_parent_checkpoint_and_reservation(self):
+        plan = self.plan()
+        plan['jobs']['single_point']['input'] = dict(type='checkpoint')
+        plan['jobs']['other'] = dict(plan['jobs']['minimum'], on_pass=[])
+        plan['jobs']['competing'] = dict(plan['jobs']['minimum'], on_pass=[])
+        plan['cap_core_hours'] = 1
+        ctrl = self.scheduler_project(plan)
+        parent = self.finish('minimum')['attempt']
+        other = self.finish('other')['attempt']
+        attempt = ctrl.submit('single_point')['attempt']
+        self.assertEqual(ctrl.cancel(attempt, 'External stop')['verdict'], 'HOLD')
+        def decide():
+            ctrl.decide(attempt, 'single_point', 'retry', 'Repeat after scheduler stop', dict(recipe='resubmit'))
+        verdict = ctrl._verdict
+        def changed_fingerprint(db, attempt_id, gate):
+            checked, fingerprint = verdict(db, attempt_id, gate)
+            return checked, 'different verdict' if attempt_id == parent else fingerprint
+        def check_changes(operation):
+            for override in [patch.object(ctrl, '_qualified_parent', return_value=other),
+                             patch.object(ctrl, '_verdict', side_effect=changed_fingerprint),
+                             patch.object(ctrl.transport, 'checkpoint_hash', return_value='different checkpoint')]:
+                with override, self.assertRaisesRegex(ValueError, 'qualified parent changed; a new input is needed'):
+                    operation()
+        check_changes(decide)
+        decide()
+        check_changes(lambda: ctrl.submit('single_point'))
+        ctrl.submit('competing')
+        with self.assertRaisesRegex(ValueError, 'cap'):
+            ctrl.submit('single_point')
+        with ctrl.ledger.transaction() as db:
+            child, = ctrl._attempts(db, 'single_point')
+            self.assertEqual(child['parent'], parent)
+
+    def failed_search(self, *, kind='ts', max_attempts=3, cap=4, revision=None,
                       diagnostic='Wrong number of Negative eigenvalues: Desired= 1 Actual= 2'):
         plan = self.plan()
-        plan.update(protocol_id='m062x-631gd-6311pgdp-gas-tight', protocol_revision=revision, cap_core_hours=cap)
+        plan.update(protocol_id='m062x-631gd-6311pgdp-gas-tight', cap_core_hours=cap)
         plan['species'][0].update(atoms=['C']*3, bonds=[])
         job = dict(kind=kind, species='s1', input=dict(type='file', file='ethylene.xyz'), max_attempts=max_attempts)
         plan['jobs'] = {'search': job}
@@ -97,6 +269,7 @@ class PlanExecutionTests(ProjectCase):
             del table['recipes']['ts_search']['after_hold']
             (refs/'recovery.json').write_text(json.dumps(dict(table, revision=0)), encoding='utf8')
         protocol = read_json(reference_root/'references/protocols'/(plan['protocol_id'] + '.json'))
+        plan['protocol_revision'] = protocol['revision']
         route = route_for(job, protocol, plan)
         raw = route + '\n-----\n' + fixtures.STATE
         for n in range(1, 4):
@@ -115,13 +288,14 @@ class PlanExecutionTests(ProjectCase):
             attempt = result['attempt']
             checked = read_json(self.root/'gates'/(attempt+'.json'))
             self.assertEqual(checked['reasons'], ['scheduler_failed', 'wrong_eigenvalues'])
+            self.assertEqual(checked['revision'], read_json(self.root/'plan/rules/transition_state.json')['revision'])
             self.assertEqual(self.ctrl.submit('search')['attempt'], attempt)
             if rung is None:
                 with self.assertRaisesRegex(ValueError, 'exhausted'):
                     self.ctrl.decide(attempt, 'transition_state', 'retry', 'Named restart', choice)
                 break
             if rung == 'ts_small':
-                for invalid in [None, {}, dict(recipe='oscillating'), dict(recipe='ts_search'),
+                for invalid in [None, {}, dict(recipe='resubmit'), dict(recipe='oscillating'), dict(recipe='ts_search'),
                                 dict(recipe='ts_search', step=4)]:
                     with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                         self.ctrl.decide(attempt, 'transition_state', 'retry', 'Named restart', invalid)
@@ -167,7 +341,7 @@ class PlanExecutionTests(ProjectCase):
     def test_two_irc_attempts_and_preauthorized_endpoint(self):
         plan = self.plan()
         plan.update(protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
-        plan['species'][0].update(atoms=['C']*3, bonds=[])
+        plan['species'][0].update(atoms=['C']*3, bonds=[[1,2], [1,3], [2,3]])
         roles = dict(reacting_pairs=[dict(pair=[1, 2], sense='forming')])
         plan['jobs'] = {
             'saddle': dict(kind='ts', species='s1', input=dict(type='file', file='ethylene.xyz'), roles=roles),
@@ -176,14 +350,17 @@ class PlanExecutionTests(ProjectCase):
             'end': dict(kind='min', species='s1', parent='left', input=dict(type='irc_end', side='product'), preauthorized_endpoint=True),
         }
         protocol = read_json(DATA/'references/protocols'/(plan['protocol_id'] + '.json'))
+        plan['protocol_revision'] = protocol['revision']
         route = route_for(plan['jobs']['saddle'], protocol, plan)
         ts = fixtures.GeneralGates().optimization(route=route, last_x=1.0)
         def direction(x):
             return (fixtures.frame() + fixtures.ENERGY + fixtures.frame(x)
                     + 'SCF Done: E(RHF) = -20.01 A.U.\nThis type of calculation cannot be archived.\n'
                     + fixtures.NORMAL).encode('ascii')
+        end = fixtures.GeneralGates().optimization(route=route_for(plan['jobs']['end'], protocol, plan),
+                                                  value=120, last_x=1.0)
         logs = {'saddle': ts, 'left': direction(1.4), 'right.1': b'Error termination\n',
-                'right.2': direction(0.6), 'end': ts}
+                'right.2': direction(0.6), 'end': end}
         ctrl = self.open_project(plan, logs,
                                  b'3\nsynthetic\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
         ts_id = ctrl.submit('saddle')['attempt']
@@ -199,7 +376,33 @@ class PlanExecutionTests(ProjectCase):
         self.assertNotEqual(right, retry)
         ctrl.transport.advance(20)
         self.assertEqual(ctrl.poll(retry)['verdict'], 'PASS')
-        self.assertEqual(ctrl.poll(left)['verdict'], 'PASS')
+        jobs = ctrl.job_status()['jobs']
+        self.assertEqual((jobs['left'], jobs['right'], jobs['end']), ('passed', 'passed', 'ready'))
+        with ctrl.ledger.transaction() as db:
+            before = list(db.iterdump())
+        for attempt in (left, retry):
+            self.assertEqual(ctrl.poll(attempt)['verdict'], 'PASS')
+            with ctrl.ledger.transaction() as db:
+                for query in ('SELECT COUNT(*) FROM verdict_refs WHERE attempt=?',
+                              "SELECT COUNT(*) FROM decisions WHERE question='Qualify irc' AND scope=?",
+                              'SELECT COUNT(*) FROM events WHERE attempt=?'):
+                    self.assertEqual(db.execute(query, (attempt,)).fetchone()[0], 1)
+        with ctrl.ledger.transaction() as db:
+            self.assertEqual(list(db.iterdump()), before)
         preview = ctrl.show_job('end')
         self.assertIn('C 0.6 0.0 0.0', preview['input.gjf'])
         self.assertEqual([s['attempt'] for s in tick(ctrl)['advanced']], [preview['attempt']])
+        ctrl.transport.advance(20)
+        endpoint = preview['attempt']
+        with patch.object(ctrl, '_qualified_parent', return_value='replacement') as latest:
+            with self.assertRaisesRegex(ValueError, 'qualified parent changed'):
+                ctrl.poll(endpoint)
+            self.assertEqual(latest.call_args.args[1], 'right')
+        self.assertEqual(ctrl.poll(endpoint)['verdict'], 'PASS')
+        measurements = read_json(self.root/'gates'/(endpoint+'.json'))['measurements']
+        line = direction(0.6).splitlines().index(b'Input orientation:', 1) + 1
+        self.assertEqual(measurements['geometry_source'], dict(attempt=retry, job='right', side='product', frame_line=line))
+        self.assertEqual(measurements['parent_attempt'], retry)
+        with ctrl.ledger.transaction() as db:
+            parent = db.execute('SELECT parent,parent_hash FROM attempts WHERE id=?', (endpoint,)).fetchone()
+            self.assertEqual(tuple(parent), (retry, digest((self.root/'gates'/(retry+'.json')).read_bytes())))

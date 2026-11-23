@@ -9,6 +9,7 @@ import re
 from ..codes.gaussian16.parser import H2K, parse, quasi_rrho_shift
 from ..graph import GATES
 from ..io import DATA, digest, encoded, publish, read_json
+from .diagram import review_digest
 
 R_KCAL = 8.314462618 / 4184
 R_L_ATM = 0.08205736608096
@@ -63,13 +64,27 @@ def inventory(states, expr):
     return atoms, charge
 
 
+def _lowest(states, alternatives):
+    if all(states.get(k, {}).get('g') is not None for k in alternatives):
+        return min(alternatives, key=lambda k: states[k]['g'])
+
+
 def resolve(states, expr):
-    chosen = []
-    for alternatives in terms(expr):
-        if any(states.get(k, {}).get('g') is None for k in alternatives):
-            return None
-        chosen.append(min(alternatives, key=lambda k: states[k]['g']))
-    return chosen
+    chosen = [_lowest(states, group) for group in terms(expr)]
+    return chosen if None not in chosen else None
+
+
+def expression_name(states, expr):
+    parts = []
+    for group in terms(expr):
+        names = [states.get(k, {}).get('name', k) for k in group]
+        if len(group) == 1:
+            parts.append(names[0])
+        else:
+            chosen = _lowest(states, group)
+            parts.append(f"{states[chosen].get('name', chosen)} (lowest of {len(group)})" if chosen else
+                         'lowest of ' + ' / '.join(names))
+    return ' + '.join(parts)
 
 
 def difference(states, spec):
@@ -121,8 +136,11 @@ def pathways(states, steps, paths):
         change = difference(states, {'name':step['id'], 'from':a, 'to':b})
         barrier = difference(states, {'name':step['id'], 'from':a, 'to':t})['delta_g'] if t else None
         complete = barrier is not None and change['delta_g'] is not None
+        missing = dict.fromkeys(k for expr in (a, b, t) if expr for group in terms(expr) for k in group
+                                if states.get(k, {}).get('g') is None)
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
-                                delta_g=change['delta_g'], status='verified' if complete else 'unresolved')
+                                delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
+                                missing_states=list(missing))
     if not paths:
         # A step is an ordered segment. Join segments only in an order the plan supplies.
         named = {}
@@ -224,8 +242,11 @@ def project_table(ctrl, db):
         formula = inventory(states, expr)
         chosen = resolve(states, expr)
         members = [k for group in terms(expr) for k in group]
-        origin = 'agent-proposed' if any(states.get(k, {}).get('origin') == 'agent-proposed' for k in members) else 'plan'
-        states[expr] = dict(id=expr, name=expr, atoms=list(formula[0].elements()) if formula else None,
+        origins = {states.get(k, {}).get('origin', 'plan') for k in chosen or members}
+        origin = origins.pop() if len(origins) == 1 else 'plan'
+        if any(states.get(k, {}).get('origin') == 'agent-proposed' for k in members):
+            origin = 'agent-proposed'
+        states[expr] = dict(id=expr, name=expression_name(states, expr), atoms=list(formula[0].elements()) if formula else None,
                             charge=formula[1] if formula else None,
                             origin=origin, status='verified' if chosen else 'unresolved', warnings=[],
                             evidence=dict(states_used=chosen), **{k:math.fsum(states[s][k] for s in chosen)
@@ -242,10 +263,46 @@ def project_table(ctrl, db):
              concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
              reference_frequency_cm1=rules['reference_frequency_cm1'], average_moment_kg_m2=rules['average_moment_kg_m2'],
              low_frequency='harmonic and quasi-harmonic free energies shown together')
-    return dict(schema=1, review='awaiting independent review', question=plan['question'], states=list(states.values()),
+    table = dict(schema=1, review='awaiting independent review', question=plan['question'], states=list(states.values()),
                 steps=steps, paths=paths, conventions=c, protocol=ctrl.protocol, budget=ctrl.ledger.budget(db),
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+    review = _table_review(db, review_digest(table))
+    if review and review['matches']:
+        table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
+        table['reviewed_at'] = review['recorded_at']
+    elif review:
+        table['review'] = 'the energy table changed after its review'
+    return table
+
+
+def _table_review(db, fingerprint):
+    return db.execute("""SELECT *, json_extract(evidence,'$[0]')=? AS matches FROM decisions
+                         WHERE actor='reviewer' AND question='Energy table'
+                         ORDER BY matches DESC, rowid DESC LIMIT 1""", (fingerprint,)).fetchone()
+
+
+def review_line(table):
+    when = table.get('reviewed_at')
+    return table['review'] + (f' ({when} UTC)' if when else '')
+
+
+def review_table(controller, answer, reason):
+    if answer not in ('agree', 'disagree', 'cannot-tell') or not reason.strip():
+        raise ValueError('a table review answer and written reason are required')
+    with controller.ledger.transaction() as db:
+        return record_table(controller, db, answer, reason)
+
+
+def record_table(controller, db, answer, reason, evidence=(), expected=None, *, reviewer_program=None):
+    fingerprint = review_digest(project_table(controller, db))
+    if expected is not None and fingerprint != expected:
+        raise ValueError('the energy table changed after the packet was built')
+    prior = _table_review(db, fingerprint)
+    decision = controller.ledger.decision(db, 'reviewer', 'Energy table', [fingerprint, *evidence], answer, reason,
+        controller.project, 'review on changed table', supersedes=prior['id'] if prior and prior['matches'] else None,
+        reviewer_program=reviewer_program)
+    return dict(decision=decision, table_sha256=fingerprint)
 
 
 def publish_table(controller, db, table):

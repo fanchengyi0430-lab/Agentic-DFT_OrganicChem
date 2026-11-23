@@ -1,34 +1,33 @@
-import contextlib
-import io
+import importlib.util
 import json
 import os
+from pathlib import Path
+import stat
+import sys
 from unittest.mock import patch
 from xml.etree import ElementTree
 
 from agentdft import cli
+from agentdft.agent import agent_command, invoke_reviewer
 from agentdft.codes.gaussian16.inputs import route_for
+from agentdft.energy.diagram import review_digest
 from agentdft.energy.pathway import difference, effective_barrier, pathways, state_energy
-from agentdft.io import DATA, EXAMPLE, read_json
+from agentdft.io import DATA, EXAMPLE, digest, read_json
+from agentdft.review import answer_word, build_packet, record
 from tests.support import ProjectCase
 from tests.sim import test_plan_execution as replay
 from tests.unit import test_general_gates as f
 
 
 class PathwayTests(ProjectCase):
-    def command(self, *args):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = cli.main([*args, '--project', str(self.root)])
-        self.assertEqual(rc, 0, out.getvalue())
-        return json.loads(out.getvalue())['result']
-
-    def open_pathway(self, zero='a'):
+    def open_pathway(self, zero='a', checkpoints=(), *, summed=False):
         plan = read_json(EXAMPLE / 'plan.json')
         plan.update(pilot='offline', protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
         bonds = [[1,2], [2,3], [1,3]]
         plan['species'][0].update(atoms=['C']*3, bonds=bonds, expected_symmetry_number=2)
         plan['jobs'] = {}
         protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        plan['protocol_revision'] = protocol['revision']
         logs = {}
         folder = self.root.parent
         state_rows = ['state,small_job,sp_job,species,origin,name']
@@ -54,7 +53,16 @@ class PathwayTests(ProjectCase):
                               guides=[], rungs=[], **details))
             paths.append(dict(id=key, states=['a','b'], steps=[key]))
         plan['steps'] = steps
+        for job in checkpoints:
+            plan['jobs'][job]['reviewer_checkpoint'] = True
         plan['energy'] = dict(states_file='states.csv', differences_file='changes.csv', reference_zero=zero, paths=paths)
+        if summed:
+            state_rows.append('c,b,bsp,s1,literature,Other chair')
+            reactant, product, ts = zero, 'c|b + a', 's + a'
+            steps[0].update(reactant=reactant, product=product, ts=ts)
+            plan['steps'] = steps[:1]
+            plan['energy'].update(paths=[dict(paths[0], states=[reactant, product])],
+                                  effective_barriers=[dict(name='ensemble', ts_set=[ts], reactant_set=[reactant])])
         if zero == 'missing':
             state_rows.append('missing,,,s1,user-described,Reference conformer')
             plan['jobs']['search'] = dict(plan['jobs']['s'])
@@ -63,6 +71,45 @@ class PathwayTests(ProjectCase):
         (folder/'changes.csv').write_text('name,from,to\nreaction,a,b\npair,a|b + s,b + s\n')
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
         return plan
+
+    def test_alternative_names_origins_and_missing_members(self):
+        zero = 'a|c + c'
+        self.open_pathway(zero, summed=True)
+        def report():
+            self.command('report')
+            table = read_json(self.root/'results/energy-table.json')
+            return ({s['id']:s for s in table['states']}, table['steps'][0],
+                    (self.root/'results/report.md').read_text(encoding='utf8'))
+        for job in ('a', 'asp', 's', 'ssp'):
+            self.assertEqual(self.finish(job)['verdict'], 'PASS')
+        states, step, text = report()
+        pending = 'lowest of Reactant chair / Other chair + Other chair'
+        self.assertEqual((states[zero]['name'], states[zero]['origin']), (pending, 'plan'))
+        self.assertEqual(step['missing_states'], ['c', 'b'])
+        self.assertIn('barrier unresolved. No qualified energy yet for: Other chair, Product minimum.', text)
+        self.assertIn('Reference zero ' + pending + '.', text)
+        self.assertIn('lowest harmonic free energy among N qualified alternatives', text)
+        self.assertIn('until all N are qualified', text)
+        for job in ('b', 'bsp'):
+            self.assertEqual(self.finish(job)['verdict'], 'PASS')
+        states, step, text = report()
+        chosen = 'Other chair (lowest of 2) + Other chair'
+        product = 'Other chair (lowest of 2) + Reactant chair'
+        saddle = 'Chair saddle + Reactant chair'
+        self.assertEqual(step['missing_states'], [])
+        self.assertEqual((states[zero]['name'], states[zero]['origin']), (chosen, 'literature'))
+        self.assertEqual((states[step['product']]['name'], states[step['product']]['origin']), (product, 'agent-proposed'))
+        self.assertEqual(states[step['ts']]['origin'], 'user-described')
+        for label in (f'| {chosen} | literature | verified |', f'primary ({chosen} → {product})',
+                      f'Highest forward span — {chosen} → {saddle}', f'({saddle} over {chosen})',
+                      f'Reference zero {chosen}.', '| pair | Product minimum (lowest of 2) + Chair saddle |'):
+            self.assertIn(label, text)
+        if importlib.util.find_spec('matplotlib') is not None:
+            with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
+                self.command('diagram')
+            labels = [n.text for n in ElementTree.parse(self.root/'results/profile.svg').iter('{http://www.w3.org/2000/svg}text')]
+            self.assertNotIn('|', ' '.join(labels))
+            self.assertIn('Free-energy profile relative to ' + chosen, ' '.join(labels))
 
     def test_qualified_three_state_pathway_and_unresolved_branch(self):
         plan = self.open_pathway()
@@ -85,16 +132,82 @@ class PathwayTests(ProjectCase):
         reason = folder/'reason.txt'
         reason.write_text('The alternate saddle remains under review.')
         self.command('job','assess','--step','alternate','--reason-file',str(reason))
+        self.command('review-table', '--answer', 'agree', '--reason-file', str(reason))
+        notes = ['Use the lower reactant as the reference.', 'Both references appear in the table.']
+        for note in notes:
+            reason.write_text(note)
+            self.command('job','assess','--step','primary','--reason-file',str(reason))
+        for step, content in [('unknown', 'A note'), ('primary', '  ')]:
+            reason.write_text(content)
+            with self.assertRaisesRegex(ValueError, 'planned step and written assessment'):
+                cli.dispatch(cli.parser().parse_args(['job','assess','--project',str(self.root),'--step',step,
+                                                      '--reason-file',str(reason)]))
         self.command('report')
         report = (self.root/'results/report.md').read_text(encoding='utf8')
-        for word in ('agent-proposed',reason.read_text(),'Core-hours','symmetry_number_differs'):
+        for word in ('agent-proposed','Lead assessment','Core-hours','symmetry_number_differs',
+                     'energy table reviewed by a fresh reviewer: AGREE'):
             self.assertIn(word,report)
+        primary = report.split('- primary (', 1)[1].split('- alternate (', 1)[0]
+        self.assertEqual(primary.count('  Lead note\n'), 2)
+        self.assertLess(primary.index('  > ' + notes[0]), primary.index('  > ' + notes[1]))
         with patch.dict(os.environ, MPLCONFIGDIR=str(folder/'fonts')):
             self.command('diagram')
         svg = ' '.join(ElementTree.parse(self.root/'results/profile.svg').getroot().itertext())
-        for label in ('agent-proposed','barrier unresolved','no transition state sought','300 K','1 atm','[0.0]'):
+        for label in ('agent-proposed','barrier unresolved','no transition state sought','300 K','1 atm','[0.0]',
+                      'Energy table reviewed by a fresh reviewer: AGREE'):
             self.assertIn(label, svg)
         self.assertTrue((self.root/'results/profile.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+
+    def test_reviews_follow_energy_evidence_and_preserve_checkpoint_text(self):
+        self.open_pathway(checkpoints=('asp','ssp'))
+        reason = self.root.parent/'review.txt'
+        def report():
+            self.command('report')
+            return (self.root/'results/report.md').read_text(encoding='utf8')
+        def review(answer):
+            return self.command('review-table','--answer',answer,'--reason-file',str(reason))
+        def diagram_text():
+            output = self.root/'results/profile.svg'
+            with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
+                self.command('diagram','--output',str(output))
+            return ' '.join(ElementTree.parse(output).getroot().itertext())
+        self.assertIn('Review status — awaiting independent review.', report())
+        reason.write_text('\n  ')
+        with self.assertRaisesRegex(ValueError, 'written reason'):
+            cli.dispatch(cli.parser().parse_args(['review-table','--project',str(self.root),'--answer','agree',
+                                                  '--reason-file',str(reason)]))
+        reason.write_text('The pending rows are blank.\n\nTheir reference is explicit.')
+        first = review('agree')
+        checkpoint = 'AGREE\nThe frequencies were checked.\n\nBoth structures qualify.'
+        for job in ('a','s'):
+            self.assertEqual(self.finish(job)['verdict'], 'PASS')
+            self.ctrl.review_checkpoint(job+'sp', checkpoint)
+        text = report()
+        self.assertEqual(review_digest(read_json(self.root/'results/energy-table.json')), first['table_sha256'])
+        with self.ctrl.ledger.transaction() as db:
+            decision = db.execute('SELECT * FROM decisions WHERE id=?', (first['decision'],)).fetchone()
+            self.assertEqual(json.loads(decision['evidence']), [first['table_sha256'], 'answer supplied by the lead'])
+            self.assertIn('AGREE, answer supplied by the lead (' + decision['recorded_at'] + ' UTC)', text)
+        entries = text.split('## Reviewer checkpoints')[1].split('## Lead decision history')[0]
+        self.assertIn('energy table — AGREE', entries)
+        self.assertLess(entries.index('energy table'), entries.index('asp'))
+        self.assertLess(entries.index('ssp'), entries.index('  > The frequencies'))
+        self.assertEqual(entries.count('  > Both structures qualify.'), 1)
+        self.assertIn('  > The pending rows are blank.\n  >\n  > Their reference is explicit.', entries)
+        self.assertEqual(self.finish('asp')['verdict'], 'PASS')
+        self.assertIn('the energy table changed after its review', report())
+        self.assertIn('The energy table changed after its review', diagram_text())
+        previous = None
+        for answer in ('disagree','cannot-tell'):
+            record = review(answer)
+            self.assertNotEqual(record['table_sha256'], first['table_sha256'])
+            with self.ctrl.ledger.transaction() as db:
+                row = db.execute('SELECT supersedes FROM decisions WHERE id=?', (record['decision'],)).fetchone()
+                self.assertEqual(row[0], previous)
+            previous = record['decision']
+            expected = 'energy table reviewed by a fresh reviewer: ' + answer.upper().replace('-', ' ')
+            self.assertIn(expected, report().split('## States')[0])
+            self.assertIn('Energy table reviewed by a fresh reviewer: ' + answer.upper().replace('-', ' '), diagram_text())
 
     def test_partial_report_preserves_energies_evidence_and_lead_paragraphs(self):
         plan = self.open_pathway('missing')
@@ -122,7 +235,7 @@ class PathwayTests(ProjectCase):
             self.assertIn(f"\n- {state['name']}: 1\n", rest)
         self.assertIn('relative columns are blank because the reference zero (Reference conformer) is unresolved.', rest)
         self.assertIn('| reaction | Reactant chair | Product minimum |', rest)
-        self.assertIn(r'| pair | Reactant chair \| Product minimum + Chair saddle | Product minimum + Chair saddle |', rest)
+        self.assertIn('| pair | Product minimum (lowest of 2) + Chair saddle | Product minimum + Chair saddle |', rest)
         self.assertIn('[search, transition state]', rest)
         self.assertIn(f"**HOLD** — `{held['attempt']}`", rest)
         self.assertIn('Wrong number of Negative eigenvalues: Desired= 1 Actual= 2', rest)
@@ -179,3 +292,171 @@ class PathwayTests(ProjectCase):
         self.assertAlmostEqual(warn['rt_log_ratio_kcal'],R_KCAL*300*math.log(2))
         self.assertAlmostEqual((alternative['g']-base['g'])*H2K,R_KCAL*300*math.log(R_L_ATM*300))
         self.assertEqual(energy(expected_symmetry=2)['g'],base['g'])
+
+
+class PacketReviews(ProjectCase):
+    open_pathway = PathwayTests.open_pathway
+
+    def setUp(self):
+        super().setUp()
+        self.open_pathway(checkpoints=['asp', 'ssp'])
+
+    def packet(self, *args):
+        result = self.command('review', 'packet', *args)
+        folder = Path(result['packet'])
+        self.assertEqual(digest((folder/'manifest.json').read_bytes()), result['sha256'])
+        manifest = read_json(folder/'manifest.json')
+        files = {p.relative_to(folder).as_posix():p for p in folder.rglob('*') if p.is_file()}
+        self.assertEqual(set(files), {r['path'] for r in manifest['files']} | {'manifest.json'})
+        self.assertFalse(any(p.stat().st_mode & stat.S_IWRITE for p in files.values()))
+        for entry in manifest['files']:
+            data = files[entry['path']].read_bytes()
+            self.assertEqual((len(data), digest(data)), (entry['size'], entry['sha256']))
+        self.assertEqual((folder/'reviewer.md').read_bytes(), (DATA/'agents/reviewer.md').read_bytes())
+        return folder
+
+    def test_plan_run_record_and_tampering(self):
+        plan = self.packet('--plan')
+        self.assertEqual(plan.name, 'plan-1')
+        self.assertTrue((plan/'plan/inputs/ethylene.xyz').is_file())
+        self.assertEqual({p.name for p in plan.iterdir()}, {'plan','REVIEW.md','reviewer.md','manifest.json'})
+        self.assertIn('the plan before approval', (plan/'REVIEW.md').read_text(encoding='utf-8'))
+        script = self.root.parent/'reviewer.py'
+        script.write_text("import pathlib,sys\np=pathlib.Path.cwd()\n"
+                          "assert str(p) in sys.argv[1] and (p/'manifest.json').exists() and not sys.stdin.read()\n"
+                          "print('stderr evidence', file=sys.stderr)\nprint('**AGREE**.\\nFull finding.')\n")
+        config = self.root.parent/'argv.json'
+        config.write_text(json.dumps([sys.executable, '-B', str(script), '{prompt}']))
+        result = self.command('review','run','--packet',plan,'--agent-argv',config)
+        answer = Path(result['answer_file']).read_bytes().decode('utf-8')
+        self.assertEqual(answer.splitlines(), ['**AGREE**.', 'Full finding.'])
+        self.assertIn('stderr evidence', (self.root/'reviews/plan-1.stderr.log').read_text())
+        source = f'reviewer program started by dft review run ({Path(sys.executable).name})'
+        self.assertIn('plan — AGREE, ' + source, (self.root/self.command('report')['report']).read_text(encoding='utf-8'))
+        with self.ctrl.ledger.transaction() as db:
+            row = db.execute("SELECT * FROM decisions WHERE question='Plan'").fetchone()
+            self.assertEqual((row['reason'], row['decision']), (answer, 'agree'))
+            self.assertEqual(json.loads(row['evidence']), [digest((plan/'plan/plan.json').read_bytes()),
+                             'reviews/packets/plan-1/manifest.json', digest((plan/'manifest.json').read_bytes()), source])
+        for code, message in [('raise SystemExit(4)', 'non-zero'), ("print('maybe')", 'unreadable'),
+                              ('import time; time.sleep(10)', 'timeout')]:
+            script.write_text(code)
+            with self.assertRaisesRegex(ValueError, message):
+                invoke_reviewer(self.ctrl, plan, config, 1)
+        other = self.packet('--plan')
+        self.assertEqual(other.name, 'plan-2')
+        (other/'extra').touch()
+        with self.assertRaisesRegex(ValueError, 'mismatch'):
+            record(self.ctrl, other, 'AGREE')
+        (other/'extra').unlink()
+        copied = other/'plan/plan.json'
+        copied.chmod(0o600)
+        copied.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'mismatch'):
+            record(self.ctrl, other, 'AGREE')
+        copied.unlink()
+        with self.assertRaisesRegex(ValueError, 'missing'):
+            record(self.ctrl, other, 'AGREE')
+        with self.ctrl.ledger.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE actor='reviewer'").fetchone()[0], 1)
+
+    def test_job_reviews_latest_and_legacy(self):
+        with self.assertRaisesRegex(ValueError, 'qualified parent'):
+            build_packet(self.ctrl, 'job', ['asp'])
+        with self.assertRaisesRegex(ValueError, 'planned reviewer'):
+            build_packet(self.ctrl, 'job', ['a'])
+        for job in ('a','s'):
+            self.finish(job)
+        folder = self.packet('--job','asp','--job','ssp')
+        self.assertEqual(sorted(p.name for p in (folder/'jobs').iterdir()), ['a','s'])
+        answer = self.root.parent/'external.md'
+        answer.write_text('\n> **CANNOT TELL**: evidence needed.\n')
+        self.command('review','record','--packet',folder,'--answer-file',answer)
+        for word in ('proceed','disagree','agree','cannot-tell'):
+            if word == 'proceed':
+                with self.ctrl.ledger.transaction() as db:
+                    legacy = self.ctrl.ledger.decision(db, 'reviewer', 'Job checkpoint', [], word, 'Legacy review', 'asp', 'qualified')
+                    db.execute("UPDATE decisions SET evidence='[]' WHERE id=?", (legacy,))
+            else:
+                self.ctrl.review_checkpoint('asp', word.upper().replace('-', ' '))
+            ready = self.command('next')['ready']
+            self.assertEqual('asp' in ready, word in ('proceed','agree'))
+            self.assertNotIn('ssp', ready)
+        with self.assertRaisesRegex(ValueError, 'unreadable'):
+            self.ctrl.review_checkpoint('ssp', 'The parent passed')
+        report = (self.root/self.command('report')['report']).read_text(encoding='utf-8')
+        self.assertIn('asp — PROCEED (', report)
+        self.assertIn('ssp — CANNOT TELL, answer supplied by the lead', report)
+        with self.ctrl.ledger.transaction() as db:
+            rows = db.execute("SELECT scope,evidence,reason FROM decisions WHERE decision='cannot-tell' ORDER BY rowid LIMIT 2").fetchall()
+            self.assertEqual([r['scope'] for r in rows], ['asp','ssp'])
+            self.assertTrue(all(r['reason'] == answer.read_bytes().decode() and digest((folder/'manifest.json').read_bytes())
+                                in json.loads(r['evidence']) for r in rows))
+
+    def test_unattended_review_requires_program_output(self):
+        self.finish('a')
+        answer = self.root.parent/'answer.md'
+        answer.write_text('AGREE')
+        config = self.root.parent/'reviewer.json'
+        config.write_text(json.dumps([sys.executable, '-B', '-c', "print('AGREE')", '{prompt}']))
+        source = f'reviewer program started by dft review run ({Path(sys.executable).name})'
+        with patch.dict(os.environ, AGENTDFT_UNATTENDED='0'):
+            job = self.packet('--job','asp')
+            for args in (['review','record','--packet',str(job),'--answer-file',str(answer)],
+                         ['job','review','--job','asp','--reason-file',str(answer)],
+                         ['review-table','--answer','agree','--reason-file',str(answer)]):
+                with self.subTest(command=args[:2]), self.assertRaises(ValueError) as refused:
+                    cli.dispatch(cli.parser().parse_args([*args,'--project',str(self.root)]))
+                self.assertEqual(str(refused.exception), "an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer, or leave the checkpoint for an attended session")
+            with self.ctrl.ledger.transaction() as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE actor='reviewer'").fetchone()[0], 0)
+            self.assertNotIn('asp', self.command('next')['ready'])
+            self.command('review','run','--packet',job,'--agent-argv',config)
+            self.assertIn('asp', self.command('next')['ready'])
+            table = self.packet('--table')
+            result = self.command('review','run','--packet',table,'--agent-argv',config)
+        with self.ctrl.ledger.transaction() as db:
+            evidence = json.loads(db.execute('SELECT evidence FROM decisions WHERE id=?', (result['decision'],)).fetchone()[0])
+            self.assertEqual((evidence[0], evidence[-1]), (read_json(table/'manifest.json')['review_digest'], source))
+        report = (self.root/self.command('report')['report']).read_text(encoding='utf-8')
+        self.assertIn('asp — AGREE, ' + source, report)
+        self.assertIn('energy table — AGREE, ' + source, report)
+
+    def test_table_review_tracks_fingerprint(self):
+        old = self.packet('--table')
+        self.finish('a')
+        self.ctrl.review_checkpoint('asp', 'AGREE')
+        self.finish('asp')
+        with self.assertRaisesRegex(ValueError, 'the energy table changed after the packet was built'):
+            record(self.ctrl, old, 'AGREE')
+        new = self.packet('--table')
+        self.assertEqual({p.name for p in (new/'results').iterdir()}, {'differences.csv','state-energies.csv','energy-table.json'})
+        result = record(self.ctrl, new, 'DISAGREE\nReview the reference.')
+        self.assertEqual(result['table_sha256'], read_json(new/'manifest.json')['review_digest'])
+        self.command('report')
+        reviewed = read_json(self.root/'results/energy-table.json')
+        self.assertIn('DISAGREE', reviewed['review'])
+        self.assertIn('reviewed_at', reviewed)
+
+    def test_answer_grammar_and_literal_prompt(self):
+        for line in ('### AGREE', '**AGREE**.', '_AGREE_', '> AGREE: evidence', '\n  AGREE  '):
+            self.assertEqual(answer_word(line), 'agree')
+        for line in ('AGREEMENT', 'AGREE with this', 'probably\nAGREE', 'disagree', ''):
+            with self.assertRaises(ValueError):
+                answer_word(line)
+        config = self.root.parent/'argv.json'
+        for argv in (['relative','{prompt}'], [sys.executable,'x{prompt}'], [sys.executable,'{prompt}','{prompt}'],
+                     [str(self.root/'launcher.cmd'),'{prompt}']):
+            config.write_text(json.dumps(argv))
+            with self.assertRaises(ValueError):
+                agent_command(config,'review-prompt.md',dict(packet='x'))
+        config.write_text(json.dumps([sys.executable,'{prompt}']))
+        agents = self.root.parent/'agents'
+        agents.mkdir()
+        template = agents/'prompt.md'
+        with patch('agentdft.agent.DATA', self.root.parent):
+            template.write_text('{project} {packet}')
+            self.assertEqual(agent_command(config, 'prompt.md', dict(project='{packet}',packet='path'))[-1], '{packet} path')
+            template.write_text('{unknown}')
+            with self.assertRaisesRegex(ValueError, 'unknown prompt placeholder'):
+                agent_command(config, 'prompt.md', {})
