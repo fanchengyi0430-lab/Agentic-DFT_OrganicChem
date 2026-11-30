@@ -133,6 +133,24 @@ class RadicalClosureExample(ProjectCase):
         torsions = record['ring_torsions_degrees']
         self.assertTrue(all(a*b<0 for a,b in zip(torsions,torsions[1:]+torsions[:1])))
 
+    def test_chair_windows_accept_the_guess_and_refuse_a_boat(self):
+        from agentdft.gates.geometry import cross, dot, sub, unit, window_value
+        windows = self.plan['jobs']['ts']['roles']['geometry_windows']
+        self.assertEqual(windows,self.plan['jobs']['guess']['roles']['geometry_windows'])
+        self.assertEqual([(w['kind'],w['atoms'],w['min'],w['max']) for w in windows],
+                         [('dihedral',[3,4,5,6],115,165),('dihedral',[6,1,2,3],30,80)])
+        chair = [[float(v) for v in row[1:]] for row in xyz_rows((EXAMPLE/'ts_guess.xyz').read_bytes())]
+        for w in windows:
+            self.assertTrue(w['min']+10<=window_value(chair,w)<=w['max']-10)
+        # A boat made by geometry alone: the C3 flap (C3, H11, H12) mirrored through the plane of C1, C2, C4, C5.
+        centre = [sum(chair[i][k] for i in (0,1,3,4))/4 for k in range(3)]
+        normal = unit(cross(sub(chair[3],chair[0]),sub(chair[4],chair[1])))
+        boat = [list(p) for p in chair]
+        for i in (2,10,11):
+            offset = dot(sub(chair[i],centre),normal)
+            boat[i] = [x-2*offset*n for x,n in zip(chair[i],normal)]
+        self.assertTrue(all(not w['min']<=window_value(boat,w)<=w['max'] for w in windows))
+
 
 class MadeUpSpinEvidence(ProjectCase):
     def made_up_logs(self):
@@ -233,7 +251,7 @@ class MadeUpSpinEvidence(ProjectCase):
         self.assertIsNone(states()['b']['g'])
         self.command('report','--si')
         report = (self.root/'results/report.md').read_text(encoding='utf8')
-        self.assertIn('Open-shell states: the expectation value of S² before annihilation lies between 0.780 and 0.780 (expected 0.750, limit 0.825); the wavefunction stability test passed for 1 of 3 states.',report)
+        self.assertIn('Open-shell states: the expectation value of S² before annihilation lies between 0.780 and 0.780 (expected 0.750, limit 0.825); the wavefunction stability test at the geometry level passed for 1 of 3 states.',report)
         self.assertIn('The unpaired electron sits on the planned atom in 2 of 2 minima.',report)
         si = (self.root/'results/si/supporting-information.md').read_text(encoding='utf8')
         self.assertIn('Open-shell species were treated with the unrestricted formalism; the expectation value of S² before annihilation was at most 0.780 (expected 0.750). The stability of each wavefunction was tested at the geometry level.',si)

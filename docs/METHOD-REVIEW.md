@@ -182,6 +182,7 @@ Questions
 30. Is unrestricted M06-2X with these two basis sets acceptable as a pilot level for additions of carbon-centred radicals, and is a limit of 10 % above S(S+1) for S² before annihilation the right one?
 31. Is a summed Mulliken spin density of at least 0.5 on the planned centre a sensible test that a minimum is the planned radical?
 32. **Ion pairs without a solvent.** The ion-pair example runs in the gas phase because the menu has no solvent entry. (a) Which solvent entry should be added first for ion-pair chemistry, and with what rule for the low-frequency motions of a loosely held counterion? (b) Is the 6-31G(d) geometry level acceptable for halide ion pairs and their substitution transition states, or should such plans require diffuse functions in the geometry level (a new entry and a new level in the cluster program's allow-list)? (c) Free monatomic ions get ideal-gas translational terms computed by the tool, checked against the numbers a Gaussian frequency job prints for one atom. Is that acceptable in place of a frequency job?
+33. Under the doublet entry the wavefunction stability is tested at the geometry level only, with 6-31G(d). The 6-311+G(d,p) single point starts from that tested wavefunction (`Guess=Read` from the same checkpoint, which the single-point check now requires in the log) and is not tested again. Should the single-point wavefunction get its own stability test?
 
 ## How your answers are recorded
 

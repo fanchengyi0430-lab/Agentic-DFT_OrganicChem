@@ -5,7 +5,7 @@
   "pilot": "radical-closure",
   "protocol_id": "um062x-631gd-6311pgdp-gas-tight",
   "protocol_revision": 1,
-  "protocol_reason": "The 5-hexenyl radical, the transition state and the cyclopentylmethyl radical are neutral main-group doublets of 17 atoms in the gas phase, which is the class this protocol entry admits. Unrestricted M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the open-shell counterpart of the level this tool was built and tested with. The entry is a pilot entry: it has not been validated for radical barriers, spin contamination is checked against a limit and not removed, and every state's wavefunction is tested for stability. Only the chair-like 5-exo path is computed.",
+  "protocol_reason": "The 5-hexenyl radical, the transition state and the cyclopentylmethyl radical are neutral main-group doublets of 17 atoms in the gas phase, which is the class this protocol entry admits. Unrestricted M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the open-shell counterpart of the level this tool was built and tested with. The entry is a pilot entry: it has not been validated for radical barriers, spin contamination is checked against a limit and not removed, and every state's wavefunction is tested for stability at the geometry level, with 6-31G(d); the single point starts from that tested wavefunction and is not tested again. Only the chair-like 5-exo path is computed.",
   "temperature_k": 298.15,
   "pressure_atm": 1,
   "cap_core_hours": 150,
@@ -528,7 +528,9 @@
       "guides": [
         "5-exo ring closure through a chair-like transition structure: the chain C1 to C6 folds like a cyclohexane chair and C1 bonds to C5 (literature: Beckwith's guidelines; Spellmeyer and Houk, J. Org. Chem. 1987, 52, 959-974).",
         "Starting distance for the frozen guess: C1-C5 2.25 angstrom (agent).",
-        "Only the chair-like 5-exo path is computed. The boat-like 5-exo path and the 6-endo closure to the cyclohexyl radical are not (agent)."
+        "Only the chair-like 5-exo path is computed. The boat-like 5-exo path and the 6-endo closure to the cyclohexyl radical are not (agent).",
+        "The chair is told from the boat after optimisation by two torsions of the six-carbon loop, taken without sign: C3-C4-C5-C6, about 140 degrees in the chair and about 85 in the boat, and C6-C1-C2-C3, about 55 degrees in the chair and below 10 in the boat (the lead's check of both structures with another program at this functional and basis set). The guess and the transition state carry windows of 115 to 165 and 30 to 80 degrees on them (agent).",
+        "C3 with its two hydrogens is the spectator group: of the six carbons it is the farthest from the forming bond, and in the same check it carried 2 % of the imaginary mode of the chair transition structure, against the limit of 5 % (agent)."
       ],
       "rungs": [
         {
@@ -818,6 +820,30 @@
             ],
             "target": 2.25
           }
+        ],
+        "geometry_windows": [
+          {
+            "kind": "dihedral",
+            "atoms": [
+              3,
+              4,
+              5,
+              6
+            ],
+            "min": 115,
+            "max": 165
+          },
+          {
+            "kind": "dihedral",
+            "atoms": [
+              6,
+              1,
+              2,
+              3
+            ],
+            "min": 30,
+            "max": 80
+          }
         ]
       },
       "on_pass": [
@@ -919,6 +945,30 @@
           {
             "atom": 17,
             "attached_to": 6
+          }
+        ],
+        "geometry_windows": [
+          {
+            "kind": "dihedral",
+            "atoms": [
+              3,
+              4,
+              5,
+              6
+            ],
+            "min": 115,
+            "max": 165
+          },
+          {
+            "kind": "dihedral",
+            "atoms": [
+              6,
+              1,
+              2,
+              3
+            ],
+            "min": 30,
+            "max": 80
           }
         ]
       },

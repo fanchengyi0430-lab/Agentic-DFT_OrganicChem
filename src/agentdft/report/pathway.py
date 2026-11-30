@@ -221,9 +221,9 @@ def spin_summary(states):
             values = [s['s2_before'] for s in measured]
             yield (f"Open-shell states: the expectation value of S² before annihilation lies between {min(values):.3f} "
                    f"and {max(values):.3f} (expected {measured[0]['s2_expected']:.3f}, limit {measured[0]['s2_limit']:.3f}); "
-                   f"the wavefunction stability test passed for {passed} of {len(group)} states.")
+                   f"the wavefunction stability test at the geometry level passed for {passed} of {len(group)} states.")
         else:
-            yield f"Open-shell states: no spin expectation value is available. The wavefunction stability test passed for {passed} of {len(group)} states."
+            yield f"Open-shell states: no spin expectation value is available. The wavefunction stability test at the geometry level passed for {passed} of {len(group)} states."
     located = [s['spin_location'] for s in radicals if 'spin_location' in s]
     if located:
         yield f"The unpaired electron sits on the planned atom in {sum(r['passed'] for r in located)} of {len(located)} minima."
