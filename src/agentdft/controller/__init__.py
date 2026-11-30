@@ -24,6 +24,10 @@ TERMINAL = ('COMPLETED', 'FAILED', 'CANCELLED')
 WATCHER_ONLY = 'The watcher does this; read dft status.'
 
 
+def _recovery_choice(evidence):
+    return next((item['recovery'] for item in evidence if isinstance(item, dict) and 'recovery' in item), {})
+
+
 class LocalTransport:
     def __init__(self, sim_root):
         self.sim_root = sim_root
@@ -111,9 +115,11 @@ class Controller:
                               retry=bool(decision and decision['decision'] == 'retry' and
                                          fingerprint in json.loads(decision['evidence']) and row['spent'] is not None))
                 if record['retry']:
-                    for item in json.loads(decision['evidence']):
-                        if isinstance(item, dict) and 'recovery' in item:
-                            record['resources'].update(item['recovery'].get('resources', {}))
+                    action = _recovery_choice(json.loads(decision['evidence']))
+                    record['resources'].update(action.get('resources', {}))
+                    if action.get('recipe') == 'follow_imaginary':
+                        values, = [c['value'] for c in gate['checks'] if c['check'] == 'imaginary frequencies']
+                        record.setdefault('followed_imaginary_cm1', []).append(values)
             else:
                 record.pop('disposition', None)
                 record.pop('measurements', None)
@@ -244,7 +250,7 @@ class Controller:
         lead = self._lead(db, last['id'], GATES[job['kind']]) if last else None
         retry = lead and lead['decision'] == 'retry'
         evidence = json.loads(lead['evidence']) if retry else []
-        action = next((item['recovery'] for item in evidence if isinstance(item, dict) and 'recovery' in item), {})
+        action = _recovery_choice(evidence)
         resubmit = action.get('recipe') == 'resubmit'
         resources = job.get('resources', self.plan['resources'])
         parent = parent_hash = None
@@ -306,8 +312,7 @@ class Controller:
                     for row in attempts[:-1]:
                         decision = self._lead(db, row['id'], GATES[job['kind']])
                         if decision and decision['decision'] == 'retry':
-                            history.extend(item['recovery']['recipe'] for item in json.loads(decision['evidence'])
-                                           if isinstance(item, dict) and 'recovery' in item)
+                            history.append(_recovery_choice(json.loads(decision['evidence'])).get('recipe'))
                     earlier = action.get('source_attempt', last['id'])
                     if earlier not in [a['id'] for a in attempts]:
                         raise ValueError('geometry source must be an attempt of this job')
@@ -723,6 +728,19 @@ class Controller:
             origin = None
             if job['input']['type'] == 'irc_end':
                 origin, _ = self._irc_endpoint(db, gate, job['input']['side'])
+            if job['kind'] == 'min':
+                attempts = self._attempts(db, row['task'])
+                if len(attempts) > 1:
+                    previous = attempts[-2]['id']
+                    lead = self._lead(db, previous, kind)
+                    action = _recovery_choice(json.loads(lead['evidence'])) if lead else {}
+                    if action.get('recipe') == 'follow_imaginary':
+                        origin = dict(attempt=previous, job=row['task'], recipe=action['recipe'])
+                    elif action.get('recipe') in ('resubmit','memory','disk'):
+                        prior, _ = self._verdict(db, previous, kind)
+                        source = prior['measurements'].get('geometry_source', {})
+                        if source.get('recipe') == 'follow_imaginary':
+                            origin = source
             disposition = self._record_verdict(db, row, checked, evidence_path, raw, origin)
         return dict(result, verdict=disposition)
 

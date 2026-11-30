@@ -20,8 +20,8 @@ from tests.sim import test_plan_execution as replay
 from tests.unit import test_general_gates as f
 
 
-class PathwayTests(ProjectCase):
-    def open_pathway(self, zero='a', checkpoints=(), *, summed=False):
+class PathwayCase(ProjectCase):
+    def pathway_inputs(self, zero='a', checkpoints=(), *, summed=False):
         plan = read_json(EXAMPLE / 'plan.json')
         plan.update(pilot='offline', protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
         bonds = [[1,2], [2,3], [1,3]]
@@ -70,8 +70,87 @@ class PathwayTests(ProjectCase):
             logs['search'] = b'Wrong number of Negative eigenvalues: Desired= 1 Actual= 2\nError termination\n'
         (folder/'states.csv').write_text('\n'.join(state_rows)+'\n')
         (folder/'changes.csv').write_text('name,from,to\nreaction,a,b\npair,a|b + s,b + s\n')
+        return plan, logs
+
+    def open_pathway(self, zero='a', checkpoints=(), *, summed=False):
+        plan, logs = self.pathway_inputs(zero, checkpoints, summed=summed)
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
         return plan
+
+
+class PathwayTests(PathwayCase):
+    def test_made_up_imaginary_retries_and_irc_end_provenance(self):
+        plan, logs = self.pathway_inputs()
+        jobs = plan['jobs']
+        for key,direction,x in [('left','Forward',1.4),('right','Reverse',0.6)]:
+            jobs[key] = dict(kind='irc', species='s1', parent='s', step='primary', roles=jobs['s']['roles'],
+                             input=dict(type='checkpoint', direction=direction))
+            logs[key] = (f.frame() + f.ENERGY + f.frame(x) + 'SCF Done: E(RHF) = -20.01 A.U.\n'
+                         + 'This type of calculation cannot be archived.\n' + f.NORMAL).encode()
+        jobs['b'].update(parent='left', input=dict(type='irc_end',side='product'))
+        for job,attempt,values in [('a',1,b'-80 -20 30'),('a',2,b'-50 20 30'),('b',1,b'-120 20 30')]:
+            logs[f'{job}.{attempt}'] = logs[job].replace(b'Frequencies -- 120 20 30', b'Frequencies -- '+values)
+        self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmade-up\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        reason, recipe = (self.root.parent/name for name in ('reason.txt','recovery.json'))
+        recipe.write_text('{"recipe": "follow_imaginary"}')
+        def decide(command, attempt, note):
+            reason.write_text(note)
+            return command('decide','--attempt',attempt,'--verdict','minimum','--kind','retry',
+                           '--reason-file',reason,'--recovery-file',recipe)
+        for note in ('Follow 80i and 20i in the independent reactant.', 'Follow 50i in the independent reactant.'):
+            held = self.finish('a')
+            self.assertEqual(held['verdict'], 'HOLD')
+            decide(self.command, held['attempt'], note)
+        for job in ('a','asp','s','ssp'):
+            self.assertEqual(self.finish(job)['verdict'], 'PASS')
+        self.assertIn('qualification', self.finish('left'))
+        right = self.finish('right')
+        self.assertEqual(right['verdict'], 'PASS')
+        held = self.finish('b')['attempt']
+        def check(attempt):
+            return read_json(self.root/'gates'/(attempt+'.json'))
+        first = check(held)
+        self.assertEqual((first['disposition'],first['reasons']), ('HOLD',['imaginary_frequency']))
+        self.assertEqual(first['measurements']['geometry_source']['attempt'], right['attempt'])
+        decide(self.lead, held, 'Follow 120i at the product end of the reaction path.')
+        self.assertTrue(self.lead('cluster','submit','--job','b')['request'])
+        self.assertEqual(self.lead('status')['attempts']['b']['count'], 1)
+        advanced = self.command('watch','tick')['advanced']
+        retry, = [r['attempt'] for r in advanced]
+        run = self.root/'runs'
+        original = (run/held/'input.gjf').read_bytes()
+        deck = (run/retry/'input.gjf').read_bytes()
+        self.assertIn(b'C 0.6 0.0 0.0', original)
+        self.assertEqual(deck.split(b'\n0 1\n')[0], original.split(b'\n0 1\n')[0])
+        self.assertTrue(deck.endswith(b'\n0 1\nC 0.0000000000 0.0000000000 0.0000000000\n'
+                                      b'C 1.2500000000 0.0000000000 0.0000000000\n'
+                                      b'C 0.0000000000 0.7500000000 0.0000000000\n\n'))
+        self.assertNotIn(b'%oldchk', deck.lower())
+        self.ctrl.transport.advance(18)
+        self.assertEqual(self.ctrl.poll(retry)['verdict'], 'PASS')
+        m = check(retry)['measurements']
+        self.assertEqual(m['geometry_source'], dict(attempt=held,job='b',recipe='follow_imaginary'))
+        self.assertEqual(m['parent_attempt'], right['attempt'])
+        self.assertEqual(self.finish('bsp')['verdict'], 'PASS')
+        self.command('energies')
+        table = read_json(self.root/'results/energy-table.json')
+        self.assertEqual({s['id']:s['followed_imaginary_cm1'] for s in table['states'] if 'followed_imaginary_cm1' in s},
+                         dict(a=[[-80,-20],[-50]],b=[[-120]]))
+        self.assertEqual(table['steps'][0]['status'], 'verified')
+        self.command('report')
+        packet = Path(self.command('review','packet','--table')['packet'])
+        standalone = ('Reactant chair first optimised to a saddle point for another motion (80.0i, 20.0i; then 50.0i cm⁻¹). '
+                      'The reported minimum was reached by moving the atoms along that mode and optimising again.')
+        endpoint = ('The product end of the reaction path first optimised to a saddle point for another motion (120.0i cm⁻¹). '
+                    'The minimum reported as Product minimum was reached by moving the atoms along that mode and optimising again.')
+        for file in (self.root/'results/report.md', packet/'REVIEW.md'):
+            lines = file.read_text(encoding='utf8').splitlines()
+            self.assertEqual(lines.count(endpoint), 1)
+            self.assertEqual(lines.count(standalone), 1)
+            self.assertTrue(lines[lines.index(endpoint)-1].startswith('- primary '))
+            if file.name == 'REVIEW.md':
+                self.assertLess(lines.index('## Step energy references'), lines.index(endpoint))
+                self.assertLess(lines.index('## Step energy references'), lines.index(standalone))
 
     def test_alternative_names_origins_and_missing_members(self):
         zero = 'a|c + c'
@@ -351,9 +430,7 @@ class PathwayTests(ProjectCase):
         self.assertEqual(energy(expected_symmetry=2)['g'],base['g'])
 
 
-class PacketReviews(ProjectCase):
-    open_pathway = PathwayTests.open_pathway
-
+class PacketReviews(PathwayCase):
     def setUp(self):
         super().setUp()
         self.open_pathway(checkpoints=['asp', 'ssp'])

@@ -40,7 +40,7 @@ All five species are neutral singlets.
 1. Optimise the separate reactants and one cyclohexene half-chair, with frequencies. Give each qualified minimum a single point.
 2. Optimise the guess with C1–C6 and C4–C5 held at 2.25 Å. Release both distances for the transition-state optimisation. The imaginary mode must move both pairs in the same sense. The six carbons and the eight hydrogens on the four forming-bond carbons are the reacting core. H9 and H10 are spectators. All ten hydrogens are checked for transfer.
 3. Give the qualified transition state a single point. After its review, follow the IRC in both directions. The changes in the two distances identify the side reached by each direction.
-4. After review of the IRC pair, optimise both ends with frequencies and compute their single points. Check for the disconnected encounter complex on the reactant side and cyclohexene on the product side.
+4. After review of the IRC pair, optimise both ends with frequencies and compute their single points. Check for the disconnected encounter complex on the reactant side and cyclohexene on the product side. Both ends are expected to arrive with the mirror plane of the transition state: a boat-shaped cyclohexene and a complex with a planar s-cis butadiene, each a saddle point for another motion. The lead then follows the imaginary mode to the minimum (recipe `follow_imaginary`), so each end minimum may take two or three attempts. The plan allows five.
 5. Measure the barrier and reaction energy from the sum of the two separate reactant energies. Use the lower qualified product shape of the independently prepared half-chair and the IRC-end minimum, once both are qualified. Report the energy of the complex relative to the separate reactants and give the barrier from the complex beside the main barrier.
 
 ## Method
@@ -51,7 +51,7 @@ All five species are neutral singlets.
 
 ## Cost
 
-Each job requests 8 cores, 8 GB for Gaussian and 10 GB from Slurm. Most minima and the frozen guess have 20 minutes each. The complex minimum has 60 minutes, the transition state 30, each IRC direction 90 and each single point 10. The fifteen first attempts at their full reservations total 430 minutes on 8 cores, or 57⅓ core-hours on the rehearsal site. The proposed hard cap is 100 core-hours, including retries. There are no measured timings for this reaction.
+Each job requests 8 cores, 8 GB for Gaussian and 10 GB from Slurm. Most minima and the frozen guess have 20 minutes each. The complex minimum has 60 minutes, the transition state 30, each IRC direction 90 and each single point 10. The fifteen first attempts at their full reservations total 430 minutes on 8 cores, or 57⅓ core-hours on the rehearsal site. The proposed hard cap is 100 core-hours, including retries. There are no measured timings for this reaction. If one of the longer jobs runs to its time limit, the lead may repeat it with more time, up to the ceiling the plan sets: 60 minutes for the frozen guess, the transition state and the cyclohexene end minimum, 180 minutes for each IRC direction and for the complex.
 
 ## How the starting structures were made
 
@@ -104,6 +104,6 @@ The packet includes the drawing, facts and preparation records. The four inputs 
 
 ## Limits of this example
 
-Gas phase, one concerted closed-shell path. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K. The free-energy barrier from separated reactants includes the entropy cost of bringing two molecules together and would differ at another standard state. The encounter complex is weakly held and its optimisation may need a retry.
+Gas phase, one concerted closed-shell path. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K. The free-energy barrier from separated reactants includes the entropy cost of bringing two molecules together and would differ at another standard state. The encounter complex is weakly held, and both end minima are expected to need the repair described in step 4.
 
 Gaussian's printed symmetry number is used as printed. The report warns when it differs from the expected number. The expected values are 2 for butadiene, 4 for ethylene, 2 for cyclohexene, 1 for the transition state and 1 for the complex.

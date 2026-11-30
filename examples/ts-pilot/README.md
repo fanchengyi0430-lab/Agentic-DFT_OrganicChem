@@ -219,7 +219,7 @@ The plan has changed since the run of 22 November. None of these edits changes a
 
 Because of these changes the plan's fingerprint differs from the one the user approved for the second run. A new live run needs a new approval.
 
-The tool also changed after the run: besides the six repairs above, a job stopped by the scheduler alone (for example a node failure) can now be resubmitted by a recorded lead decision (recovery table revision 2), and a stability check and a spin check exist. These are tested offline only.
+The tool also changed after the run: besides the six repairs above, a job stopped by the scheduler alone (for example a node failure) can now be resubmitted by a recorded lead decision (recovery table revision 2), and a stability check and a spin check exist. Recovery table revision 3 lets the lead follow an imaginary mode when a minimum ends at a saddle point. These are tested offline only.
 
 ## Limits of this example
 

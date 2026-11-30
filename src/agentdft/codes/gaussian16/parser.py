@@ -411,8 +411,8 @@ def extract(raw, name='last'):
     raise ValueError(f'geometry not found: {name}')
 
 
-def displace(raw):
-    """Move at most 0.10 angstrom per atom per imaginary mode, in its printed frame."""
+def displace(raw, displacement_angstrom):
+    """Scale each imaginary mode to the requested maximum atomic displacement in its printed frame."""
     link = next((s for s in reversed(parse(raw)) if s['modes']), None)
     if not link or not link.get('mode_frame'):
         raise ValueError('missing frequency geometry')
@@ -428,7 +428,7 @@ def displace(raw):
             raise ValueError('zero displacement vector')
         for atom, vector in zip(xyz, mode['vectors']):
             for k in range(3):
-                atom[k] += 0.10 * vector[k] / scale
+                atom[k] += displacement_angstrom * vector[k] / scale
     return [[row[0], *(format(v, '.10f') for v in atom)] for row, atom in zip(rows, xyz)]
 
 

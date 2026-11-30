@@ -44,7 +44,7 @@ def verdict_history(controller, db):
 
 def write(controller):
     with controller.ledger.transaction() as db:
-        from .pathway import reviewer_checkpoints
+        from .pathway import imaginary_note, reviewer_checkpoints
         history, entries = verdict_history(controller, db)
         if 'energy' in controller.plan:
             from .pathway import write_pathway
@@ -75,6 +75,7 @@ def write(controller):
             '|---|---|---|---:|---:|---:|---:|',
             f"| {row['name']} | {row['origin']} | {row['status']} | {row['e']:.9f} | {row['h']:.9f} "
             f"| {row['g']:.9f} | {row['delta_g']:.9f} |", '',
+            *([imaginary_note(row), ''] if row.get('followed_imaginary_cm1') else []),
             f"The reference is {row['id']}, one ethylene molecule in conformer {row['conformer']}. "
             'The plan contains no reaction step or barrier.', '',
             f"M06-2X/{p['single_point']['basis']} single point on the M06-2X/{p['opt_freq']['basis']} minimum. "

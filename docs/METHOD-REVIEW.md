@@ -130,7 +130,7 @@ Questions
 
 ## 4. Automatic repairs
 
-File: `references/recovery.json`. A job gets at most three attempts. An agent reads the last 20 to 30 optimization steps before it spends a retry. It retries steady progress and stops for oscillation, stall or drift.
+File: `references/recovery.json`. A job gets at most three attempts unless the plan says otherwise. An agent reads the last 20 to 30 optimization steps before it spends a retry. It retries steady progress and stops for oscillation, stall or drift.
 
 | Failure | Repair |
 |---|---|
@@ -139,6 +139,7 @@ File: `references/recovery.json`. A job gets at most three attempts. An agent re
 | SCF did not converge | `SCF=(Tight,XQC,MaxCycle=512)` |
 | Convergence lost at the frequency geometry | restart from the last geometry |
 | Small imaginary mode | displace 0.1 Å along the mode |
+| A minimum that ends at a saddle point (imaginary mode of 50 cm⁻¹ or more, bonds as intended) | after a look by the lead agent: move the atoms 0.25 Å along the mode and optimise again, at most twice per job |
 | Oscillating optimization | restart from the lowest-energy step with `RecalcFC=20` |
 | Transition-state search stopped for the wrong number of negative eigenvalues | restart from a step the agent names with `MaxStep=10`, then with `NoEigenTest` and `MaxStep=10` |
 | Reaction path stopped early | one direction per job, then `StepSize=5` and 40 points |
@@ -146,7 +147,7 @@ File: `references/recovery.json`. A job gets at most three attempts. An agent re
 
 Questions
 
-22. Is any repair unsafe to run without a person looking, in particular `NoEigenTest`?
+22. Is any repair unsafe to run without a person looking, in particular `NoEigenTest`, or following an imaginary mode of 50 cm⁻¹ or more down to a minimum?
 23. Which common failure has no repair here and should have one?
 
 ## 5. Preparing 3D structures

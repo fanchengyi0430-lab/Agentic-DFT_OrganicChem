@@ -84,7 +84,16 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
         if requested and limit <= old_limit:
             raise ValueError('a supplied time limit must rise')
         return route, rows, dict(resources, limit_minutes=limit)
-    if verdict['disposition'] == 'HOLD':
+    if code == 'follow_imaginary':
+        if table['revision'] < 3 or not recipe:
+            raise ValueError('follow_imaginary requires recovery table revision 3')
+        if not (decision == {'recipe': code} and recipe.get('lead_selected') and job['kind'] in recipe.get('kinds', [])
+                and verdict['disposition'] == 'HOLD' and verdict['reasons'] == recipe.get('after_hold_reasons') == ['imaginary_frequency']
+                and [c['check'] for c in verdict.get('checks', []) if not c['ok']] == ['imaginary frequencies']):
+            raise ValueError('follow_imaginary requires a minimum held only for an imaginary frequency')
+        if history.count(code) >= recipe['max_uses']:
+            raise ValueError('follow_imaginary already used twice for this job')
+    elif verdict['disposition'] == 'HOLD':
         diagnostics = {error['code'] for error in gaussian_diagnostics(verdict)}
         if not (decision.get('recipe') and recipe and recipe.get('lead_selected') and diagnostics
                 and diagnostics.issubset(recipe.get('after_hold', []))):
@@ -125,7 +134,7 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
     elif source == 'lowest':
         rows = lowest_point(raw)
     elif source == 'displace':
-        rows = displace(raw)
+        rows = displace(raw, recipe['displacement_angstrom'])
     elif source == 'last' and job['input']['type'] != 'checkpoint':
         rows = final_input_rows(raw)
     return route, rows, updated

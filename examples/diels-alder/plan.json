@@ -606,7 +606,8 @@
       "breaking": [],
       "guides": [
         "Concerted, synchronous transition structure with a mirror plane (literature).",
-        "Starting distances for the frozen guess: C1-C6 and C4-C5 both 2.25 angstrom (agent)."
+        "Starting distances for the frozen guess: C1-C6 and C4-C5 both 2.25 angstrom (agent).",
+        "Both ends of the reaction path keep the mirror plane of the transition state and are expected to optimise first to saddle points for other motions (a boat-shaped cyclohexene; a planar s-cis butadiene in the complex). The end minima are then reached by following the imaginary mode (agent)."
       ],
       "rungs": [
         {
@@ -835,7 +836,15 @@
         "ts"
       ],
       "max_attempts": 3,
-      "reviewer_checkpoint": false
+      "reviewer_checkpoint": false,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
     },
     "ts": {
       "kind": "ts",
@@ -927,6 +936,14 @@
         "gaussian_gb": 8,
         "slurm_gb": 10,
         "limit_minutes": 30
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
       }
     },
     "ts_sp": {
@@ -968,6 +985,14 @@
         "gaussian_gb": 8,
         "slurm_gb": 10,
         "limit_minutes": 90
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
       }
     },
     "irc_r": {
@@ -990,6 +1015,14 @@
         "gaussian_gb": 8,
         "slurm_gb": 10,
         "limit_minutes": 90
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
       }
     },
     "cplx_irc_min": {
@@ -1003,7 +1036,7 @@
       "on_pass": [
         "cplx_irc_sp"
       ],
-      "max_attempts": 3,
+      "max_attempts": 5,
       "reviewer_checkpoint": true,
       "resources": {
         "nodes": 1,
@@ -1012,6 +1045,14 @@
         "gaussian_gb": 8,
         "slurm_gb": 10,
         "limit_minutes": 60
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
       }
     },
     "cplx_irc_sp": {
@@ -1044,8 +1085,16 @@
       "on_pass": [
         "chx_irc_sp"
       ],
-      "max_attempts": 3,
-      "reviewer_checkpoint": true
+      "max_attempts": 5,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
     },
     "chx_irc_sp": {
       "kind": "sp",

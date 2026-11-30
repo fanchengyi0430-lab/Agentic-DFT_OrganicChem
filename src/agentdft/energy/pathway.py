@@ -187,6 +187,9 @@ def pathways(states, steps, paths, irc_ends=None):
         for side, expr in [('reactant',a), ('product',b)]:
             keys = [k for k in ends if ends[k] == side]
             sides[side] = _side_reference(states, expr, keys, t)
+            followed = [k for k in keys if states[k].get('followed_imaginary_cm1')]
+            if followed:
+                sides[side]['followed_imaginary_ends'] = followed
             if keys and not sides[side]['irc_end']:
                 complete = False
                 missing.update(dict.fromkeys(k for k in keys if states[k].get('g') is None))
@@ -293,6 +296,10 @@ def project_table(ctrl, db):
             row.update(state_energy(small[0], large[0], plan['temperature_k'], plan['pressure_atm'], rules,
                                     config.get('concentration_mol_l'), spc.get('expected_symmetry_number')))
             row.update(status='verified', evidence=dict(frequency=small[1], single_point=large[1]))
+            if 'followed_imaginary_cm1' in records[small_id]:
+                row['followed_imaginary_cm1'] = records[small_id]['followed_imaginary_cm1']
+                if not config:
+                    row['name'] = spc['name']
         states[key] = row
     irc_ends = {}
     for key, definition in defs.items():

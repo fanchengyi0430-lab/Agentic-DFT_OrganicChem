@@ -90,6 +90,27 @@ def step_line(step, states):
     return f"- {label} — {text.rstrip()}"
 
 
+def imaginary_note(state, side=None):
+    values = '; then '.join(', '.join(f'{abs(v):.1f}i' for v in group) for group in state['followed_imaginary_cm1'])
+    subject = f'The {side} end of the reaction path' if side else state['name']
+    minimum = f"The minimum reported as {state['name']}" if side else 'The reported minimum'
+    return (f'{subject} first optimised to a saddle point for another motion ({values} cm⁻¹). '
+            f'{minimum} was reached by moving the atoms along that mode and optimising again.')
+
+
+def imaginary_notes(steps, states):
+    ends, step_notes = set(), {}
+    for step in steps:
+        notes = []
+        for side in ('reactant','product'):
+            for key in step['energy_reference'][side].get('followed_imaginary_ends', []):
+                notes.append(imaginary_note(states[key], side))
+                ends.add(key)
+        step_notes[step['id']] = notes
+    other = [imaginary_note(s) for k,s in states.items() if k not in ends and s.get('followed_imaginary_cm1')]
+    return step_notes, other
+
+
 def write_pathway(ctrl, db, history, entries):
     table = project_table(ctrl, db)
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
@@ -97,6 +118,7 @@ def write_pathway(ctrl, db, history, entries):
     decisions = _group_handoffs(decisions)
     conventions, budget = table['conventions'], table['budget']
     states = {s['id']:s for s in table['states']}
+    step_notes, other_notes = imaginary_notes(table['steps'], states)
     def name(expr):
         return expression_name(states, expr)
     def fmt(x, decimals=2):
@@ -135,6 +157,8 @@ def write_pathway(ctrl, db, history, entries):
         for warning in s['warnings']:
             lines += ['', f"{s['name']} — {warning['code']}. Printed {warning['printed']}, expected {warning['expected']}, "
                           f"RT ln(expected/printed) {fmt(warning['rt_log_ratio_kcal'])} kcal/mol."]
+    for note in other_notes:
+        lines += ['', note]
     lines += ['', '## Differences and elementary barriers', '',
               '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
               '|---|---|---|---:|---:|---:|---:|']
@@ -145,7 +169,7 @@ def write_pathway(ctrl, db, history, entries):
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     for step in table['steps']:
-        lines.append(step_line(step,states))
+        lines.extend([step_line(step,states), *step_notes[step['id']]])
         for decision in decisions:
             if decision['scope'] == step['id'] and decision['question'] in labels:
                 lines.extend(['', '  ' + labels[decision['question']], *decision_block(decision)])

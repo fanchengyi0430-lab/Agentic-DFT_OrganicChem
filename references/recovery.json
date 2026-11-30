@@ -1,8 +1,8 @@
 {
   "authored_by": "Claude",
-  "revision": 2,
+  "revision": 3,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed.",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary.",
   "default_max_attempts": 3,
   "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
   "recipes": {
@@ -35,6 +35,16 @@
       "source": "displace",
       "changes": [],
       "displacement_angstrom": 0.1
+    },
+    "follow_imaginary": {
+      "after_hold_reasons": ["imaginary_frequency"],
+      "kinds": ["min"],
+      "source": "displace",
+      "changes": [],
+      "displacement_angstrom": 0.25,
+      "lead_selected": true,
+      "max_uses": 2,
+      "note": "For a minimum job held only for an imaginary frequency of 50 cm-1 or more, with every other check passed, the bonds included: the optimisation ended at a saddle point for another motion of the same molecule, typically a rotation about a single bond or a ring flip. This is expected at the end of a reaction path from a symmetric transition state, because the path and the optimisation keep the symmetry. Move the atoms along each imaginary mode and optimise again. The usual checks decide whether the result is the intended minimum."
     },
     "oscillating": {
       "source": "lowest",

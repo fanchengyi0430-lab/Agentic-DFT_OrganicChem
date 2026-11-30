@@ -8,7 +8,7 @@ import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest
 from ..io import DATA, digest, encoded, project_stage, publish
-from ..report.pathway import step_line
+from ..report.pathway import imaginary_notes, step_line
 from ..transport.helper import file_hash
 
 
@@ -119,11 +119,16 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
                           "Compare the plan's species with them.", ''])
     if jobs:
         lines.extend(['Agreement releases ' + ', '.join(jobs) + '.', ''])
-    if table and table['steps']:
+    if table:
         states = {s['id']:s for s in table['states']}
-        lines.extend(['## Step energy references', '', *[step_line(s, states) for s in table['steps']], ''])
-        if table['conventions'].get('standard_state'):
-            lines.extend([table['conventions']['standard_state'], ''])
+        step_notes, other_notes = imaginary_notes(table['steps'], states)
+        if table['steps'] or other_notes:
+            lines.extend(['## Step energy references', ''])
+            for step in table['steps']:
+                lines.extend([step_line(step, states), *step_notes[step['id']]])
+            lines.extend([*other_notes, ''])
+            if table['conventions'].get('standard_state'):
+                lines.extend([table['conventions']['standard_state'], ''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
                   '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
                   '', 'The manifest also fingerprints REVIEW.md.', ''])

@@ -132,12 +132,12 @@ class GeneralGates(unittest.TestCase):
         parsed = parse(raw)[1]
         first_line = parsed['mode_frame']['line']
         self.assertEqual(extract(raw, first_line), extract(raw, 'Standard'))
-        result = displace(raw)
+        result = displace(raw, 0.1)
         self.assertAlmostEqual(float(result[1][1]), 1.1)
         self.assertAlmostEqual(float(result[2][2]), 0.9)
         truncated = raw.replace(b'3 6 0 -1 0 ', b'4 6 0 -1 0 ')
         with self.assertRaises(ValueError):
-            displace(truncated)
+            displace(truncated, 0.1)
         self.assertIn('mode_vectors', self.gate('transition_state', truncated)['reasons'])
 
     def test_constrained_with_and_without_frequency(self):

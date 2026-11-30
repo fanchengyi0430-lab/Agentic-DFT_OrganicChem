@@ -1,15 +1,16 @@
 import unittest
+from math import dist
 from agentdft.controller.recovery import recover
 from agentdft.io import DATA, read_json
-from tests.unit.test_general_gates import frame, spectrum
+from tests.unit import test_general_gates as fixtures
 
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         self.table = read_json(DATA/'references/recovery.json')
         self.route = '#p M062X/6-31G(d) SCF=(Tight,MaxCycle=256) Opt=(TS,Tight,CalcFC,MaxCycles=160)'
-        self.raw = (self.route+'\n-----\n'+frame(1.1)+'SCF Done: E(RHF) = -21.0 A.U.\n'
-                    +frame(1.2)+'SCF Done: E(RHF) = -20.0 A.U.\n'+spectrum()).encode()
+        self.raw = (self.route+'\n-----\n'+fixtures.frame(1.1)+'SCF Done: E(RHF) = -21.0 A.U.\n'
+                    +fixtures.frame(1.2)+'SCF Done: E(RHF) = -20.0 A.U.\n'+fixtures.spectrum()).encode()
 
     def apply(self, code, history=(), **choice):
         job = dict(kind='ts',input=dict(type='parent'))
@@ -27,7 +28,10 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(rows[1][1],'1.2')
         self.assertIn('Cartesian',self.apply('internal_coordinates',['internal_coordinates'])[0])
         self.assertIn('XQC,MaxCycle=512',self.apply('scf_failure')[0])
-        self.assertNotEqual(float(self.apply('small_imaginary')[1][1][1]),1.2)
+        self.assertEqual(self.apply('small_imaginary')[1],
+                         [['C','0.0000000000','0.0000000000','0.0000000000'],
+                          ['C','1.3000000000','0.0000000000','0.0000000000'],
+                          ['C','0.0000000000','0.9000000000','0.0000000000']])
         route,rows,_ = self.apply('max_steps',recipe='oscillating')
         self.assertIn('RecalcFC=20',route)
         self.assertEqual(rows[1][1],'1.1')
@@ -43,3 +47,45 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(self.apply(code,resources=dict(limit_minutes=15))[2]['limit_minutes'],15)
         with self.assertRaises(ValueError):
             self.apply('incomplete',resources=dict(limit_minutes=21))
+
+    def follow(self, *, kind='min', disposition='HOLD', reasons=None, bonds=True, history=(), **extra):
+        checks = [dict(check='imaginary frequencies',ok=False,value=[-120]),
+                  dict(check='intended bonds and nonbonded contacts',ok=bonds)]
+        verdict = dict(disposition=disposition, reasons=['imaginary_frequency'] if reasons is None else reasons, checks=checks)
+        route = '# HF/test Opt=Tight Freq'
+        raw = fixtures.GeneralGates().optimization(route=route, last_x=1.0)
+        raw = raw.replace(b'2 6 1 0 0 0 1 0', b'2 6 3 4 0 0 1 0')
+        return recover(self.table, dict(kind=kind,input=dict(type='irc_end')), verdict, dict(recipe='follow_imaginary', **extra),
+                       history, raw, route, None, dict(cores=4), dict(cores=4))
+
+    def test_follow_imaginary_uses_the_pinned_displacement(self):
+        for prior in ([], ['follow_imaginary'], ['small_imaginary']*2):
+            route, rows, resources = self.follow(history=prior)
+            self.assertEqual((route, resources), ('# HF/test Opt=Tight Freq', dict(cores=4)))
+            distances = [dist(list(map(float, row[1:])), xyz) for row,xyz in zip(rows, [(0,0,0),(1,0,0),(0,1,0)])]
+            for measured, expected in zip(distances, [0,0.25,0.05]):
+                self.assertAlmostEqual(measured, expected)
+
+    def test_follow_imaginary_refusals(self):
+        refused = '^follow_imaginary requires a minimum held only for an imaginary frequency$'
+        for case in [dict(kind='ts'), dict(reasons=['imaginary_frequency','connectivity_mismatch']),
+                     dict(bonds=False), dict(disposition='RETRY'), dict(resources={}), dict(step=1), dict(source_attempt='old')]:
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, refused):
+                self.follow(**case)
+        with self.assertRaisesRegex(ValueError, '^follow_imaginary already used twice for this job$'):
+            self.follow(history=['follow_imaginary']*2)
+        self.table['recipes']['follow_imaginary']['lead_selected'] = False
+        with self.assertRaisesRegex(ValueError, refused):
+            self.follow()
+
+    def test_follow_imaginary_requires_revision_and_recipe(self):
+        revision = '^follow_imaginary requires recovery table revision 3$'
+        self.table['revision'] = 2
+        with self.assertRaisesRegex(ValueError, revision):
+            self.follow()
+        del self.table['recipes']['follow_imaginary']
+        with self.assertRaisesRegex(ValueError, revision):
+            self.follow()
+        self.table['revision'] = 3
+        with self.assertRaisesRegex(ValueError, revision):
+            self.follow()
