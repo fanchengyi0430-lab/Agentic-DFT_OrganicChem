@@ -1,0 +1,184 @@
+# Method review packet
+
+This packet is for the computational chemist who reviews the method menu and the scientific thresholds before the repository goes public (requirement R-32 in [SPEC.md](SPEC.md), section 8).
+
+Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from what worked on those projects and on the examples in this repository. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and both protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
+
+## What is asked of you
+
+Read the six sections below. Each one says what the tool does, gives the values it uses, and ends with numbered questions. For each question answer **agree**, **change** (with the value or wording you want) or **cannot tell** (with what you would need to see). Add anything the questions miss.
+
+The users are organic chemists without computational training. They draw a reaction, approve a plan and a spending cap, and get back an energy table, a reaction-coordinate diagram and a report. They cannot judge a route line or a convergence setting, so the menu and the checks have to be safe without their help. Please review with that reader in mind.
+
+The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`.
+
+## 1. Protocol
+
+Files: `references/protocols/m062x-631gd-6311pgdp-gas.json` and `m062x-631gd-6311pgdp-gas-tight.json`. The two entries describe the same chemistry. The second adds tight convergence and the routes for transition states, reaction paths, scans and stability tests.
+
+| Setting | Value |
+|---|---|
+| Program | Gaussian 16 |
+| Geometry and frequencies | M06-2X/6-31G(d) |
+| Single-point energy | M06-2X/6-311+G(d,p) at that geometry |
+| Phase | gas, no solvent model |
+| Added empirical dispersion | none |
+| Integration grid | `Int=UltraFine` in every job |
+| SCF | `SCF=(Tight,MaxCycle=256)` |
+| Minimum | `Opt=(Tight,CalcFC,MaxCycles=200) Freq=NoRaman` |
+| Transition state | `Opt=(TS,Tight,CalcFC,MaxCycles=160) Freq=NoRaman` |
+| Frozen-bond start for a transition state | `Opt=(ModRedundant,CalcFC,MaxCycles=100)`, with or without `Freq` |
+| Reaction path (IRC) | `IRC=(force constants read or calculated, one direction per job, MaxPoints=80, StepSize=10)` |
+| Wavefunction stability | `Stable` at the parent's geometry, guess read from its checkpoint |
+| Electronic state | closed-shell singlet |
+| Valid for | "closed-shell main-group", with no list of elements |
+| Citation | Zhao and Truhlar, Theor. Chem. Acc. 120, 215–241 (2008) |
+| Limitations stated to the user | no solvent model; the quasi-harmonic value is a comparison only; not validated here for barrier accuracy |
+
+Questions
+
+1. Is this protocol acceptable as the first vetted entry for neutral, closed-shell organic reactions without charge separation, such as pericyclic reactions? If yes, which elements and which kinds of species should it be limited to? Anions, zwitterions and elements beyond the second row are our own doubts: the geometry basis set has no diffuse functions.
+2. Should the entry add an empirical dispersion correction to M06-2X, or stay as it is?
+3. Is a single-point basis set of 6-311+G(d,p) enough, or should the entry use a larger one?
+4. Should the menu hold a second entry with a different functional so that an agent can report how much a result depends on the method? If so, which one would you choose?
+5. Are tight optimization convergence and the ultrafine grid the right pair for M06-2X frequencies, in particular for low-frequency modes? Would you ask for a finer grid?
+6. Is an IRC step of `StepSize=10` with at most 80 points per direction a sensible default?
+7. The entry gives one citation. Which further citations should it carry (basis sets, program, thermochemistry conventions)?
+
+## 2. Energies
+
+File: `references/energy.json`.
+
+- **Composite energy.** For each structure the tool adds that structure's own thermal correction to enthalpy or Gibbs energy, from its M06-2X/6-31G(d) frequency job, to its M06-2X/6-311+G(d,p) single-point energy.
+- **Thermochemistry.** Gaussian's rigid-rotor and harmonic-oscillator values, with unscaled frequencies. Temperature comes from the project (the Claisen example uses 298.15 K). Pressure is 1 atm.
+- **Low frequencies.** The harmonic Gibbs energy is the reported value. Beside it the tool prints a quasi-harmonic value in which each real mode's entropy is interpolated between the harmonic and the free-rotor value, with a reference frequency of 100 cm⁻¹ and an average moment of inertia of 1 × 10⁻⁴⁴ kg m². The enthalpy is not changed. The quasi-harmonic value never replaces the harmonic one.
+- **Standard state.** Ideal gas at the plan's pressure for each separate molecule. A concentration correction of RT ln(C°RT/p°) per separate species is added only when the plan names a concentration. At 298.15 K and 1 mol/L that is 1.89 kcal/mol per species.
+- **Symmetry.** The tool uses the rotational symmetry number that Gaussian prints. If the plan names a different number, the report warns and prints RT ln(expected/printed), and the energy is left as it is.
+- **Conformers.** A state is represented by its lowest qualified conformer. Each conformer is optimized and gets its own frequencies and single point. A plan may also ask for an "effective barrier", the difference of Boltzmann-weighted free energies of the two sets of conformers.
+- **Units and rounding.** Absolute energies in hartree, differences in kcal/mol, two decimals in tables and one in diagrams.
+
+Questions
+
+8. Should frequencies stay unscaled?
+9. Which value should be the headline free energy: harmonic, as now, or quasi-harmonic? Are the reference frequency and the moment of inertia the ones you would use? Should the enthalpy get a low-frequency treatment too?
+10. For a step with two separate reactants, should the tool keep the 1 atm ideal-gas convention by default and say so, or should a solution question default to 1 mol/L?
+11. Is it right to take Gaussian's printed symmetry number and only warn on a mismatch? A structure that is slightly off its true symmetry is given a symmetry number of 1.
+12. Is "lowest conformer per state" acceptable as the default? When should Boltzmann weighting be required?
+13. Two decimals in kcal/mol suggest more precision than the method has. Would you change the rounding or add a standing sentence about accuracy to every report? If so, what should it say?
+
+## 3. Checks on each calculation
+
+Files: `references/gates/*.json`. A check gives PASS, RETRY (a listed repair is tried), HOLD (an agent has to decide) or ERROR.
+
+**Minimum** (`minimum.json`)
+
+| Check | Value |
+|---|---|
+| Gaussian ends normally in the optimization and the frequency step | both |
+| Convergence at the frequency geometry | all four criteria met; or forces met, displacements missed and predicted energy change at most 1 × 10⁻⁹ hartree |
+| Number of modes | 3N−6, or 3N−5 for a linear species |
+| Imaginary modes | none |
+| One imaginary mode smaller than 50i cm⁻¹ | RETRY from a geometry displaced 0.1 Å along the mode |
+| Any other imaginary mode | HOLD |
+| Planned bonds | between 0.65 and 1.3 times the sum of the covalent radii |
+| Atoms not bonded in the plan | farther apart than 1.15 times the sum of the covalent radii |
+| Stereochemistry | every planned descriptor is read back from the final geometry |
+
+**Transition state** (`transition_state.json`)
+
+| Check | Value |
+|---|---|
+| Imaginary modes | exactly one, of at least 100i cm⁻¹ |
+| Motion along each forming or breaking pair | projection of the mode on the pair's axis at least 0.1 of the whole mode |
+| Direction | forming pairs change together, breaking pairs change together, and the two groups change in opposite senses |
+| Share of the mode on the reacting atoms | at least 0.3 |
+| Share of the mode on a group named as a spectator | at most 0.05 |
+| An atom named as not transferring | stretch at most 0.05 and share at most 0.15 |
+| Planned distance, angle and dihedral windows | all met |
+
+A frozen-bond starting structure (`constrained.json`) gets the same mode check with a smaller minimum size of 50i cm⁻¹, and its frozen distance must end within 0.002 Å of the target.
+
+**Reaction path** (`irc.json`)
+
+| Check | Value |
+|---|---|
+| First point | same geometry as the transition state within 0.002 Å over all distances, same energy within 2 × 10⁻⁶ hartree |
+| Length | at least 10 completed points |
+| Energy drop from the transition state | at least 1 kcal/mol |
+| Change of the main reacting distance | at least 0.2 Å |
+| Two directions | opposite changes of the main pair, in the planned sense |
+| End of the path | each end is then optimized to a minimum and compared with the intended reactant or product |
+
+**Same structure** (`same_minimum.json`): same atom order and bonds, root-mean-square distance difference at most 0.05 Å, largest difference at most 0.2 Å, energy difference at most 0.1 kcal/mol, and the same stereo descriptors. A distance comparison alone cannot tell mirror images apart.
+
+**Single point** (`single_point.json`): geometry identical to the parent within 0.0001 Å, SCF converged, the protocol's route.
+
+**Open shells** (`spin.json`, `stability.json`): ⟨S²⟩ before annihilation within 10 % of S(S+1), otherwise HOLD. A reported wavefunction instability gives HOLD. Neither check changes the method by itself. Both are new and have not yet been applied to a real open-shell calculation.
+
+**Internal consistency of an output file** (`log_consistency.json`): temperature, pressure, the sum of electronic energy and thermal correction, and the final geometry must agree between the places where Gaussian prints them.
+
+Questions
+
+14. Is 50i cm⁻¹ the right limit below which an imaginary mode of a minimum is treated as numerical noise and repaired by displacement? Is a displacement of 0.1 Å sensible?
+15. Is the convergence exception (forces met, displacements missed, predicted change at most 1 × 10⁻⁹ hartree) acceptable for floppy molecules?
+16. A transition state needs an imaginary mode of at least 100i cm⁻¹. This rejects flat transition states, for example some rotations and loose ion-pair steps. Should the limit be lower, or depend on the kind of reaction?
+17. Are the mode-pattern limits (0.1 projection, 0.3 share on the reacting atoms) reasonable? They were carried over from earlier in-house work and have been applied in this repository to one [3,3]-sigmatropic shift.
+18. For the reaction path, are 10 points, a 1 kcal/mol drop and a 0.2 Å change enough to say which way a path leads, given that each end is then optimized and compared with the intended structure?
+19. Is "same structure" well defined by 0.05 Å, 0.2 Å and 0.1 kcal/mol?
+20. Is 10 % the right tolerance for spin contamination before annihilation? Should it differ between minima and transition states?
+21. Should a stability test be required for every transition state of a closed-shell reaction, or only when an agent suspects diradical character? Today it runs only when a plan asks for it.
+
+## 4. Automatic repairs
+
+File: `references/recovery.json`. A job gets at most three attempts. An agent reads the last 20 to 30 optimization steps before it spends a retry. It retries steady progress and stops for oscillation, stall or drift.
+
+| Failure | Repair |
+|---|---|
+| Out of optimization steps | restart from the last geometry |
+| Error in internal coordinates | restart from the last geometry, then in Cartesian coordinates |
+| SCF did not converge | `SCF=(Tight,XQC,MaxCycle=512)` |
+| Convergence lost at the frequency geometry | restart from the last geometry |
+| Small imaginary mode | displace 0.1 Å along the mode |
+| Oscillating optimization | restart from the lowest-energy step with `RecalcFC=20` |
+| Transition-state search stopped for the wrong number of negative eigenvalues | restart from a step the agent names with `MaxStep=10`, then with `NoEigenTest` and `MaxStep=10` |
+| Reaction path stopped early | one direction per job, then `StepSize=5` and 40 points |
+| Out of memory or disk | new resources from the plan, not a retry of the same job |
+
+Questions
+
+22. Is any repair unsafe to run without a person looking, in particular `NoEigenTest`?
+23. Which common failure has no repair here and should have one?
+
+## 5. Preparing 3D structures
+
+File: `references/geometry-preparation.json`.
+
+Conformers of a minimum are generated with RDKit's ETKDG embedding and MMFF94: at most 30 per structure, a fixed random seed, pruned at 0.2 Å, and then ranked again with the protocol's own optimization. Connectivity and stereochemistry are read back from the 3D coordinates and compared with the drawing. A transition-state start is built by an agent from a qualified minimum, with the forming bond frozen at a chosen distance, and has to pass the frozen-bond check in section 3.
+
+Questions
+
+24. Is a force-field search with at most 30 conformers enough before the DFT ranking, for molecules of up to about 50 atoms? Would you require a semiempirical step in between?
+25. How many of the lowest conformers should go to DFT, and within what energy window? Today the plan's author chooses.
+
+## 6. Classes planned after the first release
+
+The first release covers closed-shell main-group reactions and is tested on a Claisen rearrangement and on butadiene plus ethylene. Three more classes are planned, each with its own test reaction. Transition metals are deferred.
+
+| Class | Test reaction | What the menu lacks today |
+|---|---|---|
+| Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference |
+| Ion pairs and explicit counterions | halide substitution on a methyl halide with a tetraalkylammonium counterion | a solvent model, diffuse functions in the geometry step |
+| Radicals and open shells | ring closure of the 5-hexenyl radical | an unrestricted entry |
+
+Questions
+
+26. For competing pathways, differences of a few tenths of a kcal/mol decide the answer. What should the report say about how far such a difference can be trusted with this protocol?
+27. For ion pairs, which solvent model, which basis set and which standard state would you put in the entry? Should geometries be optimized in the solvent model?
+28. For radicals, is unrestricted M06-2X with the two checks in section 3 enough, or would you require something more?
+29. Is there a class of everyday organic reactions that this plan leaves out and that you would add before transition metals?
+
+## How your answers are recorded
+
+Send back this file with your answers written under the questions, or a separate note that uses the question numbers. Say whether you agree to be named in the repository.
+
+For every accepted or changed value the corresponding rule file gets a new revision, and its `review_status` becomes "reviewed by a computational chemist" with the date. A protocol entry you accept gets the status `vetted` and the limits you set. A value you answer with "cannot tell" keeps its present status, and the entry it belongs to stays `pilot`. A copy of your answers is kept under `docs/method-reviews/`.

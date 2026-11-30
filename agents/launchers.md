@@ -49,7 +49,7 @@ Installed with npm or Homebrew, `codex` is a script that runs by itself, so the 
 
 ## Claude Code (not run yet)
 
-The native installer puts a real program at `%USERPROFILE%\.local\bin\claude.exe` on Windows and `~/.local/bin/claude` on macOS. Run headless with `-p` and the prompt as an argument. On Windows, Claude Code runs commands without an operating-system sandbox, so its permission flags are what limit it. A starting point, to be tested with `dft agent check --try` and a simulated wake-up before any real project:
+The native installer puts a real program at `%USERPROFILE%\.local\bin\claude.exe` on Windows and `~/.local/bin/claude` on macOS. Installed with npm on Windows (`npm install -g @anthropic-ai/claude-code`), the program is `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe`; use that path, not the `claude.cmd` wrapper beside `npm`. Sign in once by running `claude` and then `/login` before a headless run can work. Run headless with `-p` and the prompt as an argument. On Windows, Claude Code runs commands without an operating-system sandbox, so its permission flags are what limit it. A starting point, to be tested with `dft agent check --try` and a simulated wake-up before any real project:
 
 Reviewer: `["…/claude.exe", "-p", "{prompt}", "--restricted", "--tools", "Read,Glob,Grep", "--permission-mode", "dontAsk"]`. `--restricted` (Claude Code 2.1.248 or later) removes command-running and web tools and keeps file reading inside the working folder, which is the packet.
 
