@@ -32,6 +32,7 @@ After the user's approval line is recorded, the run fails the test if anyone edi
 10. **Watcher.** Generate the definition with the user's choice of running limit:
     `dft.cmd watch definitions --project PROJECT --output FOLDER --executable CLONE\.venv\Scripts\python.exe --prefix=-B --prefix CLONE\dft --wake --max-running N`.
     The user registers it: `schtasks /Create /TN agentdft-watch-NAME /XML FOLDER\watch-task.xml`. It ticks every minute from registration (`PROJECT\watch\tick.log`).
+    On Apple silicon, generate the definition with `./dft watch definitions --project PROJECT --output FOLDER --executable /absolute/checkout/dft --wake --max-running N`. From FOLDER, register it with `launchctl bootstrap gui/$(id -u) watch-agent.plist` (not yet run on a Mac).
 11. **First jobs.** In the attended session, submit the ready jobs up to the running limit with `dft.cmd cluster submit --project PROJECT --job JOB`. Then close the chat. From here the watcher and the woken lead carry the run.
 
 ## While it runs
@@ -48,10 +49,12 @@ The user may read `watch/tick.log`, `dft.cmd status --project PROJECT` and the f
 
 ## The release record
 
+Run the history scrub and record its result with the commit checked. [Scrub procedure](SCRUB.md)
+
 Write `docs/releases/YYYY-MM-DD-release-1.md` in the repository: commit, platform, agent programs and models, reaction, result (barrier, reaction energy, verdicts, spending, elapsed time, number of wake-ups and reviews), every deviation from this procedure, and what failed. Keep it free of logins, host names, partitions, job numbers and project paths; summarise evidence, do not copy the project.
 
 Both reactions of a release should run at one commit. If they ran at different commits, the record says which commit each ran at, and what was checked at the later commit for the reaction that ran at the earlier one (the test suite and its offline rehearsal at least). Tag the later commit (`release-1`) only when the record says both passed.
 
 ## Afterwards
 
-The user removes the scheduled task (`schtasks /Delete /TN agentdft-watch-NAME /F`) and closes the sign-in. The project folder is kept as evidence.
+The user removes the scheduled task (`schtasks /Delete /TN agentdft-watch-NAME /F`) and closes the sign-in. On macOS, run `launchctl bootout gui/$(id -u) watch-agent.plist` from FOLDER (not yet run on a Mac). The project folder is kept as evidence.

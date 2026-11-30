@@ -29,6 +29,10 @@ def parser():
 
     from .intake.commands import add_commands
     add_commands(commands)
+    dev = commands.add_parser('dev', help='tools for maintainers', description='Tools for maintainers.')
+    scrub = dev.add_subparsers(dest='action', required=True).add_parser('scrub', help='check for private data')
+    scrub.add_argument('--terms', type=Path, required=True)
+    scrub.add_argument('--history', action='store_true')
 
     def action(group, name):
         p = group.add_parser(name)
@@ -149,6 +153,9 @@ def parser():
 
 def dispatch(a):
     action = getattr(a, 'action', None)
+    if a.command == 'dev':
+        from .scrub import scrub
+        return scrub(a.terms, a.history)
     if unattended():
         if a.command == 'plan':
             raise ValueError("Plan approval is the user's; an unattended lead cannot record it.")

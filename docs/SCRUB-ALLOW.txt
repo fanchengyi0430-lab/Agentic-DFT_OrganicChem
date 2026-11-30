@@ -1,0 +1,3 @@
+# Separate the checkout-relative path (optionally :line), directive and reason with tabs.
+src/agentdft/report/extras.py:123	scrub: allow home-path	The report filter matches home and temporary directory prefixes. The intervening pipe is a regex alternation.
+tests/sim/test_ts_pilot_example.py:433	scrub: allow home-path	The assertion checks that the report omits home and temporary directory prefixes. The intervening pipe is a regex alternation.

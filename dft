@@ -1,5 +1,7 @@
-#!/usr/bin/env python3
-"""Source-tree launcher for the dft console command."""
+#!/bin/sh
+'''exec' "$(dirname "$0")/.venv/bin/python" "$0" "$@"
+' '''
+# The shell uses the checkout environment. Python callers enter here directly.
 from pathlib import Path
 import sys
 

@@ -7,4 +7,4 @@ Windows x64 pins the python-build-standalone CPython 3.12.16 archive from releas
 ## Pending platform tests
 
 - Run the real Windows installer on a clean, unprivileged account. Exercise the downloaded interpreter, the entire wheel lock, reuse and the installed `dft.cmd` together.
-- Produce runtime tables and wheel locks on Apple silicon and Intel macOS and verify the native bootstrap there. The macOS launcher refuses installation while these inputs are missing.
+- Run `sh install.sh` on an Apple silicon Mac for the first time. `runtime-macos-arm64.json` pins the interpreter and `macos-arm64.lock` pins the twelve wheels. The hashes were looked up from Windows on 29 November 2026. The installer has been prepared and tested offline with a stand-in archive, not yet run on a Mac. Intel Macs are unsupported because RDKit 2026.9.1 has no CPython 3.12 wheel for Intel macOS.

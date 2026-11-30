@@ -1,0 +1,40 @@
+# macOS (Apple silicon) package lock. Python packages only.
+# Looked up from PyPI on 2026-11-29 with pip 26.3 for macosx_11_0_arm64, CPython 3.12, from a Windows computer.
+# Not yet installed on a Mac. The versions equal those of windows-x64.lock.
+# Directly requested: rdkit, numpy, matplotlib. The remaining entries are their dependencies.
+# contourpy-1.4.0-cp312-cp312-macosx_11_0_arm64.whl
+contourpy==1.4.0 \
+    --hash=sha256:c76f3a5318164db7d9401132fc1b5364b784c613c93fa506e3b5e6d1bf353ec8
+# cycler-0.12.1-py3-none-any.whl
+cycler==0.12.1 \
+    --hash=sha256:85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30
+# fonttools-4.68.0-cp312-cp312-macosx_10_13_universal2.whl
+fonttools==4.68.0 \
+    --hash=sha256:f265c85432c398d86f26add143423924a4747879b2dce001a3ffe0a5fed30638
+# kiwisolver-1.5.1-cp312-cp312-macosx_11_0_arm64.whl
+kiwisolver==1.5.1 \
+    --hash=sha256:1798e83840c3f627246104c4d8a9639c60fa068adf9ce92b61791781fa8a68c1
+# matplotlib-3.11.2-cp312-cp312-macosx_11_0_arm64.whl (requested)
+matplotlib==3.11.2 \
+    --hash=sha256:ef31985c4dedb5f1424e1aec6849a47dd37689cb7fa3c20b1b82187f26806261
+# numpy-2.5.4-cp312-cp312-macosx_11_0_arm64.whl (requested)
+numpy==2.5.4 \
+    --hash=sha256:b11e8fda06a7d69f15ebf542660b74466c2e51094800c1fb794f47ad4faeef17
+# packaging-26.3-py3-none-any.whl
+packaging==26.3 \
+    --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
+# pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl
+pillow==13.0.0 \
+    --hash=sha256:fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52
+# pyparsing-3.3.3-py3-none-any.whl
+pyparsing==3.3.3 \
+    --hash=sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4
+# python_dateutil-4.0.0-py3-none-any.whl
+python-dateutil==4.0.0 \
+    --hash=sha256:a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c
+# rdkit-2026.9.1-cp312-cp312-macosx_11_0_arm64.whl (requested)
+rdkit==2026.9.1 \
+    --hash=sha256:8d9862403a1ca853c951e22d3c92e8449c8894b0dfebe397115ef67144134b14
+# tzdata-2026.6-py2.py3-none-any.whl
+tzdata==2026.6 \
+    --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec

@@ -8,10 +8,25 @@ from xml.etree import ElementTree
 from agentdft.io import digest, encoded
 from agentdft.site.onboarding import matches_binding, named, settings
 from agentdft.watch.definitions import generate
+from tests import ROOT
 from tests.support import ProjectCase
 
 
 class DefinitionTests(ProjectCase):
+    def test_mac_template_matches_generated_definition(self):
+        self.start()
+        folder = self.root/'definitions'
+        executable = self.root/'dft'
+        self.command('watch', 'definitions', '--output', folder, '--executable', executable, '--wake', '--max-running', '2')
+        actual = plistlib.loads((folder/'watch-agent.plist').read_bytes())
+        template = ROOT/'bootstrap/watch-templates/watch-agent.plist'
+        expected = plistlib.loads(template.read_bytes())
+        from agentdft.project import project_id
+        expected['Label'] = expected['Label'].replace('PROJECT_ID', project_id(self.root))
+        values = {'DFT_EXECUTABLE':str(executable), 'PROJECT_DIRECTORY':str(self.root), 'N':'2'}
+        expected['ProgramArguments'] = [values.get(word, word) for word in expected['ProgramArguments']]
+        self.assertEqual(actual, expected)
+
     def test_legacy_plan_binding_survives_pilot_acceptance(self):
         site = dict(id='demo', port=22, pilot_status='pending')
         approved = digest(encoded(site))
