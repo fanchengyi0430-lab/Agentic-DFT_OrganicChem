@@ -9,8 +9,9 @@ def names(values):
 
 
 def methods(table, records, ref):
+    atoms = any(s.get('frequency_kind')=='atom' for s in table['states'])
     if not records:
-        return 'No structures qualified.', []
+        return 'No structures qualified.'+(' '+ref['methods']['one_atom'] if atoms else ''), []
     text, citations = ref['methods'],ref['citations']
     p,c = table['protocol'],table['conventions']
     sentences, refs = [], []
@@ -44,11 +45,12 @@ def methods(table, records, ref):
         if b in citations['third_period'] and any(set(r['species']['atoms']) & set('Na Mg Al Si P S Cl Ar'.split()) for r in records):
             items.append(citations['third_period'][b])
         return f,b+cite(items)
-    f,b = level('opt_freq')
+    molecules = [r for r in records if r['kind']!='atom']
+    f,b = level('opt_freq') if molecules else ('','')
     geometry = text['geometry']
     if p['solvent']['model']:
         geometry = geometry.replace('in the gas phase',text['solvent'].format(model=p['solvent']['model'],solvent=p['solvent']['name']))
-    sentences.append(geometry.format(functional=f,basis=b,grid=p['grid']))
+    say(geometry.format(functional=f,basis=b,grid=p['grid']),molecules)
     radicals = [r for r in records if r['species'].get('multiplicity',1)>1]
     if radicals and 'unrestricted' in text:
         measured = [r for r in radicals if r['state'].get('s2_before') is not None]
@@ -71,11 +73,13 @@ def methods(table, records, ref):
     if followed:
         sentences.append(text['followed'].format(names=names(followed)))
     f,b = level('single_point')
-    sentences.extend([text['electronic'].format(sp_functional=f,sp_basis=b),
-                      text['thermal'].format(temperature=c['temperature_k'],pressure=c['pressure_atm'])])
+    sentences.append(text['electronic'].format(sp_functional=f,sp_basis=b))
+    say(text['thermal'].format(temperature=c['temperature_k'],pressure=c['pressure_atm']),molecules)
+    if atoms:
+        sentences.append(text['one_atom'])
     if c.get('standard_state'):
         sentences.append(c['standard_state'])
-    quasi = [r for r in records if r['state'].get('gq') is not None]
+    quasi = [r for r in molecules if r['state'].get('gq') is not None]
     if quasi:
         say(text['quasi'].replace(' [5]',cite([citations['quasi']])).format(reference_frequency=c['reference_frequency_cm1']),quasi)
     exprs = [s['id'] for s in table['states']] + [d[k] for d in table['differences'] for k in ('from','to')]
@@ -127,7 +131,7 @@ def relative_energies(table):
         calculated = difference(states,d)
         if any(calculated['delta_'+k]!=d['delta_'+k] for k in FIELDS):
             raise ValueError('SI difference disagrees with reviewed table: '+d['name'])
-        rows.append([d['name'],expression_name(states,d['from']),expression_name(states,d['to']),*values(d)])
+        rows.append([d['name']+(' ('+d['note']+')' if d.get('note') else ''),expression_name(states,d['from']),expression_name(states,d['to']),*values(d)])
     if rows:
         lines.extend(['',*md_table(['Difference','From','To',*headers],rows)])
     return lines
@@ -158,6 +162,7 @@ def supporting_information(table, records, ref, title, date, omitted, evidence):
         xyz.extend([str(len(atoms)),f"{n} | charge {charge} multiplicity {m} | E = {r['e_printed']} hartree | G = {s['g']:.6f} hartree | imaginary frequencies {len(imaginary)}",*atoms])
         real = sorted(f for f in r['frequencies'] if f>0)[:3]
         coordinates.extend(['### '+n,'',f"Charge {charge}, multiplicity {m}, point group {r['group']}, rotational symmetry number {r['symmetry']}.",
+                            'Single atom. Thermal terms computed from ideal-gas translation.' if r['kind']=='atom' else
                             'Lowest real frequencies (cm⁻¹): '+', '.join(f'{f:.1f}' for f in real)+'.','','```text',*atoms,'```',''])
     lines.extend(md_table(['Structure','Kind','E (single point)','Zero-point correction','Thermal correction to H','Thermal correction to G',
                            'H','G','Quasi-harmonic G','Imaginary frequencies','Imaginary frequency (cm⁻¹)'] + (['S²'] if spin_column else []),

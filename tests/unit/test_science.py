@@ -87,12 +87,19 @@ class ScienceTests(unittest.TestCase):
         gjf = render('single_point', self.plan, self.protocol, geom)
         for log, parent, reason, status in [
                 (raw, geom.replace(b'0.663620', b'0.765432'), 'geometry_mismatch', 'HOLD'),
-                (raw.replace(b'6-311+', b'6-311'), geom, 'single_point_level_mismatch', 'HOLD'),
+                # Revision 2 of the rule: a route that differs from the generated input is an error of its own.
+                (raw.replace(b'6-311+', b'6-311'), geom, 'input_mismatch', 'ERROR'),
                 (raw.replace(b'Multiplicity = 1', b'Multiplicity = 3'), geom, 'electronic_state_mismatch', 'HOLD'),
                 (raw.replace(b'SCF Done', b'SCF Fail'), geom, 'scf_not_converged', 'ERROR')]:
             v = evaluate('single_point', log, self.plan, self.protocol, input_bytes=gjf, parent_geometry=parent)
             self.assertIn(reason, v['reasons'])
             self.assertEqual(v['disposition'], status)
+        smaller = raw.replace(b'6-311+', b'6-311')
+        v = evaluate('single_point', smaller, self.plan, self.protocol, input_bytes=gjf, parent_geometry=geom)
+        self.assertEqual(sorted(v['reasons']), ['input_mismatch', 'single_point_level_mismatch'])
+        # Without the generated input on file the level check stands alone.
+        v = evaluate('single_point', smaller, self.plan, self.protocol, parent_geometry=geom)
+        self.assertEqual((v['disposition'], v['reasons']), ('HOLD', ['single_point_level_mismatch']))
 
     def test_renderers_and_protocol_eligibility(self):
         site = load(SIM_SITE)

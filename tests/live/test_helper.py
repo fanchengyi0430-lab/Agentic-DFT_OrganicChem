@@ -49,6 +49,16 @@ class HelperTests(unittest.TestCase):
     def submit(self):
         return self.helper.submit(self.ident, {k:base64.b64encode(v).decode() for k,v in self.package.items()})
 
+    def test_rendered_chloride_single_point(self):
+        from agentdft.codes.gaussian16.inputs import make_input, xyz_rows
+        example = ROOT/'examples/ion-pair'
+        plan = json.loads((example/'plan.json').read_bytes())
+        protocol = json.loads((ROOT/'references/protocols'/(plan['protocol_id']+'.json')).read_bytes())
+        job = plan['jobs']['cl_sp']
+        deck = make_input(job,plan,protocol,title='DFT cl_sp',roles={},from_file=True,
+                          rows=xyz_rows((example/job['input']['file']).read_bytes()))
+        self.assertFalse(h.validate_input(deck,'single_point',plan['resources']))
+
     def test_scan_records_have_one_bounded_coordinate(self):
         deck = self.package['input.gjf'].replace(b'Opt Freq Temperature=298 Pressure=1', b'Opt=(ModRedundant,CalcFC,MaxCycles=100)')
         for line in (b'B 1 2 S 5 -0.1', b'A 1 2 3 S 10 1.5', b'D 1 2 3 4 S 12 5'):

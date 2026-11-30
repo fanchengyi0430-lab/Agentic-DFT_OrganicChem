@@ -37,6 +37,14 @@ def _check_competitions(plan, steps, reject):
             reject(place, 'unknown competition reference: ' + reference)
         if len(branches) < 2 or any(len({b[k] for b in branches}) != len(branches) for k in ('label','ts','step')):
             reject(place, 'a competition needs at least two distinct labelled branches')
+        kind = competition.get('kind','products')
+        if kind not in ('products','placement'):
+            reject(place,'unknown competition kind')
+        if kind=='placement':
+            products = [sorted((t['species_id'],t['coefficient']) for t in steps[b['step']]['products'])
+                        for b in branches if b['step'] in steps]
+            if products and any(p!=products[0] for p in products):
+                reject(place,'counterion placements must lead to the same products')
         for b in branches:
             step = steps.get(b['step'])
             if not step or step.get('reactant') != reference or step.get('ts') != b['ts']:
@@ -65,7 +73,8 @@ def compile_graph(plan, error=None):
         jobs = pilot_jobs(plan)
     if not isinstance(jobs, dict) or not jobs:
         raise ValueError('a plan needs named jobs')
-    species = {s['id'] for s in plan['species']}
+    species = {s['id']:s for s in plan['species']}
+    atoms = {key for key,s in species.items() if len(s['atoms'])==1}
     steps = {s['id']: s for s in plan.get('steps', [])}
     tracked = {job.get('step') for job in jobs.values() if 'rung' in job}
     competitions = plan.get('energy', {}).get('competitions')
@@ -74,6 +83,9 @@ def compile_graph(plan, error=None):
     if competitions:
         with at('/energy/competitions'):
             _check_competitions(plan, steps, reject)
+    for sid in atoms:
+        if sum(j.get('species')==sid for j in jobs.values())!=1:
+            reject(sid,sid+': a species of one atom takes a single point only')
     deps = {key:set() for key in jobs}
     for key, job in jobs.items():
         with at(key):
@@ -106,7 +118,12 @@ def compile_graph(plan, error=None):
                     reject(key, 'expected a local XYZ filename')
             elif parent not in jobs:
                 reject(key, 'input requires a parent job')
-            if job['kind'] == 'sp' and not parent:
+            if job['species'] in atoms:
+                if job['kind'] != 'sp':
+                    reject(key,job['species']+': a species of one atom takes a single point only')
+                elif 'parent' not in job or parent is not None or source != 'file':
+                    reject(key,job['species']+': a one-atom single point needs a null parent and an XYZ file')
+            elif job['kind'] == 'sp' and not parent:
                 reject(key, 'single point needs its reference geometry parent')
             if source == 'checkpoint' and job['kind'] not in ('irc','sp','stability'):
                 reject(key, 'checkpoint source requires IRC, stability or single point')

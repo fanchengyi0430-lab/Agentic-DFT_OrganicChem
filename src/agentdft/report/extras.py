@@ -4,7 +4,7 @@ import re
 from pathlib import PureWindowsPath
 from ..codes.gaussian16.inputs import final_input_geometry
 from ..codes.gaussian16.parser import parse
-from ..energy.pathway import FIELDS, expression_name, state_energy, terms
+from ..energy.pathway import FIELDS, atom_corrections, atom_energy, expression_name, state_energy, terms
 from ..graph import GATES
 from ..io import DATA, digest, publish
 from .decisions import plain_decisions, review_answers, wording
@@ -49,6 +49,8 @@ def not_reported(table, entries, plain):
 def _structure(ctrl, db, table, s, species, records):
     logs, checks = [], []
     for role,job in [('frequency',s['small_job']),('single_point',s['sp_job'])]:
+        if role=='frequency' and s['frequency_kind']=='atom':
+            continue
         ref = s['evidence'][role]
         raw = ctrl.ledger.verified(db,ctrl.root/'runs'/ref['attempt']/'output.log')
         gate,h = ctrl._verdict(db,ref['attempt'],GATES[ctrl.jobs[job]['kind']])
@@ -56,6 +58,20 @@ def _structure(ctrl, db, table, s, species, records):
             raise ValueError('SI evidence disagrees with reviewed table: '+job)
         logs.append(parse(raw))
         checks.append(gate['measurements'])
+    if s['frequency_kind']=='atom':
+        sp = logs[0][-1]
+        c = table['conventions']
+        rules = json.loads(ctrl.ledger.verified(db,ctrl.root/'plan/energy.json'))
+        element, = species['atoms']
+        computed = atom_energy(element,sp['energy'],c['temperature_k'],c['pressure_atm'],rules,c['concentration_mol_l'])
+        geometry = checks[0]['final_geometry']
+        if (any(s[k]!=computed[k] for k in computed) or [r[0] for r in geometry]!=[element]
+                or checks[0]['energy_hartree']!=sp['energy']):
+            raise ValueError('SI measurements disagree with reviewed table: '+s['id'])
+        return dict(state=s,species=species,kind='atom',geometry=geometry,imaginary=[],frequencies=[],
+                    group='atom',symmetry=1,step=None,jobs={s['sp_job']},revisions=[sp.get('revision','unrecorded')],
+                    citation=sp.get('citation'),e_printed=sp['printed_energy'],tight=False,connected=False,
+                    corrections=[0.,*atom_corrections(element,c['temperature_k'],c['pressure_atm'],rules)])
     geometry = final_input_geometry(logs[0])
     opt,sp = logs[0][-1],logs[1][-1]
     c = table['conventions']
@@ -109,7 +125,8 @@ def structure_images(table, records, omitted):
         name = key+'.svg'
         if any(p.casefold()=='structures/'+name.casefold() for p in images):
             name = key+'-'+digest(key.encode())[:16]+'.svg'
-        svg,caption,detail,_ = drawing(r,level)
+        method = '{functional}/{basis}'.format(**table['protocol']['single_point']) if r['kind']=='atom' else level
+        svg,caption,detail,_ = drawing(r,method)
         images['structures/'+name] = svg
         lines.extend(['!['+r['state']['name']+']('+name+')','',caption+'  ',detail,''])
     images['structures/index.md'] = '\n'.join([*lines,*omitted]).rstrip()+'\n'
@@ -120,7 +137,7 @@ def _private_text(ctrl, db):
     site = [ctrl.site.get(k) for k in ('host','user','partition','remote_root','scratch','id')]
     ids = [r[0] for r in db.execute('SELECT scheduler_id FROM attempts WHERE scheduler_id IS NOT NULL')]
     tokens = '|'.join(re.escape(s) for s in site+ids if s)
-    paths = r'''/home/|/tmp/|(?:^|[\s=("`'])/(?=[\w.~-])|(?<!\w)[a-z]:[\\/]|\\\\[\w.-]+\\'''
+    paths = r'''/(?:home|tmp)/|(?:^|[\s=("`'])/(?=[\w.~-])|(?<!\w)[a-z]:[\\/]|\\\\[\w.-]+\\'''
     pattern = re.compile(r'(?<![\w-])(?:'+tokens+r')(?![\w-])|'+paths,re.I)
     host = ctrl.site.get('host_sha256')
     if not host and not ctrl.site.get('host'):
@@ -148,7 +165,7 @@ def build(ctrl, db, table, flags, entries):
     if flags & {'si','structure_images'}:
         qualified = ctrl._records(db)
         species = {s['id']:s for s in ctrl.plan['species']}
-        records = [_structure(ctrl,db,table,s,species[ctrl.jobs[s['small_job']]['species']],qualified) for s in table['states']
+        records = [_structure(ctrl,db,table,s,species[ctrl.jobs[s['small_job'] or s['sp_job']]['species']],qualified) for s in table['states']
                    if s['status']=='verified' and 'states_used' not in s['evidence']]
         if ctrl.plan.get('pilot')=='ethylene':
             for r in records:

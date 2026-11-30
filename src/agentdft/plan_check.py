@@ -26,7 +26,7 @@ def _sources(plan, add, error):
     seen = set()
     for i,name in enumerate(names):
         place = '/structure_sources/'+str(i)
-        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|json|md|mol|svg|xyz)',name):
+        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|json|md|mol|svg|xyz|xyz\.json)',name):
             error(place,'invalid structure source path')
         elif Path(name) in seen:
             error(place,'repeated structure source: '+name)
@@ -36,7 +36,7 @@ def _sources(plan, add, error):
 
 
 def _energy(config, files, jobs, species, steps, protocol, error):
-    from .energy.pathway import csv_rows, inventory, terms
+    from .energy.pathway import csv_rows, inventory, opposite_ions, terms
     states = {}
     diffs = []
     for field, required in [('states_file',{'state'}),('differences_file',{'name','from','to'})]:
@@ -73,6 +73,8 @@ def _energy(config, files, jobs, species, steps, protocol, error):
                         sid = spec['species']
             states[key] = species.get(sid,{})
             small, sp = row.get('small_job'), row.get('sp_job')
+            if len(states[key].get('atoms',[]))==1 and (small or not sp):
+                error(key,'a one-atom energy state needs an empty small_job and its single point')
             if protocol and 'stability' in protocol and not any(j.get('kind')=='stability' and j.get('parent')==small and j.get('species')==sid for j in jobs.values()):
                 error(key,'energy state requires a stability job on its optimisation')
             if small in jobs and sp in jobs and jobs[sp].get('parent')!=small:
@@ -91,9 +93,33 @@ def _energy(config, files, jobs, species, steps, protocol, error):
         known = [formula for value in values if (formula:=expression(place,value)) is not None]
         if known and any(formula!=known[0] for formula in known):
             error(place,'unbalanced atoms or charge in '+', '.join(values))
-    expression('/energy/reference_zero',config.get('reference_zero'))
+    gas = protocol and protocol['solvent']['phase']=='gas'
+    pairings = config.get('ion_pairing',[])
+    for pairing in pairings:
+        place = 'ion pairing '+pairing['name']
+        left,right = pairing['separated'],pairing['associated']
+        balanced(place,[left,right])
+        if not opposite_ions(states,left) or len(terms(right))>=len(terms(left)):
+            error('/energy/ion_pairing',place+': the separated side needs a cation and an anion as separate species, and the associated side must combine them')
+    zero = config.get('reference_zero')
+    expression('/energy/reference_zero',zero)
+    if gas:
+        zeros = [('energy.reference_zero',zero)]
+        zeros.extend(('path '+p['id'],p['states'][0]) for p in config.get('paths',[]) if p['states'])
+        if not config.get('paths'):
+            first = {}
+            for step in steps.values():
+                for path in step.get('paths') or [step['id']]:
+                    first.setdefault(path,step.get('reactant'))
+            zeros.extend(('path '+p,v) for p,v in first.items())
+        zeros.extend(('competition '+c['name'],c['reference']) for c in config.get('competitions',[]))
+        for place,value in zeros:
+            if value and opposite_ions(states,value):
+                error(place,place+': separated ions of opposite charge cannot be the zero of a gas-phase profile. Use the associated ion pair, and declare the separated ions under energy.ion_pairing.')
     for row in diffs:
         balanced('/energy/differences_file',[row['from'],row['to']])
+        if gas and not pairings and any(opposite_ions(states,row[k]) for k in ('from','to')):
+            error('/energy/differences_file','changes row '+row['name']+': it starts from or ends at separated ions of opposite charge; declare the ion pairing under energy.ion_pairing')
     for key,step in steps.items():
         if not step.get('reactant') or not step.get('product'):
             error(key,'an energy step needs a reactant and product')
@@ -192,6 +218,17 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
         if plan.get('protocol_revision') != protocol['revision']:
             error('/protocol_revision','protocol revision mismatch')
         for key,s in species.items():
+            if isinstance(s.get('atoms'),list) and len(s['atoms'])==1:
+                el = s['atoms'][0]
+                masses = json.loads((reference_root/'references/energy.json').read_bytes())['one_atom']['masses_amu']
+                if s.get('multiplicity')!=1:
+                    error(key,key+': a species of one atom must be closed-shell in this version')
+                if type(plan.get('pressure_atm')) in (int,float) and plan['pressure_atm']<=0:
+                    error('/pressure_atm','one-atom translational terms require positive pressure')
+                if not isinstance(el,str) or el not in masses:
+                    error(key,f'{key}: no mass is on file for element {el}; add it to references/energy.json before planning this atom')
+                if s.get('bonds') or s.get('stereo') or s.get('linear') is not False:
+                    error(key,'a species of one atom needs empty bonds and stereo and linear false')
             if protocol['valid_classes']==['open-shell main-group doublet'] and s.get('multiplicity')!=2:
                 error(key,'protocol only admits doublets (multiplicity 2)')
             if type(s.get('multiplicity')) == int and s['multiplicity']>1 and protocol['valid_classes']==['closed-shell main-group']:
@@ -215,6 +252,15 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
         name = source_spec.get('file')
         if source_spec.get('type')=='file' and isinstance(name,str) and re.fullmatch(r'[\w.-]+\.xyz',name,re.ASCII):
             add(key,'inputs/'+name,name)
+            elements = species.get(job.get('species'),{}).get('atoms',[])
+            if isinstance(elements,list) and len(elements)==1 and 'inputs/'+name in files:
+                from .codes.gaussian16.inputs import xyz_rows
+                try:
+                    row, = xyz_rows(files['inputs/'+name])
+                    if row[:1]!=elements or list(map(float,row[1:]))!=[0.,0.,0.]:
+                        raise ValueError('expected the planned atom at the origin')
+                except (ValueError,IndexError) as exc:
+                    error(key,str(exc))
         endpoint = kind=='min' and source_spec.get('type')=='irc_end'
         try:
             parent = jobs.get(job.get('parent'),{})

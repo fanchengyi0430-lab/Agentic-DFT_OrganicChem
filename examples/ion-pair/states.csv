@@ -1,0 +1,14 @@
+state,small_job,sp_job,species,origin,fill_from,name
+cl,,cl_sp,cl,user-drawn,,chloride
+br,,br_sp,br,user-drawn,,bromide
+nme4,nme4,nme4_sp,nme4,user-drawn,,tetramethylammonium
+mebr,mebr,mebr_sp,mebr,user-drawn,,bromomethane
+mecl,mecl,mecl_sp,mecl,user-drawn,,chloromethane
+nme4cl,nme4cl,nme4cl_sp,nme4cl,user-drawn,,tetramethylammonium chloride
+nme4br,nme4br,nme4br_sp,nme4br,user-drawn,,tetramethylammonium bromide
+ts_bridge,ts_bridge,ts_bridge_sp,ts_bridge,literature,,bridging TS
+ts_cl_end,ts_cl_end,ts_cl_end_sp,ts_cl_end,agent-proposed,,chloride-end TS
+cplx_r_bridge_irc,cplx_r_bridge_irc_min,cplx_r_bridge_irc_sp,cplx_r_bridge,agent-proposed,,"reactant complex of the bridging path, IRC end"
+cplx_p_bridge_irc,cplx_p_bridge_irc_min,cplx_p_bridge_irc_sp,cplx_p_bridge,agent-proposed,,"product complex of the bridging path, IRC end"
+cplx_r_cl_end_irc,cplx_r_cl_end_irc_min,cplx_r_cl_end_irc_sp,cplx_r_cl_end,agent-proposed,,"reactant complex of the chloride-end path, IRC end"
+cplx_p_cl_end_irc,cplx_p_cl_end_irc_min,cplx_p_cl_end_irc_sp,cplx_p_cl_end,agent-proposed,,"product complex of the chloride-end path, IRC end"

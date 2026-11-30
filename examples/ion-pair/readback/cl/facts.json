@@ -1,0 +1,52 @@
+{
+  "name": "chloride",
+  "formula": "Cl-",
+  "charge": -1,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "ion-pair.cdxml",
+  "source_fragment_id": "20",
+  "source_sha256": "19b8a59a5a37921ac1cb7397f16a5139d11fa3767e7751104e2da4d25246fb19",
+  "numbering": "supplied",
+  "hydrogen_numbering": "tool by parent",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 2,
+      "element": "Cl",
+      "formal_charge": -1,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "20",
+      "source_node_id": "21"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "[Cl-]",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "cl",
+    "name": "chloride",
+    "role": "separated ion",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "ion-pair.cdxml#20",
+    "atoms": [
+      "Cl"
+    ],
+    "bonds": [],
+    "atom_ids": [
+      "2"
+    ],
+    "charge": -1,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [],
+  "bond_order_changes": [],
+  "round_trip_smiles": "[Cl-]"
+}

@@ -174,11 +174,25 @@ def endpoint(request, directory=Path('.')):
         file = path.name
         raw = path.read_bytes()
         root = _root(raw)
-        fid = str(source['fragment'])
-        matches = [f for f in root.iter('fragment') if f.get('id') == fid]
-        if len(matches) != 1:
-            raise ValueError('Expected one fragment with id '+fid)
-        fragment, = matches
+        if ('fragment' in source)==('fragments' in source):
+            raise ValueError('Specify a fragment or a list of fragments')
+        selected = source.get('fragments',[source.get('fragment')])
+        if not isinstance(selected,list) or not selected or len(set(map(str,selected)))!=len(selected):
+            raise ValueError('Expected distinct source fragments')
+        parts, node_fragments = [], {}
+        for label in map(str,selected):
+            matches = [f for f in root.iter('fragment') if f.get('id')==label]
+            if len(matches)!=1:
+                raise ValueError('Expected one fragment with id '+label)
+            parts.extend(matches)
+            node_fragments.update((n.get('id'),label) for n in matches[0].findall('n'))
+        fid = '+'.join(map(str,selected))
+        fragment = parts[0]
+        if len(parts)>1:
+            # One disconnected graph, preserving the original nodes, bonds and charges.
+            fragment = ET.Element('fragment',parts[0].attrib)
+            for part in parts:
+                fragment.extend(part)
         flags = _drawing_flags(fragment)
         if flags and flags != ['Radical electrons require review']:
             raise ValueError('; '.join(flags))
@@ -306,6 +320,8 @@ def endpoint(request, directory=Path('.')):
             parent, = a.GetNeighbors()
             row.update(parent_map=parent.GetAtomMapNum(),parent_cdxml_id=parent.GetProp('source_id') if file else None,
                        hydrogen_origin='explicit source hydrogen node' if node else 'expanded source implicit/label hydrogen')
+        if file and len(parts)>1:
+            row['source_fragment_id'] = node_fragments[node or row['parent_cdxml_id']]
         records.append(row)
     stereo = [dict(map=labels[ids[c['atom_index']]],assignment=c['assignment'],element=c['element']) for c in centres]
     doubles = [dict(maps=[b.GetBeginAtom().GetAtomMapNum(),b.GetEndAtom().GetAtomMapNum()],label=str(b.GetStereo())[-1])
@@ -321,7 +337,7 @@ def endpoint(request, directory=Path('.')):
         contributor=request.get('contributor',origin),source=(source['cdxml']+'#'+fid if file else source['smiles']),
         atoms=[r['element'] for r in records],bonds=[[b.GetBeginAtomIdx()+1,b.GetEndAtomIdx()+1] for b in mol.GetBonds()],
         atom_ids=[str(n['map']) for n in records],charge=charge,multiplicity=multiplicity,stereo=[str(k)+v for k,v in cip.items()]
-        +['-'.join(map(str,b['maps']))+b['label'] for b in doubles],linear=request.get('linear',len(Chem.GetMolFrags(mol))==1 and all(
+        +['-'.join(map(str,b['maps']))+b['label'] for b in doubles],linear=request.get('linear',mol.GetNumAtoms()>1 and len(Chem.GetMolFrags(mol))==1 and all(
             a.GetDegree()<=1 or (a.GetDegree()==2 and str(a.GetHybridization())=='SP') for a in mol.GetAtoms())))
     if radical_centres:
         facts['radical_centres'] = facts['species']['radical_centres'] = radical_centres

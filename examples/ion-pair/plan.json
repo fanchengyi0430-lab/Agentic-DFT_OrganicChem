@@ -1,0 +1,2798 @@
+{
+  "schema": 1,
+  "id": "ion-pair-pilot-01",
+  "question": "What is the free-energy barrier of the substitution of bromide by chloride at bromomethane when the chloride arrives as its tetramethylammonium ion pair, does the position of the cation in the transition state matter, and what are the reaction free energy and the ion-pairing free energies, in the gas phase at 298.15 K and 1 atm?",
+  "pilot": "ion-pair",
+  "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
+  "protocol_revision": 2,
+  "protocol_reason": "Every species is a closed-shell main-group species of at most 23 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the level this tool was built and tested with. The entry has no solvent model, so the pathway is that of the associated ion pair in the gas phase and the separated ions appear only as ion-pairing energies. The geometry level has no diffuse functions, which is a known weakness for anions. The loosely held cation gives modes below 20 cm-1, for which the harmonic free energy of the protocol is unreliable: the quasi-harmonic value printed beside it is the one to read first for this system. The entry is a pilot entry and has not been validated for ion-pair barriers.",
+  "temperature_k": 298.15,
+  "pressure_atm": 1,
+  "cap_core_hours": 400,
+  "estimated_core_hours": 305.3333333333333,
+  "resources": {
+    "nodes": 1,
+    "tasks": 1,
+    "cores": 8,
+    "gaussian_gb": 8,
+    "slurm_gb": 10,
+    "limit_minutes": 20
+  },
+  "species": [
+    {
+      "id": "cl",
+      "name": "chloride",
+      "role": "separated ion",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#20",
+      "atoms": [
+        "Cl"
+      ],
+      "bonds": [],
+      "atom_ids": [
+        "2"
+      ],
+      "charge": -1,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "br",
+      "name": "bromide",
+      "role": "separated ion",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#70",
+      "atoms": [
+        "Br"
+      ],
+      "bonds": [],
+      "atom_ids": [
+        "3"
+      ],
+      "charge": -1,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "nme4",
+      "name": "tetramethylammonium",
+      "role": "separated ion",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#10",
+      "atoms": [
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          5,
+          16
+        ],
+        [
+          5,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 1,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 12
+    },
+    {
+      "id": "mebr",
+      "name": "bromomethane",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#30",
+      "atoms": [
+        "C",
+        "Br",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 3
+    },
+    {
+      "id": "mecl",
+      "name": "chloromethane",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#80",
+      "atoms": [
+        "C",
+        "Cl",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "4",
+        "5",
+        "6"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 3
+    },
+    {
+      "id": "nme4cl",
+      "name": "tetramethylammonium chloride",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#10+20",
+      "atoms": [
+        "Cl",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ],
+        [
+          6,
+          18
+        ]
+      ],
+      "atom_ids": [
+        "2",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 3
+    },
+    {
+      "id": "nme4br",
+      "name": "tetramethylammonium bromide",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "ion-pair.cdxml#60+70",
+      "atoms": [
+        "Br",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ],
+        [
+          6,
+          18
+        ]
+      ],
+      "atom_ids": [
+        "3",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 3
+    },
+    {
+      "id": "ts_bridge",
+      "name": "bridging TS",
+      "role": "transition state",
+      "origin": "literature",
+      "contributor": "lead agent",
+      "source": "Substitution transition structure of an ion pair in which the cation sits beside the reacting carbon and touches both the entering and the leaving halide, so that the halide-carbon-halide angle is bent (literature: Harder, Streitwieser, Petty and Schleyer, J. Am. Chem. Soc. 1995, 117, 3253-3259, for alkali-metal halides). The starting geometry ts_guess_bridge.xyz is the lead agent's: the result of a transition-state search with another program at M06-2X/def2-SVP, with the two reacting distances then set by build_ts_guess.py and recorded in ts_guess_bridge.xyz.json.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1,
+      "inferred_from_literature": true
+    },
+    {
+      "id": "cplx_r_bridge",
+      "name": "reactant complex of the bridging path",
+      "role": "IRC-end minimum",
+      "origin": "agent-proposed",
+      "contributor": "lead agent",
+      "source": "The reactant-side end of the IRC of ts_bridge supplies this complex and its starting geometry.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "cplx_p_bridge",
+      "name": "product complex of the bridging path",
+      "role": "IRC-end minimum",
+      "origin": "agent-proposed",
+      "contributor": "lead agent",
+      "source": "The product-side end of the IRC of ts_bridge supplies this complex and its starting geometry.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "ts_cl_end",
+      "name": "chloride-end TS",
+      "role": "transition state",
+      "origin": "agent-proposed",
+      "contributor": "lead agent",
+      "source": "Substitution transition structure in which the cation stays at the chloride it arrived with, on the far side from the leaving bromide (agent). The starting geometry ts_guess_cl_end.xyz is the lead agent's: the highest point of a search with another program at M06-2X/def2-SVP, in which the cation afterwards left this position; the two reacting distances set by build_ts_guess.py and recorded in ts_guess_cl_end.xyz.json.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "cplx_r_cl_end",
+      "name": "reactant complex of the chloride-end path",
+      "role": "IRC-end minimum",
+      "origin": "agent-proposed",
+      "contributor": "lead agent",
+      "source": "The reactant-side end of the IRC of ts_cl_end supplies this complex and its starting geometry.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "cplx_p_cl_end",
+      "name": "product complex of the chloride-end path",
+      "role": "IRC-end minimum",
+      "origin": "agent-proposed",
+      "contributor": "lead agent",
+      "source": "The product-side end of the IRC of ts_cl_end supplies this complex and its starting geometry.",
+      "atoms": [
+        "C",
+        "Cl",
+        "Br",
+        "H",
+        "H",
+        "H",
+        "N",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          9,
+          15
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          9,
+          17
+        ],
+        [
+          10,
+          18
+        ],
+        [
+          10,
+          19
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          11,
+          22
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    }
+  ],
+  "steps": [
+    {
+      "id": "substitution_bridge",
+      "reactants": [
+        {
+          "species_id": "nme4cl",
+          "coefficient": 1
+        },
+        {
+          "species_id": "mebr",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "nme4br",
+          "coefficient": 1
+        },
+        {
+          "species_id": "mecl",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "bridge"
+      ],
+      "forming": [
+        [
+          1,
+          2
+        ]
+      ],
+      "breaking": [
+        [
+          1,
+          3
+        ]
+      ],
+      "guides": [
+        "Backside substitution at the methyl carbon with inversion: chloride enters opposite to the leaving bromide (literature).",
+        "The cation is loosely held: expect modes below 20 cm-1, long optimisations, and repeats after a missed convergence recheck. That alone is no reason to stop (agent).",
+        "The cation bridges the two halogens and the halide-carbon-halide angle is bent to about 160 degrees (literature for alkali-metal halides: Harder, Streitwieser, Petty and Schleyer, J. Am. Chem. Soc. 1995, 117, 3253-3259).",
+        "Starting distances for the frozen guess: C1-Cl2 2.31 and C1-Br3 2.48 angstrom (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 3,
+          "core_seconds": 180000
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 4,
+          "core_seconds": 240000
+        }
+      ],
+      "reactant": "nme4cl + mebr",
+      "product": "nme4br + mecl",
+      "ts": "ts_bridge"
+    },
+    {
+      "id": "substitution_cl_end",
+      "reactants": [
+        {
+          "species_id": "nme4cl",
+          "coefficient": 1
+        },
+        {
+          "species_id": "mebr",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "nme4br",
+          "coefficient": 1
+        },
+        {
+          "species_id": "mecl",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "cl_end"
+      ],
+      "forming": [
+        [
+          1,
+          2
+        ]
+      ],
+      "breaking": [
+        [
+          1,
+          3
+        ]
+      ],
+      "guides": [
+        "Backside substitution at the methyl carbon with inversion: chloride enters opposite to the leaving bromide (literature).",
+        "The cation is loosely held: expect modes below 20 cm-1, long optimisations, and repeats after a missed convergence recheck. That alone is no reason to stop (agent).",
+        "The cation stays at the chloride end, on the far side from the bromide (agent).",
+        "Starting distances for the frozen guess: C1-Cl2 2.19 and C1-Br3 2.60 angstrom (agent).",
+        "In the lead's own search at a smaller basis set the cation left the chloride end and slid towards the bridging position. If the window on N7-Br3 fails here, this search has ended the same way: see \"A counterion that moves\" in the lead's instructions (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 2,
+          "core_seconds": 120000
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 2,
+          "core_seconds": 120000
+        }
+      ],
+      "reactant": "nme4cl + mebr",
+      "product": "nme4br + mecl",
+      "ts": "ts_cl_end"
+    }
+  ],
+  "states": [
+    {
+      "id": "cl",
+      "terms": [
+        {
+          "species_id": "cl",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cl",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "br",
+      "terms": [
+        {
+          "species_id": "br",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "br",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "nme4",
+      "terms": [
+        {
+          "species_id": "nme4",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "nme4",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "mebr",
+      "terms": [
+        {
+          "species_id": "mebr",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "mebr",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "mecl",
+      "terms": [
+        {
+          "species_id": "mecl",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "mecl",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "nme4cl",
+      "terms": [
+        {
+          "species_id": "nme4cl",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "nme4cl",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "nme4br",
+      "terms": [
+        {
+          "species_id": "nme4br",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "nme4br",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ts_bridge",
+      "terms": [
+        {
+          "species_id": "ts_bridge",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts_bridge",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_r_bridge_irc",
+      "terms": [
+        {
+          "species_id": "cplx_r_bridge",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_r_bridge_irc",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_p_bridge_irc",
+      "terms": [
+        {
+          "species_id": "cplx_p_bridge",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_p_bridge_irc",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ts_cl_end",
+      "terms": [
+        {
+          "species_id": "ts_cl_end",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts_cl_end",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_r_cl_end_irc",
+      "terms": [
+        {
+          "species_id": "cplx_r_cl_end",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_r_cl_end_irc",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_p_cl_end_irc",
+      "terms": [
+        {
+          "species_id": "cplx_p_cl_end",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_p_cl_end_irc",
+      "reference_group": "ion_pair",
+      "spin_multiplicity": 1,
+      "spectators": []
+    }
+  ],
+  "jobs": {
+    "cl_sp": {
+      "kind": "sp",
+      "species": "cl",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "cl.xyz"
+      },
+      "on_pass": []
+    },
+    "br_sp": {
+      "kind": "sp",
+      "species": "br",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "br.xyz"
+      },
+      "on_pass": []
+    },
+    "nme4": {
+      "kind": "min",
+      "species": "nme4",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "nme4.xyz"
+      },
+      "on_pass": [
+        "nme4_sp"
+      ],
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      }
+    },
+    "nme4_sp": {
+      "kind": "sp",
+      "species": "nme4",
+      "parent": "nme4",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": []
+    },
+    "mebr": {
+      "kind": "min",
+      "species": "mebr",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "mebr.xyz"
+      },
+      "on_pass": [
+        "mebr_sp"
+      ]
+    },
+    "mebr_sp": {
+      "kind": "sp",
+      "species": "mebr",
+      "parent": "mebr",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": []
+    },
+    "mecl": {
+      "kind": "min",
+      "species": "mecl",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "mecl.xyz"
+      },
+      "on_pass": [
+        "mecl_sp"
+      ]
+    },
+    "mecl_sp": {
+      "kind": "sp",
+      "species": "mecl",
+      "parent": "mecl",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": []
+    },
+    "nme4cl": {
+      "kind": "min",
+      "species": "nme4cl",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "nme4cl.xyz"
+      },
+      "on_pass": [
+        "nme4cl_sp"
+      ],
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      }
+    },
+    "nme4cl_sp": {
+      "kind": "sp",
+      "species": "nme4cl",
+      "parent": "nme4cl",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": []
+    },
+    "nme4br": {
+      "kind": "min",
+      "species": "nme4br",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "nme4br.xyz"
+      },
+      "on_pass": [
+        "nme4br_sp"
+      ],
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      }
+    },
+    "nme4br_sp": {
+      "kind": "sp",
+      "species": "nme4br",
+      "parent": "nme4br",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": []
+    },
+    "guess_bridge": {
+      "kind": "constrained_freq",
+      "species": "ts_bridge",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "ts_guess_bridge.xyz"
+      },
+      "on_pass": [
+        "ts_bridge"
+      ],
+      "step": "substitution_bridge",
+      "rung": 1,
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 12,
+            "attached_to": 8
+          },
+          {
+            "atom": 13,
+            "attached_to": 8
+          },
+          {
+            "atom": 14,
+            "attached_to": 8
+          },
+          {
+            "atom": 15,
+            "attached_to": 9
+          },
+          {
+            "atom": 16,
+            "attached_to": 9
+          },
+          {
+            "atom": 17,
+            "attached_to": 9
+          },
+          {
+            "atom": 18,
+            "attached_to": 10
+          },
+          {
+            "atom": 19,
+            "attached_to": 10
+          },
+          {
+            "atom": 20,
+            "attached_to": 10
+          },
+          {
+            "atom": 21,
+            "attached_to": 11
+          },
+          {
+            "atom": 22,
+            "attached_to": 11
+          },
+          {
+            "atom": 23,
+            "attached_to": 11
+          }
+        ],
+        "spectator_groups": [
+          [
+            7
+          ],
+          [
+            9,
+            15,
+            16,
+            17
+          ],
+          [
+            11,
+            21,
+            22,
+            23
+          ]
+        ],
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.2,
+            "max": 4.6
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 3.6,
+            "max": 5.2
+          }
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              2
+            ],
+            "target": 2.31
+          },
+          {
+            "pair": [
+              1,
+              3
+            ],
+            "target": 2.48
+          }
+        ]
+      },
+      "max_attempts": 3,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "ts_bridge": {
+      "kind": "ts",
+      "species": "ts_bridge",
+      "parent": "guess_bridge",
+      "input": {
+        "type": "parent"
+      },
+      "on_pass": [
+        "ts_bridge_sp",
+        "irc_bridge_f",
+        "irc_bridge_r"
+      ],
+      "step": "substitution_bridge",
+      "rung": 2,
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 12,
+            "attached_to": 8
+          },
+          {
+            "atom": 13,
+            "attached_to": 8
+          },
+          {
+            "atom": 14,
+            "attached_to": 8
+          },
+          {
+            "atom": 15,
+            "attached_to": 9
+          },
+          {
+            "atom": 16,
+            "attached_to": 9
+          },
+          {
+            "atom": 17,
+            "attached_to": 9
+          },
+          {
+            "atom": 18,
+            "attached_to": 10
+          },
+          {
+            "atom": 19,
+            "attached_to": 10
+          },
+          {
+            "atom": 20,
+            "attached_to": 10
+          },
+          {
+            "atom": 21,
+            "attached_to": 11
+          },
+          {
+            "atom": 22,
+            "attached_to": 11
+          },
+          {
+            "atom": 23,
+            "attached_to": 11
+          }
+        ],
+        "spectator_groups": [
+          [
+            7
+          ],
+          [
+            9,
+            15,
+            16,
+            17
+          ],
+          [
+            11,
+            21,
+            22,
+            23
+          ]
+        ],
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.2,
+            "max": 4.6
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 3.6,
+            "max": 5.2
+          }
+        ]
+      },
+      "max_attempts": 4,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "ts_bridge_sp": {
+      "kind": "sp",
+      "species": "ts_bridge",
+      "parent": "ts_bridge",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "roles": {
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.2,
+            "max": 4.6
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 3.6,
+            "max": 5.2
+          }
+        ]
+      }
+    },
+    "irc_bridge_f": {
+      "kind": "irc",
+      "species": "ts_bridge",
+      "parent": "ts_bridge",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "on_pass": [],
+      "step": "substitution_bridge",
+      "partner": "irc_bridge_r",
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      }
+    },
+    "cplx_r_bridge_irc_min": {
+      "kind": "min",
+      "species": "cplx_r_bridge",
+      "parent": "irc_bridge_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "cplx_r_bridge_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "cplx_r_bridge_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_r_bridge",
+      "parent": "cplx_r_bridge_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "reviewer_checkpoint": true
+    },
+    "irc_bridge_r": {
+      "kind": "irc",
+      "species": "ts_bridge",
+      "parent": "ts_bridge",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "on_pass": [],
+      "step": "substitution_bridge",
+      "partner": "irc_bridge_f",
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      }
+    },
+    "cplx_p_bridge_irc_min": {
+      "kind": "min",
+      "species": "cplx_p_bridge",
+      "parent": "irc_bridge_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "cplx_p_bridge_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "cplx_p_bridge_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_p_bridge",
+      "parent": "cplx_p_bridge_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "reviewer_checkpoint": true
+    },
+    "guess_cl_end": {
+      "kind": "constrained_freq",
+      "species": "ts_cl_end",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "ts_guess_cl_end.xyz"
+      },
+      "on_pass": [
+        "ts_cl_end"
+      ],
+      "step": "substitution_cl_end",
+      "rung": 1,
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 12,
+            "attached_to": 8
+          },
+          {
+            "atom": 13,
+            "attached_to": 8
+          },
+          {
+            "atom": 14,
+            "attached_to": 8
+          },
+          {
+            "atom": 15,
+            "attached_to": 9
+          },
+          {
+            "atom": 16,
+            "attached_to": 9
+          },
+          {
+            "atom": 17,
+            "attached_to": 9
+          },
+          {
+            "atom": 18,
+            "attached_to": 10
+          },
+          {
+            "atom": 19,
+            "attached_to": 10
+          },
+          {
+            "atom": 20,
+            "attached_to": 10
+          },
+          {
+            "atom": 21,
+            "attached_to": 11
+          },
+          {
+            "atom": 22,
+            "attached_to": 11
+          },
+          {
+            "atom": 23,
+            "attached_to": 11
+          }
+        ],
+        "spectator_groups": [
+          [
+            7
+          ],
+          [
+            11,
+            21,
+            22,
+            23
+          ]
+        ],
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.0,
+            "max": 4.4
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 6.0,
+            "max": 8.0
+          }
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              2
+            ],
+            "target": 2.19
+          },
+          {
+            "pair": [
+              1,
+              3
+            ],
+            "target": 2.6
+          }
+        ]
+      },
+      "max_attempts": 2,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "ts_cl_end": {
+      "kind": "ts",
+      "species": "ts_cl_end",
+      "parent": "guess_cl_end",
+      "input": {
+        "type": "parent"
+      },
+      "on_pass": [
+        "ts_cl_end_sp",
+        "irc_cl_end_f",
+        "irc_cl_end_r"
+      ],
+      "step": "substitution_cl_end",
+      "rung": 2,
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 12,
+            "attached_to": 8
+          },
+          {
+            "atom": 13,
+            "attached_to": 8
+          },
+          {
+            "atom": 14,
+            "attached_to": 8
+          },
+          {
+            "atom": 15,
+            "attached_to": 9
+          },
+          {
+            "atom": 16,
+            "attached_to": 9
+          },
+          {
+            "atom": 17,
+            "attached_to": 9
+          },
+          {
+            "atom": 18,
+            "attached_to": 10
+          },
+          {
+            "atom": 19,
+            "attached_to": 10
+          },
+          {
+            "atom": 20,
+            "attached_to": 10
+          },
+          {
+            "atom": 21,
+            "attached_to": 11
+          },
+          {
+            "atom": 22,
+            "attached_to": 11
+          },
+          {
+            "atom": 23,
+            "attached_to": 11
+          }
+        ],
+        "spectator_groups": [
+          [
+            7
+          ],
+          [
+            11,
+            21,
+            22,
+            23
+          ]
+        ],
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.0,
+            "max": 4.4
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 6.0,
+            "max": 8.0
+          }
+        ]
+      },
+      "max_attempts": 2,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "ts_cl_end_sp": {
+      "kind": "sp",
+      "species": "ts_cl_end",
+      "parent": "ts_cl_end",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "roles": {
+        "geometry_windows": [
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              2
+            ],
+            "min": 3.0,
+            "max": 4.4
+          },
+          {
+            "kind": "distance",
+            "atoms": [
+              7,
+              3
+            ],
+            "min": 6.0,
+            "max": 8.0
+          }
+        ]
+      }
+    },
+    "irc_cl_end_f": {
+      "kind": "irc",
+      "species": "ts_cl_end",
+      "parent": "ts_cl_end",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "on_pass": [],
+      "step": "substitution_cl_end",
+      "partner": "irc_cl_end_r",
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      }
+    },
+    "cplx_r_cl_end_irc_min": {
+      "kind": "min",
+      "species": "cplx_r_cl_end",
+      "parent": "irc_cl_end_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "cplx_r_cl_end_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "cplx_r_cl_end_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_r_cl_end",
+      "parent": "cplx_r_cl_end_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "reviewer_checkpoint": true
+    },
+    "irc_cl_end_r": {
+      "kind": "irc",
+      "species": "ts_cl_end",
+      "parent": "ts_cl_end",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "on_pass": [],
+      "step": "substitution_cl_end",
+      "partner": "irc_cl_end_f",
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      }
+    },
+    "cplx_p_cl_end_irc_min": {
+      "kind": "min",
+      "species": "cplx_p_cl_end",
+      "parent": "irc_cl_end_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "cplx_p_cl_end_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 240
+      }
+    },
+    "cplx_p_cl_end_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_p_cl_end",
+      "parent": "cplx_p_cl_end_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "reviewer_checkpoint": true
+    }
+  },
+  "outputs": {
+    "archive_raw": true,
+    "large_file_bytes": 2000000000,
+    "si": false,
+    "structure_images": false,
+    "plain_decisions": false
+  },
+  "energy": {
+    "states_file": "states.csv",
+    "differences_file": "changes.csv",
+    "reference_zero": "nme4cl + mebr",
+    "paths": [
+      {
+        "id": "bridge",
+        "states": [
+          "nme4cl + mebr",
+          "nme4br + mecl"
+        ],
+        "steps": [
+          "substitution_bridge"
+        ]
+      },
+      {
+        "id": "cl_end",
+        "states": [
+          "nme4cl + mebr",
+          "nme4br + mecl"
+        ],
+        "steps": [
+          "substitution_cl_end"
+        ]
+      }
+    ],
+    "competitions": [
+      {
+        "name": "cation_position",
+        "kind": "placement",
+        "reference": "nme4cl + mebr",
+        "branches": [
+          {
+            "label": "bridging",
+            "ts": "ts_bridge",
+            "step": "substitution_bridge"
+          },
+          {
+            "label": "chloride-end",
+            "ts": "ts_cl_end",
+            "step": "substitution_cl_end"
+          }
+        ]
+      }
+    ],
+    "ion_pairing": [
+      {
+        "name": "chloride",
+        "separated": "nme4 + cl",
+        "associated": "nme4cl"
+      },
+      {
+        "name": "bromide",
+        "separated": "nme4 + br",
+        "associated": "nme4br"
+      }
+    ]
+  },
+  "structure_sources": [
+    "ion-pair.cdxml",
+    "structures.json",
+    "readback/readback.md",
+    "readback/models.json",
+    "readback/cl/facts.json",
+    "readback/cl/readback.svg",
+    "prepared/cl/preparation.json",
+    "readback/br/facts.json",
+    "readback/br/readback.svg",
+    "prepared/br/preparation.json",
+    "readback/nme4/facts.json",
+    "readback/nme4/readback.svg",
+    "prepared/nme4/preparation.json",
+    "readback/mebr/facts.json",
+    "readback/mebr/readback.svg",
+    "prepared/mebr/preparation.json",
+    "readback/mecl/facts.json",
+    "readback/mecl/readback.svg",
+    "prepared/mecl/preparation.json",
+    "readback/nme4cl/facts.json",
+    "readback/nme4cl/readback.svg",
+    "prepared/nme4cl/preparation.json",
+    "readback/nme4br/facts.json",
+    "readback/nme4br/readback.svg",
+    "prepared/nme4br/preparation.json",
+    "lead_search_bridge.xyz",
+    "ts_guess_bridge.xyz.json",
+    "lead_search_cl_end.xyz",
+    "ts_guess_cl_end.xyz.json"
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "name": "bromomethane",
+  "formula": "CH3Br",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "ion-pair.cdxml",
+  "source_fragment_id": "30",
+  "source_sha256": "19b8a59a5a37921ac1cb7397f16a5139d11fa3767e7751104e2da4d25246fb19",
+  "numbering": "supplied",
+  "hydrogen_numbering": "supplied",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "30",
+      "source_node_id": "31"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 3,
+      "element": "Br",
+      "formal_charge": 0,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "30",
+      "source_node_id": "32"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 4,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "30",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "31",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 5,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "30",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "31",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 6,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "ion-pair.cdxml",
+      "source_fragment_id": "30",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "31",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "CBr",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "mebr",
+    "name": "bromomethane",
+    "role": "reactant",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "ion-pair.cdxml#30",
+    "atoms": [
+      "C",
+      "Br",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        5
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "substitution_bridge: forming 1–2",
+    "substitution_bridge: breaking 1–3",
+    "substitution_cl_end: forming 1–2",
+    "substitution_cl_end: breaking 1–3"
+  ],
+  "bond_order_changes": [],
+  "round_trip_smiles": "CBr"
+}

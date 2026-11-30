@@ -1,9 +1,10 @@
 {
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
   "origin": "new; written for the supporting-information output",
   "methods": {
+    "one_atom": "Free atoms and monatomic ions have no vibrational or rotational contribution; their thermal terms are the ideal-gas translational terms at the stated temperature and pressure.",
     "unrestricted": "Open-shell species were treated with the unrestricted formalism; the expectation value of S² before annihilation was at most {max_s2} (expected {expected}).",
     "stability": "The stability of each wavefunction was tested at the geometry level.",
     "gaussian": "All calculations were performed with Gaussian 16, Revision {revision} [1].",

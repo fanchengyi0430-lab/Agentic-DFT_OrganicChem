@@ -1,0 +1,25 @@
+# Simulated site for rehearsing this plan on your own computer. It contacts nothing.
+# Its limits are large enough for the plan's eight-core jobs; the repository's default
+# simulator allows four cores and thirty minutes.
+id = "sim-lab-large"
+host = "simulator.invalid"
+user = "replay"
+port = 22
+fingerprint = "simulation-only"
+login_mode = "simulated"
+scheduler = "slurm"
+account = "simulation"
+partition = "replay-cpu"
+module = "demo/gaussian"
+profile = "/sim/software/init.sh"
+executable = "/sim/software/gaussian"
+revision = "C.01"
+scratch = "/sim/scratch"
+remote_root = "/sim/jobs"
+cores_max = 16
+memory_gb_max = 32
+minutes_max = 360
+overtime_seconds = 300
+cores_per_unit = 1
+bounded_charges = true
+pilot_status = "simulator"

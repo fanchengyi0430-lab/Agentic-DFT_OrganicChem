@@ -1,0 +1,38 @@
+{
+  "file": "ts_guess_cl_end.xyz",
+  "sha256": "b9f4116db4b019870f2452ceb6ea7011e333008b66cba1e7eb3fde88c5f53fc9",
+  "source": "lead_search_cl_end.xyz",
+  "source_sha256": "11b4f218152b6d766e11b3760630354df4240c16ceea461467a3eb428c1bcd2f",
+  "pairs": [
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      3
+    ]
+  ],
+  "targets_angstrom": [
+    2.19,
+    2.6
+  ],
+  "before_angstrom": [
+    2.190088125540614,
+    2.6043712358458038
+  ],
+  "after_angstrom": [
+    2.190000001495819,
+    2.600000001044471
+  ],
+  "n_cl_angstrom": 3.6815696634773905,
+  "n_br_angstrom": 6.510169399410855,
+  "cl_c_br_degrees": 174.7129729249195,
+  "shortest_other_nonbonded": {
+    "atoms": [
+      21,
+      22
+    ],
+    "distance_angstrom": 1.795163477626759
+  }
+}

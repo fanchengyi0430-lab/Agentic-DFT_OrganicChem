@@ -132,6 +132,8 @@ class TransitionStatePilotExample(ProjectCase):
 
 `m062x-631gd-6311pgdp-gas-tight`, revision 2. The lead's reason: {self.plan['protocol_reason']}
 
+The routes of the protocol entry are templates. A job whose input is `checkpoint` reads its parent's checkpoint, which the generated input names in `%oldchk`. For a single point the tool also adds `Geom=AllCheck Guess=Read` to the route, so its geometry and its starting wavefunction are the parent's. `dft job show` prints the exact input of a job.
+
 ## Reviewer checkpoints in this plan
 
 A job can start when its `parent` has passed and every job that lists it under `on_pass` has passed. A job with the input `irc_end` starts from the last point of the reaction path on the side it names. It can start only when both directions of the IRC pair have passed, and the tool tells the two sides apart by how the forming and breaking distances changed from the transition state to each end, not by the name of the direction. A job marked `reviewer_checkpoint` does not start, even then, until a reviewer's agreement has been recorded for it.

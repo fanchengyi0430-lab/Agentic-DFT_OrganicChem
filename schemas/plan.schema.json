@@ -111,7 +111,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\\.(cdxml|json|md|mol|svg|xyz)$"
+        "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\\.(cdxml|json|md|mol|svg|xyz|xyz\\.json)$"
       }
     },
     "steps": {
@@ -478,6 +478,19 @@
             "additionalProperties": false
           }
         },
+        "ion_pairing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "separated": {"type": "string", "minLength": 1},
+              "associated": {"type": "string", "minLength": 1}
+            },
+            "required": ["name", "separated", "associated"],
+            "additionalProperties": false
+          }
+        },
         "competitions": {
           "type": "array",
           "items": {
@@ -487,6 +500,7 @@
                 "type": "string",
                 "minLength": 1
               },
+              "kind": {"enum": ["products", "placement"]},
               "reference": {
                 "type": "string",
                 "minLength": 1

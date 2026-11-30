@@ -8,7 +8,7 @@ import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest, stability_result
 from ..io import DATA, digest, encoded, project_stage, publish
-from ..report.pathway import competition_lines, imaginary_notes, step_line
+from ..report.pathway import competition_lines, pairing_lines, imaginary_notes, step_line
 from ..transport.helper import file_hash
 
 
@@ -125,6 +125,9 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
         plan = ctrl.plan
         reason = "The lead's reason: " + plan['protocol_reason'] if 'protocol_reason' in plan else 'The plan gives no reason for this choice.'
         lines.extend(['## Protocol', '', f"`{plan['protocol_id']}`, revision {plan['protocol_revision']}. {reason}", '',
+                      "The routes of the protocol entry are templates. A job whose input is `checkpoint` reads its parent's checkpoint, "
+                      'which the generated input names in `%oldchk`. For a single point the tool also adds `Geom=AllCheck Guess=Read` to the route, '
+                      "so its geometry and its starting wavefunction are the parent's. `dft job show` prints the exact input of a job.", '',
                       '## Reviewer checkpoints in this plan', '',
                       'A job can start when its `parent` has passed and every job that lists it under `on_pass` has passed. '
                       'A job with the input `irc_end` starts from the last point of the reaction path on the side it names. '
@@ -133,6 +136,9 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
                       "A job marked `reviewer_checkpoint` does not start, even then, until a reviewer's agreement has been recorded for it.", '',
                       *_checkpoint_lines(plan.get('jobs', ctrl.jobs)), '',
                       'The final energy table has its own review, and the report shows its status.', ''])
+        for s in plan['species']:
+            if len(s['atoms'])==1:
+                lines.extend([f"{s['name']}: one atom. Single point only; its thermal terms are computed by the tool (ideal-gas translation).",''])
         if any(f['path'].startswith('plan/sources/') for f in files):
             lines.extend(['## What the user supplied', '',
                           "The files under `plan/sources/` are what the user supplied and the tool's records of reading and preparing the structures. "
@@ -149,6 +155,9 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
             lines.extend([*other_notes, *competition_lines(table,states), ''])
             if table['conventions'].get('standard_state'):
                 lines.extend([table['conventions']['standard_state'], ''])
+        if table.get('ion_pairing'):
+            lines.extend([*pairing_lines(table,states),'',
+                          'Are all barriers measured from the associated ion pair, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?', ''])
     if spin_lines:
         lines.extend(['## Open-shell evidence','',*spin_lines,''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',

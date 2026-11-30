@@ -1,8 +1,15 @@
 {
   "authored_by": "Claude",
-  "revision": 0,
+  "revision": 1,
   "review_status": "awaiting computational-chemist review",
   "origin": "carried over from the energy and scan conventions of two earlier in-house projects",
+  "one_atom": {
+    "rule": "A species of one atom has no optimisation and no frequency job. Its energy is its large-basis single point. Enthalpy correction: 5/2 RT. Gibbs correction: 5/2 RT minus T times the Sackur-Tetrode translational entropy of an ideal gas at the plan temperature and pressure, for the mass below and an electronic degeneracy of 1 (closed-shell atoms and ions only). No rotational or vibrational term, symmetry number 1, and the quasi-harmonic value equals the harmonic one.",
+    "masses_amu": {"H": 1.00783, "Li": 7.01600, "F": 18.99840, "Na": 22.98977, "Cl": 34.96885, "K": 38.96371, "Br": 78.91834},
+    "masses_origin": "most abundant isotope, to the five decimals Gaussian prints",
+    "constants": {"planck_j_s": 6.62607015e-34, "boltzmann_j_per_k": 1.380649e-23, "avogadro_per_mol": 6.02214076e23, "atomic_mass_kg": 1.66053906660e-27, "hartree_j": 4.3597447222071e-18, "atm_pa": 101325},
+    "check": "Cl at 298.15 K and 1 atm: enthalpy correction 0.002360 and Gibbs correction -0.015023 hartree, as a Gaussian frequency job prints for one chlorine atom"
+  },
   "composite": "Add the state's own small-basis H or G correction to its large-basis single-point energy.",
   "reference_frequency_cm1": 100,
   "average_moment_kg_m2": 1e-44,

@@ -277,6 +277,8 @@ def _step(lines, first, archive_records):
                 data['printed_energy'] = m[2]
                 data['energies'].append(dict(line=n, energy=data['energy'], method=m[1]))
                 loc['energy'] = n
+        elif line.startswith('NAtoms=') and (m := re.match(r'NAtoms=\s*(\d+)\b',line)):
+            data.setdefault('atom_counts',[]).append(int(m[1]))
         elif line.startswith('Charge') and (m := re.match(r'Charge\s*=\s*(-?\d+)\s+Multiplicity\s*=\s*(\d+)', line)):
             data['state'] = list(map(int, m.groups()))
             data['states'].append(dict(line=n, value=data['state']))

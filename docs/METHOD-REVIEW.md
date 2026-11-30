@@ -113,7 +113,7 @@ A frozen-bond starting structure (`constrained.json`) gets the same mode check w
 
 **Same structure** (`same_minimum.json`): same atom order and bonds, root-mean-square distance difference at most 0.05 Å, largest difference at most 0.2 Å, energy difference at most 0.1 kcal/mol, and the same stereo descriptors. A distance comparison alone cannot tell mirror images apart.
 
-**Single point** (`single_point.json`): geometry identical to the parent within 0.0001 Å, SCF converged, the protocol's route.
+**Single point** (`single_point.json`): geometry identical to the parent within 0.0001 Å, SCF converged, the protocol's route. Revision 2 applies to plans with a one-atom species, a comparison of counterion placements or an open-shell species; other plans keep revision 1. It also requires the route in the log to be the route of the input the tool generated, which for a single point from a checkpoint ends in `Geom=AllCheck Guess=Read`; it applies the planned placement windows; and for a species of one atom it checks element, charge and multiplicity in place of the comparison with a parent.
 
 **Open shells** (`spin.json`, `stability.json`): ⟨S²⟩ before annihilation within 10 % of S(S+1), otherwise HOLD. A reported wavefunction instability gives HOLD. Neither check changes the method by itself. Both are new and have not yet been applied to a real open-shell calculation.
 
@@ -181,6 +181,7 @@ Questions
 29. Is there a class of everyday organic reactions that this plan leaves out and that you would add before transition metals?
 30. Is unrestricted M06-2X with these two basis sets acceptable as a pilot level for additions of carbon-centred radicals, and is a limit of 10 % above S(S+1) for S² before annihilation the right one?
 31. Is a summed Mulliken spin density of at least 0.5 on the planned centre a sensible test that a minimum is the planned radical?
+32. **Ion pairs without a solvent.** The ion-pair example runs in the gas phase because the menu has no solvent entry. (a) Which solvent entry should be added first for ion-pair chemistry, and with what rule for the low-frequency motions of a loosely held counterion? (b) Is the 6-31G(d) geometry level acceptable for halide ion pairs and their substitution transition states, or should such plans require diffuse functions in the geometry level (a new entry and a new level in the cluster program's allow-list)? (c) Free monatomic ions get ideal-gas translational terms computed by the tool, checked against the numbers a Gaussian frequency job prints for one atom. Is that acceptable in place of a frequency job?
 
 ## How your answers are recorded
 

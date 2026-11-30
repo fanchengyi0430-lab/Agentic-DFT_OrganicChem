@@ -1,0 +1,11 @@
+{
+  "file": "seed.xyz",
+  "sha256": "7993929ebdec8f5e1bd8d367e841e7bc42c1bc06b838f1c979c64f851261f3ca",
+  "point_group": "Td",
+  "parameters": {
+    "n_c_angstrom": 1.5,
+    "c_h_angstrom": 1.09,
+    "hydrogens": "anti to the other N-C bonds"
+  },
+  "max_deviation_angstrom": 0.0
+}

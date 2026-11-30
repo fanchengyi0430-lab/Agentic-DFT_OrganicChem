@@ -1,6 +1,6 @@
 {
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
   "origin": "new; written for the plain-language account of decisions",
   "reasons": {
@@ -118,6 +118,7 @@
     "table": "The energy table was presented for review.",
     "job": "The evidence for the next calculation was presented for review."
   },
+  "one_atom": "A single atom needs only an electronic energy calculation. The tool computes its thermal corrections from the motion of the free atom through the gas.",
   "terms": {
     "transition state": "the structure at the energy barrier along the reaction",
     "frequency calculation": "a calculation of the molecule’s vibrations",

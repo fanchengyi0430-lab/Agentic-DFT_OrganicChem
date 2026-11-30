@@ -80,6 +80,11 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
                           'plan/expected.json': EXAMPLE / 'expected.json'})
         for rule in (*set(GATES.values()), 'covalent_radii', 'stereo', 'log_consistency', 'same_minimum', 'spin'):
             files[f'plan/rules/{rule}.json'] = DATA / 'references/gates' / (rule + '.json')
+        # Preserve the gate and verdict fingerprints of plans using the original molecular checks:
+        # closed-shell plans without a one-atom species or a counterion-placement competition.
+        if not any(len(s['atoms'])==1 or s.get('multiplicity',1)>1 for s in plan['species']) and not any(
+                c.get('kind')=='placement' for c in plan.get('energy',{}).get('competitions',[])):
+            files['plan/rules/single_point.json'] = DATA/'references/gates/revisions/single_point-1.json'
         if not live:
             files['.sim/site.toml'] = Path(site_path)
             if replay_dir:

@@ -16,9 +16,31 @@ R_L_ATM = 0.08205736608096
 FIELDS = ('e', 'h', 'g', 'gq')
 
 
-def state_energy(small, sp, temperature, pressure, rules, concentration=None, expected_symmetry=None):
+def standard_shift(temperature, pressure, concentration):
     if concentration is not None and (not math.isfinite(concentration) or concentration <= 0):
         raise ValueError('concentration must be finite and positive')
+    return 0.0 if concentration is None else R_KCAL * temperature * math.log(concentration * R_L_ATM * temperature / pressure)
+
+
+def atom_corrections(element, temperature, pressure, rules):
+    atom = rules['one_atom']
+    c = atom['constants']
+    mass = atom['masses_amu'][element] * c['atomic_mass_kg']
+    kt = c['boltzmann_j_per_k'] * temperature
+    q = (2*math.pi*mass*kt/c['planck_j_s']**2)**1.5 * kt / (pressure*c['atm_pa'])
+    return 2.5*kt/c['hartree_j'], -kt*math.log(q)/c['hartree_j']
+
+
+def atom_energy(element, energy, temperature, pressure, rules, concentration=None):
+    h,g = atom_corrections(element,temperature,pressure,rules)
+    standard = standard_shift(temperature,pressure,concentration)
+    gibbs = energy + g + standard / H2K
+    return dict(e=energy,h=energy+h,g=gibbs,gq=gibbs,qshift=0.,symmetry_number=1,
+                standard_shift_kcal=standard,warnings=[])
+
+
+def state_energy(small, sp, temperature, pressure, rules, concentration=None, expected_symmetry=None):
+    standard = standard_shift(temperature,pressure,concentration)
     thermal = small['thermal']
     if thermal['temperature_k'] != temperature or thermal['pressure_atm'] != pressure:
         # Allow the Gaussian display precision already accepted by the consistency gate.
@@ -30,7 +52,6 @@ def state_energy(small, sp, temperature, pressure, rules, concentration=None, ex
                 raise ValueError('state has different thermochemical conditions')
     shift = quasi_rrho_shift(small['frequencies'], temperature, rules['reference_frequency_cm1'],
                              rules['average_moment_kg_m2'])
-    standard = 0.0 if concentration is None else R_KCAL * temperature * math.log(concentration * R_L_ATM * temperature / pressure)
     e = sp['energy']
     h = e + thermal['enthalpy_correction']
     g = e + thermal['gibbs_correction'] + standard / H2K
@@ -45,6 +66,11 @@ def state_energy(small, sp, temperature, pressure, rules, concentration=None, ex
 
 def terms(expr):
     return [[a.strip() for a in term.split('|')] for term in re.split(r'\s+\+\s+', expr.strip())]
+
+
+def opposite_ions(states, expr):
+    charges = [states.get(k,{}).get('charge',0) or 0 for group in terms(expr) for k in group]
+    return any(c>0 for c in charges) and any(c<0 for c in charges)
 
 
 def inventory(states, expr):
@@ -99,6 +125,16 @@ def difference(states, spec):
         if a and b:
             row['delta_'+field] = math.fsum([states[k][field] for k in b] + [-states[k][field] for k in a]) * H2K
     return row
+
+
+def pairing_row(states, spec):
+    left,right = spec['separated'],spec['associated']
+    missing = list(dict.fromkeys(k for expr in (left,right) for group in terms(expr) for k in group
+                                 if states.get(k,{}).get('status')!='verified'))
+    delta = difference(states,{'name':spec['name'],'from':left,'to':right})
+    return dict(spec,separated_name=expression_name(states,left),associated_name=expression_name(states,right),
+                status='unresolved' if missing else 'verified',missing_states=missing,
+                **{'delta_'+k:None if missing else delta['delta_'+k] for k in FIELDS})
 
 
 def effective_barrier(states, spec, temperature):
@@ -335,6 +371,14 @@ def project_table(ctrl, db):
                    status='unresolved', warnings=[], frequency_kind=ctrl.jobs.get(small_id, {}).get('kind'),
                    e=None, h=None, g=None, gq=None, evidence={}, small_job=small_id, sp_job=sp_id)
         small, large = sample(small_id, ('min','ts')), sample(sp_id, ('sp',))
+        if spc['atoms'] and len(spc['atoms'])==1:
+            row['frequency_kind'] = 'atom'
+            if large:
+                row.update(atom_energy(spc['atoms'][0],large[0]['energy'],plan['temperature_k'],plan['pressure_atm'],
+                                       rules,config.get('concentration_mol_l')))
+                row.update(status='verified',evidence=dict(single_point=large[1],thermal='computed: references/energy.json one_atom'))
+            states[key] = row
+            continue
         needs_stability = 'stability' in ctrl.protocol
         if needs_stability or spc.get('multiplicity',1)>1:
             record = records.get(small_id,{})
@@ -405,6 +449,7 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
     reference_inventory = inventory(states, zero)
     comparisons = [(d['from'],d['to']) for d in diffs]
     comparisons.extend((s['reactant'],s[k]) for s in plan['steps'] for k in ('product','ts') if s.get(k))
+    comparisons.extend((p['separated'],p['associated']) for p in config.get('ion_pairing',[]))
     for ensemble in config.get('effective_barriers', []):
         comparisons.extend((t,r) for t in ensemble['ts_set'] for r in ensemble['reactant_set'])
     for state in states.values():
@@ -431,6 +476,9 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
              concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
              reference_frequency_cm1=rules['reference_frequency_cm1'], average_moment_kg_m2=rules['average_moment_kg_m2'],
              low_frequency='harmonic and quasi-harmonic free energies shown together')
+    if any(s.get('frequency_kind')=='atom' for s in states.values()):
+        c.update(thermal_source="each molecule's own opt/freq; ideal-gas translation for single atoms",
+                 symmetry='Gaussian printed numbers for molecules; 1 for single atoms')
     if any(len(terms(left)) != len(terms(right)) for left,right in comparisons):
         c['standard_state'] = (f"Standard state: ideal gas at {c['pressure_atm']:g} atm and {c['temperature_k']} K "
                                "for each separate molecule; no concentration correction." if c['concentration_mol_l'] is None else
@@ -440,6 +488,12 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
                 zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+    if config.get('ion_pairing'):
+        table['ion_pairing'] = [pairing_row(states,spec) for spec in config['ion_pairing']]
+    if protocol['solvent']['phase']=='gas':
+        for row in table['differences']:
+            if any(opposite_ions(states,row[k]) for k in ('from','to')):
+                row['note'] = 'separated ions, gas phase'
     if competitions:
         by_step = {s['id']:s for s in steps}
         table['competitions'] = [competition_table(c,states,by_step) for c in competitions]

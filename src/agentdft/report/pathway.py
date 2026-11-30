@@ -97,17 +97,36 @@ def step_line(step, states):
     return f"- {label} — {text.rstrip()}"
 
 
+def pairing_lines(table, states):
+    for row in table.get('ion_pairing',[]):
+        prefix = f"Ion pairing {row['name']}: "
+        if row['status']!='verified':
+            names = [expression_name(states,k) for k in row['missing_states']]
+            who = ', '.join(names[:-1])+' and '+names[-1] if len(names)>1 else names[0]
+            yield prefix+f"no value is given, because {who} {'are' if len(names)>1 else 'is'} not verified."
+            continue
+        gap = row['delta_g']
+        sign = -1 if gap<=0 else 1
+        yield (prefix+f"{row['associated_name']} lies {abs(gap):.2f} kcal/mol {'below' if sign<0 else 'above'} "
+               f"{row['separated_name']} in free energy (quasi-harmonic {sign*row['delta_gq']:.2f}). "
+               "This is a gas-phase number. Without a solvent the free ions are far less stable than they are in solution, "
+               "so an energy measured from the separated ions is not a barrier and says nothing about the reaction in solution. "
+               "The barriers in this report are measured from the associated ion pair.")
+
+
 def competition_lines(table, states):
     temperature = table['conventions']['temperature_k']
     def ratio(gap):
         value = (Decimal(str(gap)) / Decimal(str(R_KCAL * temperature))).exp()
         return format(value, '.1f' if value < Decimal('9.95') else '.0f')
     for c in table.get('competitions', []):
-        prefix = f"Competition {c['name']}: "
+        placement = c.get('kind')=='placement'
+        prefix = f"{'Counterion placement' if placement else 'Competition'} {c['name']}: "
         missing = c['unresolved']
         if missing:
             names = ', '.join(missing[:-1]) + ' and ' + missing[-1] if len(missing) > 1 else missing[0]
-            yield prefix + f"no difference is given, because {names} {'are' if len(missing) > 1 else 'is'} not connected."
+            text = prefix + f"no difference is given, because {names} {'are' if len(missing) > 1 else 'is'} not connected."
+            yield text + (" The lead's note under that step says how its search ended." if placement else '')
             continue
         a = c['lowest']
         for branch in c['branches']:
@@ -116,7 +135,14 @@ def competition_lines(table, states):
                 continue
             text = (prefix + f"the {a} transition state lies {gap:.2f} kcal/mol below the {b} transition state "
                     f"(difference of the two barriers from {expression_name(states,c['reference'])}, quasi-harmonic "
-                    f"{branch['difference_qh']:.2f}). If both additions were irreversible and this difference were exact, "
+                    f"{branch['difference_qh']:.2f}).")
+            if placement:
+                text += ' Both placements lead to the same products, so the lower one is the barrier of this reaction at this level.'
+                if gap < 1.0:
+                    text += ' The two placements are too close to call at this level.'
+                yield text
+                continue
+            text += (f" If both additions were irreversible and this difference were exact, "
                     f"the {a} product would form about {ratio(gap)} times as fast as the {b} product at {temperature} K. "
                     f"A change of 0.5 kcal/mol in the difference changes that ratio by a factor of about {ratio(.5)}.")
             if table['protocol'].get('status') != 'vetted':
@@ -234,12 +260,14 @@ def write_pathway(ctrl, db, history, entries, flags=()):
              'Review status — ' + review_line(table) + '.', '', '## States', '',
              '| State | Origin | Qualification | E (Eh) | H (Eh) | G harmonic (Eh) | G quasi-harmonic (Eh) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
              '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    atoms = any(s.get('frequency_kind')=='atom' for s in states.values())
     spin_column = any(s.get('multiplicity',1)>1 for s in table['states'])
     if spin_column:
         lines[-2] += ' S² |'
         lines[-1] += '---:|'
     for s in table['states']:
-        lines.append('| ' + ' | '.join([_cell(name(s['id'])),_cell(s['origin']),s['status'],
+        lines.append('| ' + ' | '.join([_cell(name(s['id'])),_cell(s['origin']),s['status']+
+                                        (' (one atom, computed thermal terms)' if s.get('frequency_kind')=='atom' else ''),
                                         *[fmt(s[k], 9) for k in ('e','h','g','gq')],
                                         *[fmt(s['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
         if spin_column:
@@ -261,9 +289,11 @@ def write_pathway(ctrl, db, history, entries, flags=()):
               '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
               '|---|---|---|---:|---:|---:|---:|']
     for row in table['differences']:
-        lines.append('| ' + ' | '.join([_cell(row['name']),_cell(name(row['from'])),_cell(name(row['to'])),
+        lines.append('| ' + ' | '.join([_cell(row['name'])+(' ('+row['note']+')' if row.get('note') else ''),_cell(name(row['from'])),_cell(name(row['to'])),
                                        *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
     lines.append('')
+    for line in pairing_lines(table,states):
+        lines.extend([line,''])
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     ladders, asked = allowances(ctrl,db), questions(ctrl,db)
     _, unresolved = closures(ctrl,ladders,asked)
@@ -289,11 +319,14 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     lines += ['', '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
               f"{conventions['pressure_atm']} atm. Reference zero {name(zero)}.",
               'Absolute energies are in hartree. Differences and barriers are in kcal/mol.',
-              'Each large-basis single point uses the enthalpy and Gibbs corrections of its own frequency job.',
+              ('Each molecule uses the corrections of its own frequency job. Single atoms use ideal-gas translational corrections.'
+               if atoms else
+               'Each large-basis single point uses the enthalpy and Gibbs corrections of its own frequency job.'),
               'Harmonic free energies are accompanied by the real-mode quasi-harmonic entropy interpolation at the stated reference frequency.',
               f"Reference frequency {conventions['reference_frequency_cm1']} cm⁻¹. "
               f"Average rotor inertia {conventions['average_moment_kg_m2']:g} kg m².",
-              f"Conformer treatment — {conventions['conformer']}. Symmetry numbers are used as printed.", '']
+              f"Conformer treatment — {conventions['conformer']}. " + ('Molecules use the printed symmetry number. Single atoms use 1.'
+              if atoms else 'Symmetry numbers are used as printed.'), '']
     lines.extend(f"- {s['name']}: {s['symmetry_number']:g}" for s in table['states'] if s.get('symmetry_number'))
     lines.append('')
     c = conventions['concentration_mol_l']

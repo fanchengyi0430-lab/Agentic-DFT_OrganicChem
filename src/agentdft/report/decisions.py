@@ -110,6 +110,8 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
         review_summary = 'No reviews were recorded.'
     summary.extend([review_summary,
                     f"The calculations used {budget['spent']/3600:.3f} core-hours out of the approved {budget['cap']/3600:g}."])
+    if any(s.get('frequency_kind')=='atom' for s in table['states']):
+        summary.append(ref['one_atom'])
     seen = set()
     def explain(line, separate=False):
         notes = []

@@ -1,0 +1,14 @@
+name,from,to
+bridging_barrier_from_ion_pair,nme4cl + mebr,ts_bridge
+chloride_end_barrier_from_ion_pair,nme4cl + mebr,ts_cl_end
+chloride_end_minus_bridging_barrier,ts_bridge,ts_cl_end
+reaction_from_ion_pairs,nme4cl + mebr,nme4br + mecl
+reaction_of_the_free_anions,cl + mebr,br + mecl
+bridging_reactant_complex_vs_ion_pair,nme4cl + mebr,cplx_r_bridge_irc
+bridging_product_complex_vs_products,nme4br + mecl,cplx_p_bridge_irc
+bridging_barrier_connected,cplx_r_bridge_irc,ts_bridge
+bridging_reverse_barrier_connected,cplx_p_bridge_irc,ts_bridge
+chloride_end_reactant_complex_vs_ion_pair,nme4cl + mebr,cplx_r_cl_end_irc
+chloride_end_product_complex_vs_products,nme4br + mecl,cplx_p_cl_end_irc
+chloride_end_barrier_connected,cplx_r_cl_end_irc,ts_cl_end
+chloride_end_reverse_barrier_connected,cplx_p_cl_end_irc,ts_cl_end

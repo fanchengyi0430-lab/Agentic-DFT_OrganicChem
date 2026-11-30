@@ -403,12 +403,29 @@ def _matrix(g, rows, parent):
     return sqrt(sum(v*v for v in diffs) / len(diffs)) if diffs else 0.0, max(diffs, default=0.0)
 
 
-def _fixed_geometry(g, links, protocol, rule, parent, plan, consistency, input_bytes, gate_dir):
+def _fixed_geometry(g, links, protocol, rule, parent, plan, consistency, input_bytes, gate_dir, species, roles):
     if not _basics(g, links, rule['normal_terminations'], rule, exact=True):
         return
     link = links[-1]
     stability = rule['id'] == 'stability'
     route = link.get('route', '').lower()
+    atom = not stability and rule['revision']==2 and not parent and len(species['atoms'])==1
+    if atom:
+        archive = link['archives'][-1] if link['archives'] else {}
+        expected = species['atoms']
+        atoms = archive.get('atoms',[])
+        g.check('one planned atom', [a[1] for a in atoms]==[Z_BY_SYMBOL[expected[0]]] and
+                all(n==1 for n in link.get('atom_counts',[])) and
+                all([r[0] for r in f['rows']]==expected for f in link['frames']),
+                dict(archive_atomic_numbers=[a[1] for a in atoms],printed_counts=link.get('atom_counts',[]),
+                     orientations=len(link['frames'])),expected,'atom_order')
+        state = [archive.get('charge'),archive.get('multiplicity')]
+        g.check('archive electronic state',species['multiplicity']==1 and state==[species['charge'],1],
+                state,[species['charge'],1],'electronic_state_mismatch')
+        # For one atom there are no interatomic distances. An orientation is optional.
+        if not link.get('geometry') and len(atoms)==1:
+            from ..codes.gaussian16.parser import SYMBOLS
+            link = dict(link,geometry=[[SYMBOLS[atoms[0][1]],*map(str,atoms[0][2:])]])
     if stability:
         from ..codes.gaussian16.inputs import scf_route
         base = protocol['routes']['stability']
@@ -430,9 +447,19 @@ def _fixed_geometry(g, links, protocol, rule, parent, plan, consistency, input_b
         level_ok = re.search(r'(?<![\w-])' + prefix + re.escape(wanted) + r'(?=\s|$)', route)
         g.check('single-point level and keywords', level_ok and not re.search(r'\b(?:opt|freq)\b', route),
                 route, wanted, 'single_point_level_mismatch')
+        if rule['revision']==2 and input_bytes:
+            generated = _input_routes(input_bytes)
+            g.check('generated single-point route', [_route(route)] == [_route(r) for r in generated],
+                    route, generated, 'input_mismatch', rule['route_mismatch'])
     if g.check('SCF converged', 'energy' in link, link.get('energy'), 'SCF Done', 'scf_not_converged') and not stability:
         g.rec['measurements']['energy_hartree'] = link['energy']
     rows = link['checkpoint_geometry']['rows'] if stability and 'checkpoint_geometry' in link else link['geometry']
+    if (not stability and rule['revision']==2 and roles.get('geometry_windows') and
+            any(c.get('kind')=='placement' for c in plan.get('energy',{}).get('competitions',[]))):
+        _windows(g,coords(rows),{'geometry_windows':roles['geometry_windows']})
+    if atom:
+        g.rec['measurements']['final_geometry'] = rows
+        return
     result = _matrix(g, rows, parent)
     if result:
         g.check('parent distance matrix', result[1] <= rule['max_geometry_difference_angstrom'], result[1],
@@ -591,7 +618,7 @@ def _irc(g, ts, directions, roles, rule, plan, consistency):
     g.rec['measurements']['sides'] = endpoints
 
 
-REVISIONS = dict(minimum=2, single_point=1, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0, stability=1)
+REVISIONS = dict(minimum=2, single_point=2, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0, stability=1)
 
 
 def _limits(rule, overrides):
@@ -615,7 +642,8 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
             raise FileNotFoundError(kind)
         rule = read_json(gate_dir / (kind + '.json'))
         g.rec['revision'] = rule['revision']
-        if rule['id'] != kind or rule['revision'] != REVISIONS[kind]:
+        revisions = (1,2) if kind=='single_point' else (REVISIONS[kind],)
+        if rule['id'] != kind or rule['revision'] not in revisions:
             g.check('rule revision', False, rule['revision'], REVISIONS[kind], 'unsupported_rule', 'ERROR')
             return g.finish()
         roles = roles if roles is not None else plan.get('job_roles', {}).get(kind, {})
@@ -703,7 +731,7 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
                 parent_rows = parent.get('geometry') or [s.split() for s in parent_geometry.decode().splitlines()]
                 if parent:
                     g.rec['locations']['parent'] = parent['locations']
-                _fixed_geometry(g, links, protocol, rule, parent_rows, plan, consistency, input_bytes, gate_dir)
+                _fixed_geometry(g, links, protocol, rule, parent_rows, plan, consistency, input_bytes, gate_dir,species,roles)
             else:
                 routes = _input_routes(input_bytes) if input_bytes else roles.get('routes', [roles.get('route', '')])
                 _optimization(g, kind, links, plan, species, roles, rule, gate_dir, routes, consistency, stereo)

@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CDXML BondLength="14.4">
+  <page id="1" BoundingBox="0 0 360 120">
+    <fragment id="10">
+      <n id="11" p="25 50" Element="7" Charge="1" />
+      <n id="12" p="37 60" />
+      <n id="13" p="37 40" />
+      <n id="14" p="13 60" />
+      <n id="15" p="13 40" />
+      <b id="16" B="11" E="12" />
+      <b id="17" B="11" E="13" />
+      <b id="18" B="11" E="14" />
+      <b id="19" B="11" E="15" />
+    </fragment>
+    <fragment id="20">
+      <n id="21" p="61 50" Element="17" Charge="-1" />
+    </fragment>
+    <t id="25" p="81 53">
+      <s size="12">+</s>
+    </t>
+    <fragment id="30">
+      <n id="31" p="102 50" />
+      <n id="32" p="117 50" Element="35" />
+      <b id="33" B="31" E="32" />
+    </fragment>
+    <fragment id="60">
+      <n id="61" p="210 50" Element="7" Charge="1" />
+      <n id="62" p="222 60" />
+      <n id="63" p="222 40" />
+      <n id="64" p="198 60" />
+      <n id="65" p="198 40" />
+      <b id="66" B="61" E="62" />
+      <b id="67" B="61" E="63" />
+      <b id="68" B="61" E="64" />
+      <b id="69" B="61" E="65" />
+    </fragment>
+    <fragment id="70">
+      <n id="71" p="246 50" Element="35" Charge="-1" />
+    </fragment>
+    <t id="75" p="266 53">
+      <s size="12">+</s>
+    </t>
+    <fragment id="80">
+      <n id="81" p="287 50" />
+      <n id="82" p="302 50" Element="17" />
+      <b id="83" B="81" E="82" />
+    </fragment>
+    <arrow id="100" BoundingBox="135 50 174 50" Tail3D="135 50 0" Head3D="174 50 0" ArrowheadHead="Full" ArrowheadType="Solid" HeadSize="1000" ArrowheadWidth="250" />
+  </page>
+</CDXML>

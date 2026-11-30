@@ -1,0 +1,16 @@
+{
+  "file": "seed.xyz",
+  "sha256": "3ae6f94755d3dffe64e552faac99f2808dc83df264ae41baeaf5b02b312dc1b3",
+  "point_group": "C3v",
+  "parameters": {
+    "c_halogen_angstrom": 1.79,
+    "c_h_angstrom": 1.09,
+    "halogen_c_h_degrees": 108.5,
+    "azimuth_degrees": [
+      0,
+      120,
+      240
+    ]
+  },
+  "max_deviation_angstrom": 3.319516898880974e-09
+}

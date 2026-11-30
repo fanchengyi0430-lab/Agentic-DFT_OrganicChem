@@ -1,0 +1,13 @@
+{
+  "file": "seed.xyz",
+  "sha256": "67b1442fee7afc7097521f2b75f479e082dc3292f534df16b41a93207a002c28",
+  "point_group": "C3v",
+  "parameters": {
+    "n_c_angstrom": 1.5,
+    "c_h_angstrom": 1.09,
+    "hydrogens": "anti to the other N-C bonds",
+    "n_halogen_angstrom": 3.7,
+    "axis": "opposite C4"
+  },
+  "max_deviation_angstrom": 0.0
+}
