@@ -1,0 +1,23 @@
+{
+  "species": [
+    {
+      "id": "s1",
+      "name": "ethylene",
+      "role": "pilot minimum",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "ethylene.cdxml",
+        "fragment": "10",
+        "sha256": "c6de8ffefd47bc76ac61212fcf993163efa42cf966cf94b6c92c6a45eb184731"
+      },
+      "atom_map": {
+        "11": 1,
+        "12": 2
+      },
+      "formula": "C2H4",
+      "charge": 0,
+      "multiplicity": 1
+    }
+  ]
+}

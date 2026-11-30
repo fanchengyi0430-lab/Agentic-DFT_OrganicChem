@@ -1,0 +1,242 @@
+{
+  "species": "but",
+  "source_sha256": "7b4e60a9c77e248243f98b5b0585416b5af9efca6a39afcd0ef733e957c3c442",
+  "settings": {
+    "revision": 1,
+    "origin": "carried over from the structure preparation and review routines of an earlier in-house project",
+    "review_status": "awaiting computational-chemist review",
+    "target_tolerance_angstrom": 1e-06,
+    "min_translated_contact_angstrom": 1.2,
+    "min_relaxed_contact_angstrom": 1.4,
+    "max_relaxed_bond_change_angstrom": 0.05,
+    "authored_by": "Claude",
+    "seed": 20261113,
+    "max_conformers": 30,
+    "threads": 1,
+    "prune_rms_angstrom": 0.2,
+    "force_field": "MMFF94",
+    "max_iterations": 1000,
+    "hydrogen_bond_window": [
+      0.8,
+      1.3
+    ],
+    "heavy_bond_window": [
+      1.1,
+      1.85
+    ],
+    "clash_floor_angstrom": 0.8,
+    "placement_conformers": 10,
+    "contact_distances_angstrom": [
+      2.0,
+      2.2,
+      2.4,
+      1.8
+    ],
+    "rotation_count": 12,
+    "rotation_degrees": 30,
+    "placement_hydrogen_min": 1.7,
+    "placement_ligand_min": 2.35,
+    "placement_center_min": 2.5,
+    "axis_switch": 0.8,
+    "combined_coordinate_tolerance": 1e-10,
+    "sdf_rounding_angstrom": 5.1e-05,
+    "screen_bond_min": 0.65,
+    "screen_bond_max": 1.3,
+    "screen_contact_factor": 1.15,
+    "screen_hydrogen_angstrom": 1.2,
+    "bohr_angstrom": 0.529177210903
+  },
+  "embedding": {
+    "requested": 30,
+    "embedded": 1,
+    "failures": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "rejected": [],
+    "purpose": "Organic starting-geometry screening only, not DFT or ion-pair energy ranking."
+  },
+  "candidates": [
+    {
+      "conf_id": 0,
+      "MMFF94_energy_kcal_mol": 4.78378649975013,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {},
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.085294012892679,
+          1.44194973757708
+        ],
+        "shortest_nonbonded_distance_A": 1.8541790232248,
+        "shortest_nonbonded_xyz_indices": [
+          9,
+          10
+        ],
+        "valence_pass": true
+      }
+    }
+  ],
+  "selected": {
+    "sdf": "seed.sdf",
+    "sdf_sha256": "14b8d4ba7a9d76e37a6a5c7516428674c54e319c666921deb87b430baeef3cca",
+    "xyz": "seed.xyz",
+    "xyz_sha256": "7fdb703a0e9400f8a3562edbbd25a2dcdba0d0b4cd2ae5f55d1109f0e7c70ad0",
+    "sdf_coordinate_rounding_max_A": 4.998395172006731e-05
+  },
+  "organic_seed": {
+    "sdf": "seed.sdf",
+    "sdf_sha256": "14b8d4ba7a9d76e37a6a5c7516428674c54e319c666921deb87b430baeef3cca",
+    "xyz": "seed.xyz",
+    "xyz_sha256": "7fdb703a0e9400f8a3562edbbd25a2dcdba0d0b4cd2ae5f55d1109f0e7c70ad0",
+    "sdf_coordinate_rounding_max_A": 4.998395172006731e-05
+  },
+  "organic_selection": {
+    "conf_id": 0,
+    "MMFF94_energy_kcal_mol": 4.78378649975013,
+    "MMFF_status": 0,
+    "geometry": {
+      "independently_assigned_3D_CIP_by_map": {},
+      "required_carbon_CIP_pass": true,
+      "bond_length_range_A": [
+        1.085294012892679,
+        1.44194973757708
+      ],
+      "shortest_nonbonded_distance_A": 1.8541790232248,
+      "shortest_nonbonded_xyz_indices": [
+        9,
+        10
+      ],
+      "valence_pass": true
+    }
+  },
+  "double_bond_stereo_3D": [],
+  "formula": "C4H6",
+  "atom_count": 10,
+  "charge": 0,
+  "multiplicity": 1,
+  "electron_count": 30,
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "11"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "12"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "13"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "14"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 7,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "11",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 8,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "11",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 9,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "12",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 10,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "13",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 11,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "14",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 12,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "14",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ]
+}

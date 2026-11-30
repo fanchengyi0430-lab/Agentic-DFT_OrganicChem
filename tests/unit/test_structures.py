@@ -47,6 +47,22 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(status,0,out.getvalue())
         return json.loads(out.getvalue())['result']
 
+    def test_ethylene_pilot_drawing_matches_the_coordinates_species(self):
+        import runpy
+        folder = ROOT/'examples/ethylene'
+        runpy.run_path(str(folder/'make_drawing.py'))['main'](self.dir)
+        self.assertEqual((self.dir/'ethylene.cdxml').read_bytes(),(folder/'ethylene.cdxml').read_bytes())
+        shutil.copyfile(folder/'structures.json',self.dir/'structures.json')
+        self.command('read','--request',self.dir/'structures.json','--output',self.dir/'readback')
+        facts = read_json(self.dir/'readback/s1/facts.json')
+        self.assertEqual((facts['formula'],facts['charge'],facts['multiplicity'],facts['isomeric_smiles']),('C2H4',0,1,'C=C'))
+        expected, = read_json(folder/'plan.json')['species']
+        model = facts['species']
+        for k in ('id','atoms','charge','multiplicity'):
+            self.assertEqual(model[k],expected[k])
+        self.assertEqual(sorted(sorted(pair) for pair in model['bonds']),expected['bonds'])
+        self.assertEqual([a['parent_map'] for a in facts['atoms'][2:]],[1,1,2,2])
+
     def test_wedge_cip_inventory_and_provenance(self):
         nodes = [(1,6,0,0,'AS="R"'),(2,9,20,0,''),(3,17,0,20,''),(4,35,-20,0,''),(5,53,0,-20,'')]
         data = drawing(nodes,[(1,2,'Display="WedgeBegin"'),(1,3,''),(1,4,''),(1,5,'')])

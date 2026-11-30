@@ -47,12 +47,12 @@ def read_back(mol, facts, folder, changes):
     for step_id,change in changes:
         a,b = change['maps']
         kind = 'forming' if change['from_order']==0 else 'breaking' if change['to_order']==0 else None
+        if a not in by_map and b not in by_map:
+            continue
         if not kind:
             before = _bond_order_name(change['from_order'])
             after = _bond_order_name(change['to_order'])
             order_changes.append(f'{step_id}: {a}–{b}: {before} to {after}')
-            continue
-        if a not in by_map and b not in by_map:
             continue
         pairs.append(f'{step_id}: {kind} {a}–{b}')
         for label in (a,b):

@@ -1,0 +1,43 @@
+{
+  "file": "ts_guess.xyz",
+  "sha256": "b99d10c4ebef77f39431234592337afa6772531565ec4ef3c7b538c90fa07458",
+  "made_by": "examples/diels-alder/build_ts_guess.py",
+  "rdkit": "2026.09.1",
+  "seed": 20261113,
+  "force_field": "MMFF94",
+  "placements": 200,
+  "converged": 200,
+  "matching_shapes": 200,
+  "selected_placement": 94,
+  "selected_energy_kcal_mol": 103.23706469711027,
+  "forming_pairs": [
+    {
+      "atoms": [
+        1,
+        6
+      ],
+      "distance_angstrom": 2.2500000000572467
+    },
+    {
+      "atoms": [
+        4,
+        5
+      ],
+      "distance_angstrom": 2.2500000000076605
+    }
+  ],
+  "diene_torsion_degrees": 4.906327152077614e-05,
+  "ethylene_heights_angstrom": [
+    -1.844570200570252,
+    -1.8445704971456713
+  ],
+  "mirror_max_deviation_angstrom": 1.7657757088347153e-06,
+  "shortest_other_nonbonded": {
+    "atoms": [
+      11,
+      12
+    ],
+    "distance_angstrom": 1.8472545853564133
+  },
+  "meaning": "Force-field starting geometry. Not a computed transition state."
+}

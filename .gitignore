@@ -32,11 +32,14 @@ reviews/
 !references/gates/*.json
 *.cdxml
 !examples/ts-pilot/claisen.cdxml
+!examples/diels-alder/diels-alder.cdxml
+!examples/ethylene/ethylene.cdxml
 *.cdx
 *.gjf
 *.xyz
 !examples/ethylene/ethylene.xyz
 !examples/ts-pilot/**/*.xyz
+!examples/diels-alder/**/*.xyz
 *.log
 !examples/ts-pilot/replay/*.log
 .test-tmp/

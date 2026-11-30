@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CDXML BondLength="14.4">
+  <page id="1" BoundingBox="0 0 100 80">
+    <fragment id="10">
+      <n id="11" p="42.8 40" />
+      <n id="12" p="57.2 40" />
+      <b id="13" B="11" E="12" Order="2" />
+    </fragment>
+  </page>
+</CDXML>

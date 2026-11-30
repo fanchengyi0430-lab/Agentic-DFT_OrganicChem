@@ -10,7 +10,7 @@ Read the six sections below. Each one says what the tool does, gives the values 
 
 The users are organic chemists without computational training. They draw a reaction, approve a plan and a spending cap, and get back an energy table, a reaction-coordinate diagram and a report. They cannot judge a route line or a convergence setting, so the menu and the checks have to be safe without their help. Please review with that reader in mind.
 
-The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`.
+The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`. The second release 1 example, `examples/diels-alder/`, is prepared for a first run.
 
 ## 1. Protocol
 

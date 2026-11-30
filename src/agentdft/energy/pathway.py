@@ -127,25 +127,30 @@ def _delta_g(states, left, right):
         return difference(states, {'name':'reference comparison', 'from':left, 'to':right})['delta_g']
 
 
-def _side_reference(states, expr, ends, side):
+def _side_reference(states, expr, ends, ts=None):
     def qualified(keys):
         if keys and all(states.get(k, {}).get('g') is not None for k in keys):
             return dict(id=' + '.join(keys), name=' + '.join(states[k].get('name', k) for k in keys))
     chosen = qualified(resolve(states, expr))
-    connected = []
-    has_end = False
-    for group in terms(expr):
-        candidates = [k for k in group if k in ends]
-        if len(candidates) > 1:
-            candidates = [k for k in candidates if ends[k] == side]
-        if len(candidates) == 1:
-            connected.append(candidates[0])
-            has_end = True
-        elif len(group) == 1 and group[0] not in ends:
-            connected.append(group[0])  # Keep a fixed companion in a summed state.
-        else:
-            return dict(expression=expr, chosen=chosen, irc_end=None, gap_kcal=None)
-    end = qualified(connected) if has_end else None
+    groups = terms(expr)
+    candidates = {k for k in ends if states[k].get('g') is not None}
+    end = None
+    if candidates:
+        matches = [candidates.intersection(group) for group in groups]
+        if any(matches) and all(len(m) <= 1 for m in matches):
+            # Preserve the companions of an end named in a reference term.
+            end = qualified([next(iter(m)) if m else _lowest(states, group) for group,m in zip(groups,matches)])
+        elif len(candidates) == 1:
+            # The end can cover several separate reactants. Only a companion also
+            # present at the TS stays separate alongside that end.
+            key, = candidates
+            keys = [key]
+            if ts and inventory(states,key) != inventory(states,expr):
+                for group in terms(ts):
+                    if group in groups:
+                        keys.append(_lowest(states,group))
+                        groups.remove(group)
+            end = qualified(keys)
     return dict(expression=expr, chosen=chosen, irc_end=end,
                 gap_kcal=_delta_g(states, chosen and chosen['id'], end and end['id']))
 
@@ -177,9 +182,15 @@ def pathways(states, steps, paths, irc_ends=None):
         ts_states = (resolve(states,t) or [k for group in terms(t) for k in group]) if t else []
         ts_jobs = {states[k].get('small_job') for k in ts_states if k in states}
         ends = {k:side for k,(parent,source_step,side) in (irc_ends or {}).items()
-                if (parent in ts_jobs if t else source_step in (None, step['id']))}
-        reference = _energy_reference(states, _side_reference(states,a,ends,'reactant'),
-                                      _side_reference(states,b,ends,'product'), t)
+                if source_step in (None,step['id']) and (not t or parent in ts_jobs)}
+        sides = {}
+        for side, expr in [('reactant',a), ('product',b)]:
+            keys = [k for k in ends if ends[k] == side]
+            sides[side] = _side_reference(states, expr, keys, t)
+            if keys and not sides[side]['irc_end']:
+                complete = False
+                missing.update(dict.fromkeys(k for k in keys if states[k].get('g') is None))
+        reference = _energy_reference(states, sides['reactant'], sides['product'], t)
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
                                 delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
                                 missing_states=list(missing), energy_reference=reference)
@@ -283,7 +294,27 @@ def project_table(ctrl, db):
                                     config.get('concentration_mol_l'), spc.get('expected_symmetry_number')))
             row.update(status='verified', evidence=dict(frequency=small[1], single_point=large[1]))
         states[key] = row
-    zero = config.get('reference_zero', definitions[0]['state'])
+    irc_ends = {}
+    for key, definition in defs.items():
+        job = ctrl.jobs.get(definition.get('small_job'), {})
+        if job.get('kind') == 'min' and job['input']['type'] == 'irc_end':
+            irc = ctrl.jobs[job['parent']]
+            irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
+    table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends)
+    review = _table_review(db, review_digest(table))
+    if review and review['matches']:
+        table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
+        table['reviewed_at'] = review['recorded_at']
+    elif review:
+        table['review'] = 'the energy table changed after its review'
+    return table
+
+
+def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends):
+    """Assemble reference expressions and comparisons from the individual state energies."""
+    config = plan.get('energy', {})
+    states = {k:dict(row) for k,row in states.items()}
+    zero = config.get('reference_zero', next(iter(states)))
     expressions = [zero, *(s[k] for s in plan['steps'] for k in ('reactant','product','ts') if s.get(k))]
     for expr in dict.fromkeys(expressions):
         if expr in states:
@@ -301,41 +332,41 @@ def project_table(ctrl, db):
                             evidence=dict(states_used=chosen), **{k:math.fsum(states[s][k] for s in chosen)
                                                                 if chosen else None for k in FIELDS})
     reference_inventory = inventory(states, zero)
+    comparisons = [(d['from'],d['to']) for d in diffs]
+    comparisons.extend((s['reactant'],s[k]) for s in plan['steps'] for k in ('product','ts') if s.get(k))
+    for ensemble in config.get('effective_barriers', []):
+        comparisons.extend((t,r) for t in ensemble['ts_set'] for r in ensemble['reactant_set'])
     for state in states.values():
         comparable = reference_inventory is not None and inventory(states, state['id']) == reference_inventory
+        if comparable:
+            comparisons.append((zero,state['id']))
         for field in FIELDS:
             value, ref = state[field], states[zero][field]
             state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
-    irc_ends = {}
-    for key, definition in defs.items():
-        job = ctrl.jobs.get(definition.get('small_job'), {})
-        if job.get('kind') == 'min' and job['input']['type'] == 'irc_end':
-            irc = ctrl.jobs[job['parent']]
-            irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
     steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends)
-    zero_ref = _side_reference(states, zero, {k:v[2] for k,v in irc_ends.items()}, 'reactant')
-    if zero_ref['chosen'] and not zero_ref['irc_end']:
-        # The plan may name the winning shape directly as zero.
-        matches = [s['energy_reference']['reactant'] for s in steps]
-        matches = [r for r in matches if r['chosen'] == zero_ref['chosen'] and r['irc_end']]
+    zero_members = [k for group in terms(zero) for k in group if k in irc_ends]
+    zero_ref = _side_reference(states, zero, zero_members)
+    if not zero_ref['irc_end']:
+        # Match the reference to its step, including a zero that names the winning shape directly.
+        matches = [s['energy_reference'][side] for s in steps for side in ('reactant','product')]
+        matches = [r for r in matches if r['irc_end'] and (r['expression'] == zero or
+                   (zero_ref['chosen'] and r['chosen'] == zero_ref['chosen']))]
         if len({r['irc_end']['id'] for r in matches}) == 1:
             zero_ref.update(irc_end=matches[0]['irc_end'], gap_kcal=matches[0]['gap_kcal'])
-    c = dict(ctrl.protocol['thermochemistry'], units='kcal/mol', absolute_units='hartree', reference_zero=zero,
+    c = dict(protocol['thermochemistry'], units='kcal/mol', absolute_units='hartree', reference_zero=zero,
              temperature_k=plan['temperature_k'], pressure_atm=plan['pressure_atm'],
              concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
              reference_frequency_cm1=rules['reference_frequency_cm1'], average_moment_kg_m2=rules['average_moment_kg_m2'],
              low_frequency='harmonic and quasi-harmonic free energies shown together')
+    if any(len(terms(left)) != len(terms(right)) for left,right in comparisons):
+        c['standard_state'] = (f"Standard state: ideal gas at {c['pressure_atm']:g} atm and {c['temperature_k']} K "
+                               "for each separate molecule; no concentration correction." if c['concentration_mol_l'] is None else
+                               f"Concentration standard state {c['concentration_mol_l']} mol/L. Each separated species contributes RT ln(C°RT/p°).")
     table = dict(schema=1, review='awaiting independent review', question=plan['question'], states=list(states.values()),
-                steps=steps, paths=paths, conventions=c, protocol=ctrl.protocol, budget=ctrl.ledger.budget(db),
+                steps=steps, paths=paths, conventions=c, protocol=protocol, budget=budget,
                 zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
-    review = _table_review(db, review_digest(table))
-    if review and review['matches']:
-        table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
-        table['reviewed_at'] = review['recorded_at']
-    elif review:
-        table['review'] = 'the energy table changed after its review'
     return table
 
 

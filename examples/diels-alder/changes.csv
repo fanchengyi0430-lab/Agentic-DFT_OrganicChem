@@ -1,0 +1,9 @@
+name,from,to
+barrier_from_separated_reactants,but_c1 + eth,ts
+reaction_from_separated_reactants,but_c1 + eth,chx_irc|chx_c1
+barrier_connected,cplx_irc,ts
+reaction_connected,cplx_irc,chx_irc
+reverse_barrier_connected,chx_irc,ts
+complex_vs_separated_reactants,but_c1 + eth,cplx_irc
+chx_c1_vs_connected,chx_irc,chx_c1
+reaction_between_located_shapes,but_c1 + eth,chx_c1

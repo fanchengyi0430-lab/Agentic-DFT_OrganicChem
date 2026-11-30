@@ -55,7 +55,7 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
         end = f"the IRC end (`{a['irc_end']['id']}`)"
         if a['gap_kcal'] is not None:
             end += (', the same state (gap 0.00 kcal/mol)' if a['chosen']['id'] == a['irc_end']['id'] else
-                    f", {kcal(a['gap_kcal'])} above the chosen reactant")
+                    f", {kcal(abs(a['gap_kcal']))} {'below' if a['gap_kcal'] < 0 else 'above'} the chosen reactant")
         if ref['irc_barrier_kcal'] is not None:
             quantity = 'the span' if span else 'ΔG‡'
             lines.append(f"From {end}, {quantity} is {kcal(ref['irc_barrier_kcal'])}.")
@@ -64,7 +64,7 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
     if b['gap_kcal'] is not None:
         end = b['irc_end']['id']
         right += (f" (IRC end `{end}`, gap 0.00 kcal/mol)" if b['chosen']['id'] == end else
-                  f", {kcal(b['gap_kcal'])} below the IRC end (`{end}`)")
+                  f", {kcal(abs(b['gap_kcal']))} {'above' if b['gap_kcal'] < 0 else 'below'} the IRC end (`{end}`)")
     if ref['reaction_kcal'] is not None:
         lines.append(f"ΔG {kcal(ref['reaction_kcal'])} from {a['chosen']['name']} to {right}.")
     elif b['gap_kcal'] is not None:
@@ -72,7 +72,7 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
     if ref['irc_reaction_kcal'] is not None:
         lines.append(f"Between the IRC ends, ΔG {kcal(ref['irc_reaction_kcal'])}.")
     for side, label in ((a,'reactant'),(b,'product')):
-        if '|' in side['expression'] and not side['irc_end']:
+        if ('|' in side['expression'] or ' + ' in side['expression']) and not side['irc_end']:
             lines.append(f"The IRC-end {label} comparison is unavailable.")
     return ' '.join(lines)
 
@@ -175,8 +175,8 @@ def write_pathway(ctrl, db, history, entries):
     lines.extend(f"- {s['name']}: {s['symmetry_number']:g}" for s in table['states'] if s.get('symmetry_number'))
     lines.append('')
     c = conventions['concentration_mol_l']
-    lines.append(f'Concentration standard state {c} mol/L. Each separated species contributes RT ln(C°RT/p°).'
-                 if c is not None else 'Gas-phase pressure standard state.')
+    lines.append(conventions.get('standard_state') or (f'Concentration standard state {c} mol/L. Each separated species contributes RT ln(C°RT/p°).'
+                 if c is not None else 'Gas-phase pressure standard state.'))
     if any('|' in expr for expr in states) or any('|' in d[k] for d in table['differences'] for k in ('from', 'to')):
         lines.append('A state written “lowest of N” is the alternative with the lowest harmonic free energy among N qualified alternatives, and it stays unresolved until all N are qualified.')
     lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history]

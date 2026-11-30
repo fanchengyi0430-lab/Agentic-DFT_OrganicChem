@@ -106,8 +106,11 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
         reason = "The lead's reason: " + plan['protocol_reason'] if 'protocol_reason' in plan else 'The plan gives no reason for this choice.'
         lines.extend(['## Protocol', '', f"`{plan['protocol_id']}`, revision {plan['protocol_revision']}. {reason}", '',
                       '## Reviewer checkpoints in this plan', '',
-                      "A job marked `reviewer_checkpoint` does not start until a reviewer's agreement has been recorded for it. "
-                      '`on_pass` names the jobs that a pass makes eligible; a marked job among them still waits for that agreement.', '',
+                      'A job can start when its `parent` has passed and every job that lists it under `on_pass` has passed. '
+                      'A job with the input `irc_end` starts from the last point of the reaction path on the side it names. '
+                      'It can start only when both directions of the IRC pair have passed, and the tool tells the two sides apart by how the forming and '
+                      'breaking distances changed from the transition state to each end, not by the name of the direction. '
+                      "A job marked `reviewer_checkpoint` does not start, even then, until a reviewer's agreement has been recorded for it.", '',
                       *_checkpoint_lines(plan.get('jobs', ctrl.jobs)), '',
                       'The final energy table has its own review, and the report shows its status.', ''])
         if any(f['path'].startswith('plan/sources/') for f in files):
@@ -119,6 +122,8 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
     if table and table['steps']:
         states = {s['id']:s for s in table['states']}
         lines.extend(['## Step energy references', '', *[step_line(s, states) for s in table['steps']], ''])
+        if table['conventions'].get('standard_state'):
+            lines.extend([table['conventions']['standard_state'], ''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
                   '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
                   '', 'The manifest also fingerprints REVIEW.md.', ''])

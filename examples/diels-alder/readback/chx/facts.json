@@ -1,0 +1,320 @@
+{
+  "name": "cyclohexene",
+  "formula": "C6H10",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "diels-alder.cdxml",
+  "source_fragment_id": "60",
+  "source_sha256": "7b4e60a9c77e248243f98b5b0585416b5af9efca6a39afcd0ef733e957c3c442",
+  "numbering": "supplied",
+  "hydrogen_numbering": "tool by parent",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "61"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "62"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "63"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "64"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "65"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": "66"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 7,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "61",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 8,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "61",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 9,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "62",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 10,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "63",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 11,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "64",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 12,
+      "map": 12,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "64",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 13,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "65",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 14,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "65",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 15,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "66",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 16,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "60",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "66",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "C1=CCCCC1",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "chx",
+    "name": "cyclohexene",
+    "role": "product",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "diels-alder.cdxml#60",
+    "atoms": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        6,
+        1
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        3,
+        10
+      ],
+      [
+        4,
+        11
+      ],
+      [
+        4,
+        12
+      ],
+      [
+        5,
+        13
+      ],
+      [
+        5,
+        14
+      ],
+      [
+        6,
+        15
+      ],
+      [
+        6,
+        16
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "diels_alder: forming 1–6",
+    "diels_alder: forming 4–5"
+  ],
+  "bond_order_changes": [
+    "diels_alder: 1–2: double to single",
+    "diels_alder: 2–3: single to double",
+    "diels_alder: 3–4: double to single",
+    "diels_alder: 5–6: double to single"
+  ],
+  "round_trip_smiles": "C1=CCCCC1"
+}

@@ -1,0 +1,297 @@
+{
+  "species": [
+    {
+      "id": "but",
+      "name": "1,3-butadiene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "diels-alder.cdxml#10",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          9
+        ],
+        [
+          4,
+          10
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false
+    },
+    {
+      "id": "eth",
+      "name": "ethylene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "diels-alder.cdxml#40",
+      "atoms": [
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          6
+        ]
+      ],
+      "atom_ids": [
+        "5",
+        "6",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false
+    },
+    {
+      "id": "chx",
+      "name": "cyclohexene",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "diels-alder.cdxml#60",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          6,
+          15
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false
+    }
+  ],
+  "reaction_changes": [
+    {
+      "step": "diels_alder",
+      "bond_changes": [
+        {
+          "maps": [
+            1,
+            2
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            1,
+            6
+          ],
+          "from_order": 0.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            2,
+            3
+          ],
+          "from_order": 1.0,
+          "to_order": 2.0
+        },
+        {
+          "maps": [
+            3,
+            4
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            4,
+            5
+          ],
+          "from_order": 0.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            5,
+            6
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        }
+      ]
+    }
+  ]
+}

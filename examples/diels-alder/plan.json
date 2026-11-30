@@ -1,0 +1,1087 @@
+{
+  "schema": 1,
+  "id": "diels-alder-pilot-01",
+  "question": "What are the free-energy barrier and the reaction free energy of the Diels–Alder reaction of 1,3-butadiene with ethylene to cyclohexene through the concerted transition state, measured from the separated reactants, in the gas phase at 298.15 K and 1 atm?",
+  "pilot": "diels-alder",
+  "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
+  "protocol_revision": 2,
+  "protocol_reason": "1,3-Butadiene, ethylene, the concerted transition state and cyclohexene are neutral, closed-shell, main-group species of at most 16 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is a level in common use for barriers of pericyclic reactions of organic molecules, and it is the level whose job inputs and checks this tool was built and tested with. Only the concerted, closed-shell path is computed; a stepwise path through a diradical is outside this protocol. The entry is a pilot entry: its accuracy for this barrier has not been validated here, and the report states the level beside every number.",
+  "temperature_k": 298.15,
+  "pressure_atm": 1,
+  "cap_core_hours": 100,
+  "estimated_core_hours": 57.333333333333336,
+  "resources": {
+    "nodes": 1,
+    "tasks": 1,
+    "cores": 8,
+    "gaussian_gb": 8,
+    "slurm_gb": 10,
+    "limit_minutes": 20
+  },
+  "species": [
+    {
+      "id": "but",
+      "name": "1,3-butadiene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn in diels-alder.cdxml, fragment 10. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape(s) but_c1.xyz are the lead agent's: force-field (MMFF94) shapes made with dft structures prepare and recorded in prepared/but/preparation.json. They are starting points, not results.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          9
+        ],
+        [
+          4,
+          10
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 2
+    },
+    {
+      "id": "eth",
+      "name": "ethylene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn in diels-alder.cdxml, fragment 40. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape(s) eth.xyz are the lead agent's: force-field (MMFF94) shapes made with dft structures prepare and recorded in prepared/eth/preparation.json. They are starting points, not results.",
+      "atoms": [
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          6
+        ]
+      ],
+      "atom_ids": [
+        "5",
+        "6",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 4
+    },
+    {
+      "id": "chx",
+      "name": "cyclohexene",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn in diels-alder.cdxml, fragment 60. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape(s) chx_c1.xyz are the lead agent's: force-field (MMFF94) shapes made with dft structures prepare and recorded in prepared/chx/preparation.json. They are starting points, not results.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          6,
+          15
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 2
+    },
+    {
+      "id": "ts",
+      "name": "concerted transition state",
+      "role": "transition state",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": "Concerted transition structure in which both new carbon-carbon bonds form together: Houk, Lin and Brown, J. Am. Chem. Soc. 1986, 108, 554. The starting geometry ts_guess.xyz, with its two held distances, is the lead agent's: made by build_ts_guess.py and recorded in ts_guess.json.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          6,
+          15
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1,
+      "inferred_from_literature": true
+    },
+    {
+      "id": "cplx",
+      "name": "butadiene–ethylene encounter complex",
+      "role": "intermediate",
+      "origin": "agent-proposed",
+      "contributor": "agent",
+      "source": "The lead agent's own proposal, not supplied by the user: the reactant-side end of the reaction path is expected to be butadiene and ethylene lying next to each other with no bond between them. It is included so that the path can be checked from the transition state back to the reactants. Its starting geometry comes from the reaction path itself.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          6,
+          15
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    }
+  ],
+  "structure_sources": [
+    "diels-alder.cdxml",
+    "structures.json",
+    "readback/readback.md",
+    "readback/but/facts.json",
+    "readback/but/readback.svg",
+    "prepared/but/preparation.json",
+    "readback/eth/facts.json",
+    "readback/eth/readback.svg",
+    "prepared/eth/preparation.json",
+    "readback/chx/facts.json",
+    "readback/chx/readback.svg",
+    "prepared/chx/preparation.json",
+    "ts_guess.json"
+  ],
+  "states": [
+    {
+      "id": "but_c1",
+      "terms": [
+        {
+          "species_id": "but",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "but_c1",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "eth",
+      "terms": [
+        {
+          "species_id": "eth",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "eth",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "chx_c1",
+      "terms": [
+        {
+          "species_id": "chx",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "chx_c1",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ts",
+      "terms": [
+        {
+          "species_id": "ts",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_irc",
+      "terms": [
+        {
+          "species_id": "cplx",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_irc",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "chx_irc",
+      "terms": [
+        {
+          "species_id": "chx",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "chx_irc",
+      "reference_group": "diels_alder",
+      "spin_multiplicity": 1,
+      "spectators": []
+    }
+  ],
+  "steps": [
+    {
+      "id": "diels_alder",
+      "reactants": [
+        {
+          "species_id": "but",
+          "coefficient": 1
+        },
+        {
+          "species_id": "eth",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "chx",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "concerted"
+      ],
+      "forming": [
+        [
+          1,
+          6
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "breaking": [],
+      "guides": [
+        "Concerted, synchronous transition structure with a mirror plane (literature).",
+        "Starting distances for the frozen guess: C1-C6 and C4-C5 both 2.25 angstrom (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 3,
+          "core_seconds": 36000
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 3,
+          "core_seconds": 50400
+        }
+      ],
+      "reactant": "but_c1 + eth",
+      "product": "chx_irc|chx_c1",
+      "ts": "ts"
+    }
+  ],
+  "conformer_limits": {
+    "but": 1,
+    "eth": 1,
+    "chx": 1,
+    "note": "Lowest force-field conformers only. This is a check, not a search."
+  },
+  "outputs": {
+    "archive_raw": true,
+    "large_file_bytes": 2000000000,
+    "si": false,
+    "structure_images": false,
+    "plain_decisions": false
+  },
+  "jobs": {
+    "but_c1": {
+      "kind": "min",
+      "species": "but",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "but_c1.xyz"
+      },
+      "on_pass": [
+        "but_c1_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "but_c1_sp": {
+      "kind": "sp",
+      "species": "but",
+      "parent": "but_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "eth": {
+      "kind": "min",
+      "species": "eth",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "eth.xyz"
+      },
+      "on_pass": [
+        "eth_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "eth_sp": {
+      "kind": "sp",
+      "species": "eth",
+      "parent": "eth",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "chx_c1": {
+      "kind": "min",
+      "species": "chx",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "chx_c1.xyz"
+      },
+      "on_pass": [
+        "chx_c1_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "chx_c1_sp": {
+      "kind": "sp",
+      "species": "chx",
+      "parent": "chx_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "guess": {
+      "kind": "constrained_freq",
+      "species": "ts",
+      "parent": null,
+      "step": "diels_alder",
+      "input": {
+        "type": "file",
+        "file": "ts_guess.xyz"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              6
+            ],
+            "target": 2.25
+          },
+          {
+            "pair": [
+              4,
+              5
+            ],
+            "target": 2.25
+          }
+        ],
+        "spectator_groups": [
+          [
+            9
+          ],
+          [
+            10
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 3
+          },
+          {
+            "atom": 11,
+            "attached_to": 4
+          },
+          {
+            "atom": 12,
+            "attached_to": 4
+          },
+          {
+            "atom": 13,
+            "attached_to": 5
+          },
+          {
+            "atom": 14,
+            "attached_to": 5
+          },
+          {
+            "atom": 15,
+            "attached_to": 6
+          },
+          {
+            "atom": 16,
+            "attached_to": 6
+          }
+        ]
+      },
+      "on_pass": [
+        "ts"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "ts": {
+      "kind": "ts",
+      "species": "ts",
+      "parent": "guess",
+      "step": "diels_alder",
+      "input": {
+        "type": "parent"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "spectator_groups": [
+          [
+            9
+          ],
+          [
+            10
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 3
+          },
+          {
+            "atom": 11,
+            "attached_to": 4
+          },
+          {
+            "atom": 12,
+            "attached_to": 4
+          },
+          {
+            "atom": 13,
+            "attached_to": 5
+          },
+          {
+            "atom": 14,
+            "attached_to": 5
+          },
+          {
+            "atom": 15,
+            "attached_to": 6
+          },
+          {
+            "atom": 16,
+            "attached_to": 6
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_sp",
+        "irc_f",
+        "irc_r"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 30
+      }
+    },
+    "ts_sp": {
+      "kind": "sp",
+      "species": "ts",
+      "parent": "ts",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "irc_f": {
+      "kind": "irc",
+      "species": "ts",
+      "parent": "ts",
+      "step": "diels_alder",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "partner": "irc_r",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      }
+    },
+    "irc_r": {
+      "kind": "irc",
+      "species": "ts",
+      "parent": "ts",
+      "step": "diels_alder",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "partner": "irc_f",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      }
+    },
+    "cplx_irc_min": {
+      "kind": "min",
+      "species": "cplx",
+      "parent": "irc_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "cplx_irc_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "cplx_irc_sp": {
+      "kind": "sp",
+      "species": "cplx",
+      "parent": "cplx_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "chx_irc_min": {
+      "kind": "min",
+      "species": "chx",
+      "parent": "irc_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "chx_irc_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true
+    },
+    "chx_irc_sp": {
+      "kind": "sp",
+      "species": "chx",
+      "parent": "chx_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    }
+  },
+  "energy": {
+    "states_file": "states.csv",
+    "differences_file": "changes.csv",
+    "reference_zero": "but_c1 + eth",
+    "paths": [
+      {
+        "id": "concerted",
+        "states": [
+          "but_c1 + eth",
+          "chx_irc|chx_c1"
+        ],
+        "steps": [
+          "diels_alder"
+        ]
+      }
+    ]
+  }
+}

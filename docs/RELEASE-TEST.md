@@ -2,7 +2,7 @@
 
 **Draft, revision 1.** Written by Claude for the first release test. Not yet carried out.
 
-A release is done when a textbook reaction of its class runs on the example site from a fresh clone, from a ChemDraw drawing to the report and energy diagram, with no manual help after the plan is approved (specification R-31, §16, §17). For release 1 the reaction is the Claisen rearrangement in [`examples/ts-pilot/`](../examples/ts-pilot/README.md). This page is the procedure and the pass conditions. Commands are shown for Windows; `dft.cmd` is the launcher in the clone.
+A release is done when a textbook reaction of its class runs on the example site from a fresh clone, from a ChemDraw drawing to the report and energy diagram, with no manual help after the plan is approved (specification R-31, §16, §17). For release 1 the first reaction is the Claisen rearrangement in [`examples/ts-pilot/`](../examples/ts-pilot/README.md). After Claisen passes, run [butadiene + ethylene Diels–Alder](../examples/diels-alder/README.md) to test the separated-reactant reference. This page is the procedure and the pass conditions. Commands are shown for Windows; `dft.cmd` is the launcher in the clone.
 
 ## What counts as manual help
 

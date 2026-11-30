@@ -217,12 +217,15 @@ def render(table, output, *, from_project=False):
         lines = [heading]
         ref = table.get('zero_reference')
         if ref and ref['gap_kcal'] is not None:
-            lines.append(f"Zero is {ref['chosen']['name']}. The IRC end lies {ref['gap_kcal']:.2f} kcal/mol above it."
+            gap = ref['gap_kcal']
+            lines.append(f"Zero is {ref['chosen']['name']}. The IRC end lies {abs(gap):.2f} kcal/mol {'below' if gap < 0 else 'above'} it."
                          if ref['chosen']['id'] != ref['irc_end']['id'] else
                          f"Zero is {ref['chosen']['name']}, the IRC end (gap 0.00 kcal/mol).")
-        elif ref and ref['chosen'] and '|' in ref['expression']:
+        elif ref and ref['chosen'] and ('|' in ref['expression'] or ' + ' in ref['expression']):
             lines.append(f"Zero is {ref['chosen']['name']}. The IRC-end offset is unavailable.")
         lines += ['//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]
+        if c.get('standard_state'):
+            lines.append(c['standard_state'])
         if from_project:
             review = table.get('review')
             lines.append(review[:1].upper() + review[1:] if isinstance(review, str)

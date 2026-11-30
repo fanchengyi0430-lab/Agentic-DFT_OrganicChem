@@ -1,0 +1,145 @@
+{
+  "name": "ethylene",
+  "formula": "C2H4",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "diels-alder.cdxml",
+  "source_fragment_id": "40",
+  "source_sha256": "7b4e60a9c77e248243f98b5b0585416b5af9efca6a39afcd0ef733e957c3c442",
+  "numbering": "supplied",
+  "hydrogen_numbering": "supplied",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "41"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "42"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "41",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "41",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "42",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "diels-alder.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "42",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "C=C",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "eth",
+    "name": "ethylene",
+    "role": "reactant",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "diels-alder.cdxml#40",
+    "atoms": [
+      "C",
+      "C",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        6
+      ]
+    ],
+    "atom_ids": [
+      "5",
+      "6",
+      "13",
+      "14",
+      "15",
+      "16"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "diels_alder: forming 1–6",
+    "diels_alder: forming 4–5"
+  ],
+  "bond_order_changes": [
+    "diels_alder: 5–6: double to single"
+  ],
+  "round_trip_smiles": "C=C"
+}

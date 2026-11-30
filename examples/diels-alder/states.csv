@@ -1,0 +1,7 @@
+state,small_job,sp_job,species,origin,fill_from,name
+but_c1,but_c1,but_c1_sp,but,user-drawn,,"1,3-butadiene, shape 1"
+eth,eth,eth_sp,eth,user-drawn,,ethylene
+chx_c1,chx_c1,chx_c1_sp,chx,user-drawn,,"cyclohexene, shape 1"
+ts,ts,ts_sp,ts,literature,,concerted TS
+cplx_irc,cplx_irc_min,cplx_irc_sp,cplx,agent-proposed,,"butadiene–ethylene complex, IRC end"
+chx_irc,chx_irc_min,chx_irc_sp,chx,user-drawn,,"cyclohexene, IRC end"

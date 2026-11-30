@@ -132,7 +132,7 @@ class TransitionStatePilotExample(ProjectCase):
 
 ## Reviewer checkpoints in this plan
 
-A job marked `reviewer_checkpoint` does not start until a reviewer's agreement has been recorded for it. `on_pass` names the jobs that a pass makes eligible; a marked job among them still waits for that agreement.
+A job can start when its `parent` has passed and every job that lists it under `on_pass` has passed. A job with the input `irc_end` starts from the last point of the reaction path on the side it names. It can start only when both directions of the IRC pair have passed, and the tool tells the two sides apart by how the forming and breaking distances changed from the transition state to each end, not by the name of the direction. A job marked `reviewer_checkpoint` does not start, even then, until a reviewer's agreement has been recorded for it.
 
 - irc_f, irc_r wait for the review of ts
 - ave_irc_min, pent_irc_min wait for the review of irc_f, irc_r

@@ -1,0 +1,16 @@
+{
+  "mode": "made-up energies for testing sum references, not calculation results",
+  "states": [
+    {"id": "a1", "name": "A1", "atoms": ["C"], "made_up_kcal": -10},
+    {"id": "a2", "name": "A2", "atoms": ["C"], "made_up_kcal": -11},
+    {"id": "b", "name": "B", "atoms": ["H"], "made_up_kcal": -5},
+    {"id": "complex", "name": "Complex", "atoms": ["C", "H"], "made_up_kcal": -14},
+    {"id": "t", "name": "Saddle", "atoms": ["C", "H"], "made_up_kcal": -6},
+    {"id": "p", "name": "Product", "atoms": ["C", "H"], "made_up_kcal": -19}
+  ],
+  "complex_below_reference_kcal": -18,
+  "steps": [{"id": "join", "reactant": "a1|a2 + b", "product": "p", "ts": "t"}],
+  "paths": [{"id": "Test path", "states": ["a1|a2 + b", "p"], "steps": ["join"]}],
+  "differences": [{"name": "test reaction", "from": "a1|a2 + b", "to": "p"}],
+  "irc_ends": {"complex": ["t", "join", "reactant"], "p": ["t", "join", "product"]}
+}
