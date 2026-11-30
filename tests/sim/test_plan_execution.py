@@ -247,6 +247,11 @@ class PlanExecutionTests(ProjectCase):
                 self.assertEqual((gate['disposition'], gate['reasons']), ('HOLD', ['scheduler_failed']))
                 if case == 'science':
                     self.assertTrue(any(not c['ok'] for c in gate['checks']))
+                if case == 'cap':
+                    ctrl.decide(attempt,'minimum','retry','Repeat after scheduler stop',dict(recipe='resubmit'))
+                    with self.assertRaisesRegex(ValueError,'waiting for your answer'):
+                        ctrl.submit('minimum')
+                    continue
                 with self.assertRaisesRegex(ValueError, message):
                     ctrl.decide(attempt, 'minimum', 'retry', 'Repeat after scheduler stop', dict(recipe='resubmit'))
                 self.assertEqual(ctrl.job_status()['jobs']['minimum'], 'HOLD')
@@ -256,8 +261,11 @@ class PlanExecutionTests(ProjectCase):
         plan['jobs']['single_point']['input'] = dict(type='checkpoint')
         plan['jobs']['other'] = dict(plan['jobs']['minimum'], on_pass=[])
         plan['jobs']['competing'] = dict(plan['jobs']['minimum'], on_pass=[])
-        plan['cap_core_hours'] = 1
+        plan['jobs']['competing'].update(resources=dict(plan['resources'],limit_minutes=1),
+                                       resource_ceiling=dict(plan['resources'],limit_minutes=30))
+        plan['cap_core_hours'] = 2.1
         ctrl = self.scheduler_project(plan)
+        competing = self.finish('competing',['job_fails'])['attempt']
         parent = self.finish('minimum')['attempt']
         other = self.finish('other')['attempt']
         attempt = ctrl.submit('single_point')['attempt']
@@ -277,8 +285,10 @@ class PlanExecutionTests(ProjectCase):
         check_changes(decide)
         decide()
         check_changes(lambda: ctrl.submit('single_point'))
+        ctrl.decide(competing,'minimum','retry','Allow a longer scheduler reservation',
+                    dict(recipe='resubmit',resources=dict(limit_minutes=30)))
         ctrl.submit('competing')
-        with self.assertRaisesRegex(ValueError, 'cap'):
+        with self.assertRaisesRegex(ValueError, 'waiting for running calculations to settle'):
             ctrl.submit('single_point')
         with ctrl.ledger.transaction() as db:
             child, = ctrl._attempts(db, 'single_point')
@@ -353,6 +363,11 @@ class PlanExecutionTests(ProjectCase):
                 self.assertEqual(result['verdict'], 'HOLD')
                 with self.assertRaisesRegex(ValueError, 'eligible recipe'):
                     self.ctrl.decide(result['attempt'], gate, 'retry', 'No recovery selected')
+                if 'cap' in options:
+                    self.ctrl.decide(result['attempt'],gate,'retry','Reviewed',dict(recipe='ts_search',step=3))
+                    with self.assertRaisesRegex(ValueError,'waiting for your answer'):
+                        self.ctrl.submit('search')
+                    continue
                 with self.assertRaisesRegex(ValueError, message):
                     self.ctrl.decide(result['attempt'], gate, 'retry', 'Reviewed', dict(recipe='ts_search', step=3))
                 self.ctrl.decide(result['attempt'], gate, 'close', 'Branch closed')

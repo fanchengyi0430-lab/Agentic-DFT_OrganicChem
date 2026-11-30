@@ -194,6 +194,14 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
             # A hand-recorded answer dates the review, not a separate request.
             words = [] if d['id'] in requested else [wording(ref,'checkpoints',ck)]
             add(when,'the reviewer agent',[*words,wording(ref,'decisions',kind)],record,d['reason'])
+        elif d['question']=='Leave search rung':
+            add(when,'the lead agent',[f"The lead agent left rung {evidence[0]} of step {scope}."],record,d['reason'])
+        elif d['question'] in ('Question for the user','Update cap question','Answer question'):
+            if d['question']=='Answer question':
+                add(when,'you',[f'You answered question {evidence[0]}.'],record,d['reason'])
+            else:
+                add(when,'the lead agent' if actor=='lead' else 'the tool',
+                    ['The following calculations needed your decision: '+', '.join(evidence[0]['jobs'])+'.'],record,d['reason'])
         else:
             words = [wording(ref,'decisions',kind)]
             meaning = None
@@ -207,7 +215,8 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
                     words.append(wording(ref,'recipes',recipe))
             if kind=='close':
                 meaning = 'This branch could supply no further result.'
-            if d['question']=='Assess unresolved step':
+            if d['question'] in ('Assess unresolved step','Assess closed step') and any(
+                    s['id']==scope and s['status']=='unresolved' for s in table['steps']):
                 meaning = 'The report left the barrier for this step unresolved.'
             if kind=='approve':
                 record += ', plan/approval.txt'

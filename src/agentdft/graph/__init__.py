@@ -21,7 +21,10 @@ def compile_graph(plan):
     if not isinstance(jobs, dict) or not jobs:
         raise ValueError('a plan needs named jobs')
     species = {s['id'] for s in plan['species']}
-    steps = {s['id'] for s in plan.get('steps', [])}
+    steps = {s['id']: s for s in plan.get('steps', [])}
+    tracked = {job.get('step') for job in jobs.values() if 'rung' in job}
+    if tracked and len(steps) != len(plan.get('steps', [])):
+        raise ValueError('duplicate elementary step')
     deps = {}
     for key, job in jobs.items():
         if not ID.fullmatch(key) or job['kind'] not in GATES or job['species'] not in species:
@@ -36,6 +39,13 @@ def compile_graph(plan):
             raise ValueError('checkpoint force_constants must be a boolean')
         if 'step' in job and job['step'] not in steps:
             raise ValueError('unknown elementary step')
+        if 'rung' in job or (job.get('step') in tracked and job['kind'] in ('constrained','constrained_freq','scan','ts')):
+            rungs = steps.get(job.get('step'), {}).get('rungs', [])
+            number = job.get('rung')
+            if type(number) != int or not 1 <= number <= len(rungs):
+                raise ValueError('each search job of a tracked step needs a rung in its planned range')
+            if any(type(r.get(k)) != int or r[k] < 1 for r in rungs for k in ('attempt_limit','core_seconds')):
+                raise ValueError('each search rung needs positive integer attempt and core-second allowances')
         parent = job.get('parent')
         source = job['input']['type']
         if source not in ('file', 'parent', 'checkpoint', 'irc_end', 'scan_point'):
@@ -104,6 +114,26 @@ def compile_graph(plan):
             ordered[key] = jobs[key]
             pending.remove(key)
     return ordered
+
+
+def dependents(jobs, roots):
+    successors = {k:set(j.get('on_pass', [])) for k,j in jobs.items()}
+    for key, job in jobs.items():
+        parents = {job.get('parent'), job.get('same_as'), job.get('run_if', {}).get('job')}
+        if job['input']['type'] == 'irc_end':
+            irc = jobs[job['parent']]
+            parents.update(k for k,j in jobs.items() if j['kind'] == 'irc' and j['parent'] == irc['parent']
+                           and (k == irc.get('partner') or ('partner' not in irc and
+                                j['input']['direction'] != irc['input']['direction'])))
+        for parent in parents - {None}:
+            successors[parent].add(key)
+    affected = set(roots)
+    pending = list(affected)
+    while pending:
+        children = successors[pending.pop()] - affected
+        affected.update(children)
+        pending.extend(children)
+    return affected
 
 
 def readiness(jobs, job_id, records, reviewed, remaining, cost):

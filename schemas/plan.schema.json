@@ -220,6 +220,7 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
           },
+          "rung": { "type": "integer", "minimum": 1 },
           "input": {
             "type": "object",
             "required": [

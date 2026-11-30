@@ -42,6 +42,7 @@ REQUESTS = """CREATE TABLE requests(id INTEGER PRIMARY KEY, kind TEXT NOT NULL C
  token TEXT, expires REAL, result TEXT, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"""
 ACTIVE = "CREATE UNIQUE INDEX active_request ON requests(kind,target) WHERE state IN ('pending','launched')"
 EVENT_REQUEST = 'CREATE UNIQUE INDEX request_event ON events(request)'
+EVENT_QUESTION = 'CREATE UNIQUE INDEX question_event ON events(question)'
 
 DDL = f"""
 CREATE TABLE project(id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap >= 0));
@@ -58,13 +59,14 @@ CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT N
 CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
  state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
  acknowledged INTEGER NOT NULL DEFAULT 0, launched INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0,
- request INTEGER REFERENCES requests);
+ request INTEGER REFERENCES requests, question TEXT REFERENCES decisions);
 {REQUESTS};
 {ACTIVE};
 {EVENT_REQUEST};
+{EVENT_QUESTION};
 {COMPARISONS};
 CREATE INDEX attempts_by_task ON attempts(task);
-PRAGMA user_version=5;
+PRAGMA user_version=6;
 """
 
 
@@ -126,7 +128,24 @@ class Ledger:
                 db.execute(EVENT_REQUEST)
                 db.execute('PRAGMA user_version=5')
                 db.commit()
-            elif version != 5:
+                version = 5
+            if version == 5:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('ALTER TABLE events ADD COLUMN question TEXT REFERENCES decisions')
+                db.execute(EVENT_QUESTION)
+                opening = None
+                for row in db.execute("""SELECT id,question FROM decisions WHERE actor='controller' AND
+                        question IN ('Restore cluster access','Cluster access restored') ORDER BY rowid""").fetchall():
+                    if row['question'] == 'Restore cluster access' and opening is None:
+                        opening = row['id']
+                        db.execute("INSERT INTO events(state,question) VALUES('access',?)", (opening,))
+                    elif row['question'] == 'Cluster access restored' and opening:
+                        db.execute('UPDATE decisions SET supersedes=? WHERE id=?', (opening,row['id']))
+                        db.execute('UPDATE events SET acknowledged=1 WHERE question=?', (opening,))
+                        opening = None
+                db.execute('PRAGMA user_version=6')
+                db.commit()
+            elif version != 6:
                 raise ValueError('unknown project ledger version')
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')

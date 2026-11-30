@@ -65,7 +65,7 @@ class SliceTests(ProjectCase):
 
     def test_cap_before_submission(self):
         c = self.start(2399)
-        with self.assertRaisesRegex(ValueError, 'cap'):
+        with self.assertRaisesRegex(ValueError, 'waiting for your answer to question'):
             c.submit('minimum')
         self.assertEqual(c.budget()['reserved'], 0)
         self.assertFalse((c.transport.remote / 'jobs').exists())
@@ -73,19 +73,20 @@ class SliceTests(ProjectCase):
     def test_spend_counts_at_admission(self):
         c = self.start(2400)
         self.finish('minimum')
-        with self.assertRaisesRegex(ValueError, 'cap'):
+        with self.assertRaisesRegex(ValueError, 'waiting for your answer to question'):
             c.submit('single_point')
 
     def test_outstanding_and_late_accounting(self):
         c = self.start(2500)
         attempt = self.finish('minimum', ['missing_accounting'])['attempt']
         self.assertEqual(c.budget()['reserved'], 2400)
-        with self.assertRaisesRegex(ValueError, 'cap'):
+        with self.assertRaisesRegex(ValueError, 'waiting for running calculations to settle'):
             c.submit('single_point')
         (c.transport.remote / 'jobs' / attempt / 'accounting.ready').touch()
         c.poll(attempt)
         c.poll(attempt)
         self.assertEqual(c.budget()['spent'], 72)
+        self.assertNotIn('questions',c.job_status())
         self.assertEqual(c.submit('single_point')['state'], 'RUNNING')
 
     def test_existing_ledger_preserves_identity_reservation_and_evidence(self):
@@ -102,12 +103,14 @@ class SliceTests(ProjectCase):
             db.execute('ALTER TABLE decisions DROP COLUMN recorded_at')
             db.execute('ALTER TABLE events DROP COLUMN launched')
             db.execute('ALTER TABLE events DROP COLUMN updated')
+            db.execute('DROP INDEX question_event')
+            db.execute('ALTER TABLE events DROP COLUMN question')
             db.execute('DROP INDEX request_event')
             db.execute('ALTER TABLE events DROP COLUMN request')
             db.execute('DROP TABLE requests')
             db.execute('PRAGMA user_version=1')
         with c.ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 5)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
             self.assertIsNone(db.execute('SELECT recorded_at FROM decisions').fetchone()[0])
             self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
@@ -185,7 +188,7 @@ class SliceTests(ProjectCase):
         with self.assertRaisesRegex(ValueError, 'written reason'):
             c.decide(a, 'minimum', 'retry', ' ')
         c.decide(a, 'minimum', 'retry', 'Reviewed failure')
-        with self.assertRaisesRegex(ValueError, 'cap'):
+        with self.assertRaisesRegex(ValueError, 'waiting for your answer to question'):
             c.submit('minimum')
         self.assertEqual(c.budget()['reserved'], 0)
 

@@ -3,6 +3,25 @@ from ..energy import assemble
 from ..energy.pathway import project_table, review_line
 from ..gates import gaussian_diagnostics
 from ..io import encoded, publish
+from ..controller.questions import questions, when
+
+
+def question_section(lines, asked):
+    if not asked:
+        return
+    start = next((i for i,line in enumerate(lines) if line.startswith('## ')),len(lines))
+    section = ['## Questions that stopped part of the work', '']
+    for q in asked:
+        section.extend([f"Question {q['id']} ({q['kind']}) — asked {when(q['asked'])}", '',q['found'],''])
+        section.extend(f'- {name} — {cost}' for name,cost in q['choices'])
+        section.extend(['',f"Answered by {q['actor']} on {when(q['answered'])}: {q['answer']}" if q['state']=='answered'
+                        else 'not answered yet','Affected jobs: ' + ', '.join(q['jobs'])])
+        if q['steps']:
+            section.append('Affected steps: ' + ', '.join(q['steps']))
+        section.append('')
+    lines[start:start] = section
+    if any(q['state']=='open' for q in asked):
+        lines[2:2] = ['Part of this work is waiting for your answer: see "Questions that stopped part of the work".','']
 
 
 def decision_block(decision):
@@ -51,7 +70,26 @@ def write(controller, flags=()):
         if 'energy' in controller.plan:
             from .pathway import write_pathway
             return write_pathway(controller, db, history, entries, flags)
-        if not entries and not flags:
+        asked = questions(controller,db)
+        if controller.plan['steps'] and not flags:
+            from .pathway import step_history
+            from ..search import allowances, closures
+            ladders = allowances(controller,db)
+            _, unresolved = closures(controller,ladders,asked)
+            decisions = list(db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid"))
+            lines = ['# Pathway report','',controller.plan['question'],'','This plan supplies no energy table.','']
+            for step in controller.plan['steps']:
+                key = step['id']
+                lines.append('## Step ' + key)
+                step_history(lines,dict(step,status='unresolved'),ladders.get(key,[]),key in unresolved,decisions,set())
+                lines.append('')
+            lines.extend([*history,*reviewer_checkpoints(db),''])
+            question_section(lines,asked)
+            path = controller.root/'results/report.md'
+            publish(path,'\n'.join(lines).encode())
+            controller.ledger.artifact(db,path,'publication',archive=True)
+            return {'report':'results/report.md'}
+        if not entries and not flags and not asked:
             raise ValueError('no recorded verdicts to report')
         extras, current = {}, None
         if flags:
@@ -64,6 +102,7 @@ def write(controller, flags=()):
             if controller.plan.get('pilot') == 'ethylene':
                 lines.extend(['**Review status** — ' + review_line(current or project_table(controller, db)) + '.', ''])
             lines.extend([*history, *reviewer_checkpoints(db), ''])
+            question_section(lines,asked)
             publish(path, '\n'.join(lines).encode())
             controller.ledger.artifact(db, path, 'publication', archive=True)
             return {'report': 'results/report.md', **publish_extras(controller,db,extras)}
@@ -106,6 +145,7 @@ def write(controller, flags=()):
             report[report.index('Archived raw bytes are in ../archive/ by SHA-256. The ledger maps each file to its digest.')] = (
                 'Working logs and remote inventory fingerprints are in the attempt folders. Raw archiving was off.')
         report.extend([*history, *reviewer_checkpoints(db), ''])
+        question_section(report,asked)
         for name, data in [('energy-table.json', encoded(table)), ('report.md', '\n'.join(report).encode())]:
             path = controller.root / 'results' / name
             publish(path, data)

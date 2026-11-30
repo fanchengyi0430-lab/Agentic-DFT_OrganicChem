@@ -179,3 +179,7 @@ Working on one real Slurm site: the Windows `ssh` client prompts for the passwor
 Not yet exercised on a real site: the single-point job, the report from real data, the large-file notice, a session left idle for long, key-based login, macOS.
 
 Job 1 failed in Gaussian's input reader because zero coordinates were written as `0`. Job 2 completed normally and is a valid minimum, held only by the frequency comparison with the revision 0 reference (largest difference 0.83 cm⁻¹ against 0.5 cm⁻¹).
+
+## When a question is open
+
+`dft status --project PROJECT` names the waiting jobs and the question number. Read the findings, affected jobs, costs and choices with `dft escalation show --project PROJECT --id N`. Write the line for your choice in a file and record it with `dft escalation answer --project PROJECT --id N --user-confirmation-file FILE`. A cap raise accepts a whole number at or above the minimum shown. Closing a branch leaves its dependent steps unresolved. For a sign-in interruption, restore access as usual. The watcher detects its return. Other branches of a cap or chemistry question can keep running while you decide.

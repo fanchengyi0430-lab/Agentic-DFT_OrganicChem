@@ -255,6 +255,9 @@ class PilotRehearsal(ProjectCase):
             for kind, count in [('spectator share', 2), ('nontransferring atom stretch', 8), ('nontransferring atom share', 8)]:
                 self.assertEqual([c['ok'] for c in verdict['checks'] if c['check'] == kind], [True]*count)
 
+        rungs = command('status')['rungs']['claisen']
+        self.assertEqual([(r['state'],r['attempts'],r['spent'],r['reserved']) for r in rungs],
+                         [('completed',1,144,0),('succeeded',2,288,0)])
         directions = ('irc_f', 'irc_r')
         r1 = reason('ts-review.txt', 'AGREE\nThe imaginary mode follows the forming and breaking bonds.')
         for job in directions:
@@ -350,7 +353,7 @@ class PilotRehearsal(ProjectCase):
             self.assertNotIn('|', ' '.join(labels))
         self.assertFalse(any((results/n).exists() for n in ('si','structures','decisions.md')))
         original = {p.name:p.read_bytes() for p in results.iterdir() if p.is_file()}
-        pins = {'report.md':'1de575fa63a48344fdec26befb8580dc24a2a2ab0c09eb07b501dc72e771b092',
+        pins = {'report.md':'f6c3186d22cbfcf2ad92df549fa61ac735302fecd3561400e76e3ecfbb5a442c',
                 'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
                 'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
         for name in pins.keys() & original.keys():
@@ -430,6 +433,6 @@ class PilotRehearsal(ProjectCase):
             for p,raw in first.items():
                 self.assertEqual(raw,ctrl.ledger.verified(db,p))
                 self.assertFalse(any(s.lower().encode() in raw.lower() for s in forbidden))
-                self.assertNotRegex(raw,rb'(?i)/home/|/tmp/|[a-z]:\\')
+                self.assertNotRegex(raw,rb'(?i)/(?:home|tmp)/|[a-z]:\\')
         command('report','--si','--structures','--plain-decisions')
         self.assertEqual(first,{p:p.read_bytes() for p in files})

@@ -23,7 +23,7 @@ from tests.unit import test_general_gates as f
 class PathwayCase(ProjectCase):
     def pathway_inputs(self, zero='a', checkpoints=(), *, summed=False):
         plan = read_json(EXAMPLE / 'plan.json')
-        plan.update(pilot='offline', protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
+        plan.update(pilot='offline', cap_core_hours=8, protocol_id='m062x-631gd-6311pgdp-gas-tight', temperature_k=300)
         bonds = [[1,2], [2,3], [1,3]]
         plan['species'][0].update(atoms=['C']*3, bonds=bonds, expected_symmetry_number=2)
         plan['jobs'] = {}

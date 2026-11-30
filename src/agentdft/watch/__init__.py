@@ -27,11 +27,16 @@ def validate_wake(argv, placeholder='{packet}'):
 def queued(ctrl):
     with ctrl.ledger.transaction() as db:
         rows = db.execute("""SELECT e.id AS event_id,e.attempt,a.state,a.collected,v.disposition,c.disposition AS comparison,
-                e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
+                e.question,e.state AS event_kind,e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
                 LEFT JOIN verdict_refs v ON v.attempt=a.id LEFT JOIN comparison_refs c ON c.attempt=a.id
                 LEFT JOIN requests r ON r.id=e.request WHERE e.acknowledged=0 ORDER BY e.id""")
-        return [_request_event(r) if r['request'] else {k:r[k] for k in ('event_id','attempt','state','collected','disposition','comparison')}
+        return [_question_event(r) if r['question'] else _request_event(r) if r['request'] else
+                {k:r[k] for k in ('event_id','attempt','state','collected','disposition','comparison')}
                 for r in rows]
+
+
+def _question_event(row):
+    return dict(event_id=row['event_id'], question=row['event_id'], kind=row['event_kind'])
 
 
 def _request_event(row):
@@ -54,7 +59,7 @@ def _packet(ctrl, launching):
                        (row['expires'] + _backoff(row['deliveries']), row['id']))
         if launching and db.execute('SELECT 1 FROM events WHERE launched=1 AND acknowledged=0 AND expires>?', (now,)).fetchone():
             return None
-        rows = db.execute("""SELECT e.id AS event_id,e.request,r.kind,r.target,r.state AS outcome,r.result,
+        rows = db.execute("""SELECT e.id AS event_id,e.question,e.state AS event_kind,e.request,r.kind,r.target,r.state AS outcome,r.result,
                           a.id AS attempt,a.state,a.collected,v.disposition,f.path,
                           c.disposition AS comparison,cf.path AS comparison_path,d.decision
                           FROM events e LEFT JOIN attempts a ON a.id=e.attempt LEFT JOIN requests r ON r.id=e.request
@@ -67,6 +72,7 @@ def _packet(ctrl, launching):
         token = uuid4().hex
         ids = [r['event_id'] for r in rows]
         requests = [_request_event(r) for r in rows if r['request']]
+        questions = [_question_event(r) for r in rows if r['question']]
         rows = [r for r in rows if r['attempt']]
         packet = dict(schema=1, project_id=ctrl.project, event_ids=ids, sequence=max(ids),
                       attempt_ids=[r['attempt'] for r in rows], scheduler_states=[r['state'] for r in rows],
@@ -77,8 +83,12 @@ def _packet(ctrl, launching):
                                       (r['comparison'] == 'HOLD' and not r['decision'])],
                       budget_remaining=ctrl.ledger.budget(db)['remaining'], resume_command=['dft', 'resume', '--project', '.'],
                       claim_token=token)
+        if requests or questions:
+            packet['job_event_ids'] = [r['event_id'] for r in rows]
         if requests:
-            packet.update(job_event_ids=[r['event_id'] for r in rows], request_events=requests)
+            packet['request_events'] = requests
+        if questions:
+            packet['question_events'] = questions
         path = ctrl.root / 'reviews' / ('events-' + token + '.json')
         publish(path, encoded(packet))
         path.chmod(0o444)
@@ -100,7 +110,7 @@ def acknowledge(ctrl, ids, token, handoff):
                 continue
             if row['expires'] <= ctrl.transport.now:
                 raise ValueError('expired event claim')
-            scope = row['attempt'] or f"request-{row['request']}"
+            scope = f"question-{i}" if row['question'] else row['attempt'] or f"request-{row['request']}"
             ctrl.ledger.decision(db, 'lead', 'Accept event handoff', [i, scope], 'acknowledge',
                                  handoff, scope, 'resume from this handoff')
             if row['updated']:
@@ -192,6 +202,17 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                   WHERE a.spent IS NULL OR v.attempt IS NULL OR e.attempt IS NULL ORDER BY a.rowid""")]
     ctrl.sync_site_status()
     observations = result['observations']
+    probe = ctrl.root/'watch/last-access-probe.json'
+    if not ids:
+        with ctrl.ledger.transaction() as db:
+            needs_access = ctrl.access_notice(db)
+        if needs_access:
+            now = ctrl.transport.now
+            if not probe.exists() or now - json.loads(probe.read_bytes()) >= 300:
+                publish(probe, encoded(now))
+                observations.append(ctrl.preflight(once=True))
+            else:
+                observations.append(dict(state='ACCESS_REQUIRED', deferred='waiting for the next access probe'))
     for attempt in ids:
         observation = ctrl.poll(attempt, tick=True)
         observations.append(observation)
@@ -202,7 +223,7 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                 db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, observation['state']))
     advanced = result['advanced']
     def access_failed():
-        return observations and observations[-1]['state'] == 'ACCESS_REQUIRED'
+        return observations and observations[-1].get('state') == 'ACCESS_REQUIRED'
 
     if not inbox and not access_failed():
         submissions(ctrl, max_running, advanced, observations)
@@ -224,6 +245,8 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                     break
                 if not submission.get('reused') and 'deferred' not in submission:
                     advanced.append(submission)
+    if access_failed() and not ids and not needs_access:
+        publish(probe, encoded(ctrl.transport.now))
     result.update(events=queued(ctrl), budget=ctrl.budget())
     with ctrl.ledger.transaction() as db:
         result.update(ctrl.access_notice(db))
@@ -231,7 +254,7 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
         from ..agent.config import configured
         configured('lead')
         wake = [sys.executable, '-B', str(DATA/'dft'), 'agent', 'wake', '--project', str(ctrl.root), '--packet', '{packet}']
-    if not inbox and (wake is None or access_failed()):
+    if not inbox and wake is None:
         return
     claimed = _packet(ctrl, wake is not None)
     if claimed is None:

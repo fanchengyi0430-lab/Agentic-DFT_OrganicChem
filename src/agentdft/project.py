@@ -181,6 +181,7 @@ def approve(controller, path, cap):
         controller.ledger.decision(db, 'user', 'Approve pilot', [digest(plan), digest(consent),
                                    datetime.datetime.now(datetime.timezone.utc).isoformat()], 'approve',
                                    str(cap) + ' core-hours', controller.project, 'unchanged approved plan')
+        controller._job_states(db)
     return dict(approved=True, cap_core_hours=cap)
 
 

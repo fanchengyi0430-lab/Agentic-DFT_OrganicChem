@@ -622,6 +622,7 @@
       "species": "ts",
       "parent": null,
       "step": "claisen",
+      "rung": 1,
       "input": {
         "type": "file",
         "file": "ts_guess.xyz"
@@ -711,6 +712,7 @@
       "species": "ts",
       "parent": "guess",
       "step": "claisen",
+      "rung": 2,
       "input": {
         "type": "parent"
       },

@@ -4,7 +4,9 @@ import re
 from ..energy.pathway import expression_name, project_table, publish_table, review_line
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
-from . import decision_block
+from ..controller.questions import hours, questions
+from ..search import allowances, closures
+from . import decision_block, question_section
 
 
 def reviewer_checkpoints(db):
@@ -115,6 +117,44 @@ def imaginary_notes(steps, states):
     return step_notes, other
 
 
+def _cell(s):
+    return str(s).replace('|', '\\|').replace('\n', ' ')
+
+
+def step_history(lines, step, ladder, unresolved, decisions, displayed):
+    labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
+    if ladder:
+        lines.extend(['','| Rung | Attempts used of allowed | Core-hours used of allowed | Outcome | Reason |',
+                      '|---|---:|---:|---|---|'])
+        for n,r in enumerate(ladder,1):
+            reason = _cell(r['reason'])
+            used = hours(r['spent'] + r['reserved'])
+            lines.append(f"| {n}. {_cell(r['name'])} | {r['attempts']} of {r['attempt_limit']} | {used} of "
+                         f"{hours(r['core_seconds'])} | {r['state']} | {reason} |")
+    else:
+        lines.extend(['','Search allowances were not tracked for this step.'])
+    if unresolved:
+        lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
+        assessments = [d for d in decisions if d['scope']==step['id'] and d['question']=='Assess closed step']
+        if assessments:
+            d = assessments[-1]
+            first, _, body = d['reason'].partition('\n')
+            finding = 'looks worthwhile' if first == 'LEAN: CONTINUE' else 'does not look worthwhile'
+            lines.extend([f"The lead agent's assessment: further search {finding}.",
+                          '',body, f'<a id="decision-{d["id"]}"></a>'])
+            displayed.add(d['id'])
+        else:
+            lines.append('No assessment has been recorded yet.')
+    for decision in decisions:
+        if decision['scope'] == step['id'] and decision['question'] in labels:
+            label = labels[decision['question']]
+            if label == 'Lead assessment' and (step['status']=='verified' or unresolved):
+                label = ('Lead note (recorded while the search was still going)' if unresolved else
+                         'Lead note (recorded before the step was connected)')
+            lines.extend(['', '  ' + label, *decision_block(decision)])
+            displayed.add(decision['id'])
+
+
 def write_pathway(ctrl, db, history, entries, flags=()):
     table = project_table(ctrl, db)
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
@@ -127,8 +167,6 @@ def write_pathway(ctrl, db, history, entries, flags=()):
         return expression_name(states, expr)
     def fmt(x, decimals=2):
         return '' if x is None else f'{x:.{decimals}f}'
-    def cell(s):
-        return str(s).replace('|', '\\|').replace('\n', ' ')
     verified = sum(s['status'] == 'verified' for s in table['states'])
     summary = [f"The calculations verified {verified} of {len(states)} states."]
     if table['steps']:
@@ -149,7 +187,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
              '| State | Origin | Qualification | E (Eh) | H (Eh) | G harmonic (Eh) | G quasi-harmonic (Eh) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
              '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for s in table['states']:
-        lines.append('| ' + ' | '.join([cell(name(s['id'])),cell(s['origin']),s['status'],
+        lines.append('| ' + ' | '.join([_cell(name(s['id'])),_cell(s['origin']),s['status'],
                                         *[fmt(s[k], 9) for k in ('e','h','g','gq')],
                                         *[fmt(s['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
     zero = conventions['reference_zero']
@@ -157,7 +195,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
         lines += ['', f"The relative columns are blank because the reference zero ({name(zero)}) is unresolved."]
     for s in table['states']:
         if s.get('fill_from'):
-            lines += ['', f"{s['name']} — {cell(s['fill_from'])}"]
+            lines += ['', f"{s['name']} — {_cell(s['fill_from'])}"]
         for warning in s['warnings']:
             lines += ['', f"{s['name']} — {warning['code']}. Printed {warning['printed']}, expected {warning['expected']}, "
                           f"RT ln(expected/printed) {fmt(warning['rt_log_ratio_kcal'])} kcal/mol."]
@@ -167,17 +205,15 @@ def write_pathway(ctrl, db, history, entries, flags=()):
               '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
               '|---|---|---|---:|---:|---:|---:|']
     for row in table['differences']:
-        lines.append('| ' + ' | '.join([cell(row['name']),cell(name(row['from'])),cell(name(row['to'])),
+        lines.append('| ' + ' | '.join([_cell(row['name']),_cell(name(row['from'])),_cell(name(row['to'])),
                                        *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
     lines.append('')
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
-    labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
+    ladders, asked = allowances(ctrl,db), questions(ctrl,db)
+    _, unresolved = closures(ctrl,ladders,asked)
     for step in table['steps']:
         lines.extend([step_line(step,states), *step_notes[step['id']]])
-        for decision in decisions:
-            if decision['scope'] == step['id'] and decision['question'] in labels:
-                lines.extend(['', '  ' + labels[decision['question']], *decision_block(decision)])
-                displayed.add(decision['id'])
+        step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed)
     lines += ['', '## Ordered paths', '']
     for path in table['paths']:
         span = path['highest_span']
@@ -226,6 +262,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     extras = build(ctrl,db,table,flags,entries)
     publish_table(ctrl, db, table)
     dest = ctrl.root/'results/report.md'
+    question_section(lines,asked)
     publish(dest, ('\n'.join(lines)+'\n').encode())
     ctrl.ledger.artifact(db, dest, 'publication', archive=True)
     return {'report':'results/report.md', 'table':'results/energy-table.json', **publish_extras(ctrl,db,extras)}

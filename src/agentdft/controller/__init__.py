@@ -9,6 +9,8 @@ from ..gates import compare, evaluate, gaussian_diagnostics, verdict
 from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
 from .recovery import recover
+from . import questions
+from ..search import allowances, closures, constraint
 from ..ledger import Ledger, unattended
 from ..notices import large_files
 from ..schedulers.slurm import render as slurm
@@ -73,23 +75,33 @@ class Controller:
                 cache_policy(self.ledger, db, self.site, digest(site_bytes))
                 self.transport = SimulatedTransport(self.root / '.sim', self.project, self.site)
 
-    @staticmethod
-    def access_notice(db):
-        row = db.execute("""SELECT recorded_at FROM decisions WHERE actor='controller' AND question='Restore cluster access'
-            AND rowid > (SELECT coalesce(max(rowid),0) FROM decisions WHERE actor='controller' AND question='Cluster access restored')
-            ORDER BY rowid LIMIT 1""").fetchone()
-        return {'cluster_access': 'Cluster access needed since ' + (row[0] + ' UTC' if row[0] else 'an unrecorded time')} if row else {}
+    def access_notice(self, db):
+        q = next((q for q in questions.questions(self,db) if q['kind']=='access' and q['state']=='open'), None)
+        return {'cluster_access': 'Cluster access needed since ' + (q['asked'] + ' UTC' if q['asked'] else 'an unrecorded time')} if q else {}
+
+    def _restored(self, db, evidence):
+        for q in questions.questions(self,db):
+            if q['kind']=='access' and q['state']=='open':
+                self.ledger.decision(db,'controller','Cluster access restored',evidence,'observed',
+                    'Cluster observation succeeded.',self.project,'continue polling',supersedes=q['opening'])
 
     def escalate(self, exc, attempt=None, *, once=False):
         with self.ledger.transaction() as db:
-            if not once or not self.access_notice(db):
-                self.ledger.decision(db, 'controller', 'Restore cluster access', [attempt] if attempt else [],
-                                     'escalate', str(exc), attempt or self.project, 'restore access and reconcile')
+            if not self.access_notice(db):
+                records = self._records(db)
+                roots = [k for k in self.jobs if not records.get(k,{}).get('passed')]
+                detail = questions.branch(self,db,roots)
+                detail.update(attempt=attempt, choices=[[questions.RESTORE,'0 additional core-hours to restore access'],
+                                                        [questions.CLOSE,'0 additional core-hours']])
+                questions.record(self,db,'access',str(exc),detail)
         return dict(state='ACCESS_REQUIRED', escalation=str(exc), attempt=attempt)
 
     def preflight(self, *, once=False):
         try:
-            return self.transport.preflight()
+            result = self.transport.preflight()
+            with self.ledger.transaction() as db:
+                self._restored(db,[])
+            return result
         except AccessError as exc:
             return self.escalate(exc, once=once)
 
@@ -102,7 +114,7 @@ class Controller:
         for row in db.execute('SELECT * FROM attempts ORDER BY rowid'):
             record = records.setdefault(row['task'], {'count': 0})
             record['count'] += 1
-            record.update(attempt=row['id'], state=row['state'], passed=False, retry=False,
+            record.update(attempt=row['id'], state=row['state'], passed=False, retry=False, settled=row['spent'] is not None,
                           resources=json.loads(row['identity']).get('resources', self.plan['resources']))
             ref = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (row['id'],)).fetchone()
             if ref:
@@ -125,20 +137,44 @@ class Controller:
                 record.pop('measurements', None)
         return records
 
-    def _job_states(self, db, records=None):
+    def cost(self, key, records):
+        resources = records.get(key, {}).get('resources', self.jobs[key].get('resources', self.plan['resources']))
+        cores, seconds = allocation(self.site, resources)
+        return cores * seconds
+
+    def _job_states(self, db, records=None, *, project_remaining=False):
         if records is None:
             records = self._records(db)
         latest = dict(db.execute("SELECT scope,decision FROM decisions WHERE actor='reviewer' AND question='Job checkpoint' ORDER BY rowid"))
         reviews = {job for job, answer in latest.items() if answer in ('agree','proceed')}
-        remaining = self.ledger.budget(db)['remaining']
+        budget = self.ledger.budget(db)
+        costs = {k:self.cost(k,records) for k in self.jobs}
+        asked = questions.questions(self, db)
+        ladders = allowances(self, db)
+        closed, _ = closures(self,ladders,asked)
         states = {}
         for key, job in self.jobs.items():
-            resources = records.get(key, {}).get('resources', job.get('resources', self.plan['resources']))
-            cores, seconds = allocation(self.site, resources)
-            states[key] = readiness(self.jobs, key, records, reviews, remaining, cores * seconds)
-            if states[key] == 'ready' and job['input']['type'] == 'scan_point':
+            states[key] = readiness(self.jobs, key, records, reviews, budget['remaining'], costs[key])
+            if key in closed:
+                states[key] = 'closed'
+            elif 'rung' in job and states[key] not in ('passed','closed','skipped','already started'):
+                states[key] = constraint(job,ladders,costs[key]) or states[key]
+            if states[key] in ('ready','full reservation exceeds cap') and job['input']['type'] == 'scan_point':
                 if not self._scan_choice(db, key, records[job['parent']]['attempt']):
                     states[key] = 'waiting for the lead to select a scan point'
+        for q in asked:
+            if q['state']=='open' and q['kind']!='cap':
+                for key in q['jobs']:
+                    if states[key] not in ('passed','closed','skipped'):
+                        states[key] = f"waiting for your answer to question {q['id']}"
+        existing = next((q for q in asked if q['state']=='open' and q['kind']=='cap'),None)
+        if not self.live or db.execute("SELECT 1 FROM decisions WHERE actor='user' AND decision='approve'").fetchone():
+            questions.cap(self,db,states,costs,records,budget,existing,project_remaining)
+        for q in questions.questions(self,db):
+            if q['state']=='open' and q['kind']=='cap':
+                for key in q['jobs']:
+                    if states[key] not in ('passed','closed','skipped'):
+                        states[key] = f"waiting for your answer to question {q['id']}"
         return states
 
     def _scan_choice(self, db, job, parent):
@@ -177,11 +213,21 @@ class Controller:
             records = self._records(db)
             states = self._job_states(db, records)
             if ready_only:
-                return {'ready': [key for key, state in states.items() if state == 'ready']}
+                waiting = {k:v for k,v in states.items() if v.startswith(('waiting for your answer','waiting for rung'))
+                           or v in ('rung allowance used',questions.WAIT_SETTLEMENT)}
+                return {'ready': [key for key, state in states.items() if state == 'ready'], **({'waiting':waiting} if waiting else {})}
+            asked = questions.questions(self,db)
+            ladders = allowances(self,db)
+            closed, unresolved = closures(self,ladders,asked)
+            assessed = {r[0] for r in db.execute("SELECT scope FROM decisions WHERE question='Assess closed step'")}
             requests = [dict(row) for row in db.execute('SELECT id,kind,target,state,result FROM requests ORDER BY id')]
             for row in requests:
                 row['result'] = json.loads(row['result']) if row['result'] else None
             return {'jobs': states, 'budget': self.ledger.budget(db), **self.access_notice(db), 'requests': requests,
+                    **({'questions':asked} if asked else {}), **({'rungs':ladders} if ladders else {}),
+                    **({'closed':closed} if closed else {}),
+                    **({'unresolved':[f'step {s} is unresolved: ' + ('assessment recorded' if s in assessed else
+                                      'record an assessment with dft job assess') for s in sorted(unresolved)]} if unresolved else {}),
                     **({'mode':'unattended'} if self.unattended else {}),
                     'attempts': {key: {k: record[k] for k in ('count', 'attempt', 'state', 'disposition') if k in record}
                                  for key, record in records.items()}}
@@ -403,8 +449,10 @@ class Controller:
                     return dict(attempt=existing['id'], state=existing['state'], reused=True)
             state = self._job_states(db)[task]
             if state != 'ready':
-                if initial_only:
+                if initial_only or (request is not None and state == questions.WAIT_SETTLEMENT):
                     return dict(deferred=state)
+                if state.startswith('waiting for your answer'):
+                    db.commit()  # Keep the question and wake event even when this admission is refused.
                 raise ValueError(state)
             attempt, parent, parent_hash, checkpoint, r, package = self._package(db, task, len(attempts))
             cores, seconds = allocation(self.site, r)
@@ -444,6 +492,7 @@ class Controller:
             for key, data in package.items():
                 publish(folder / key, data)
                 self.ledger.artifact(db, folder / key, 'rendered-input', attempt, archive=True)
+            self._job_states(db)  # Other ready branches now see this attempt's full reservation.
         try:
             reply = self.transport.submit(identity, package, faults=faults, **({'replay': replay} if replay is not None else {}))
         except AccessError as exc:
@@ -548,11 +597,10 @@ class Controller:
                         raise ValueError('retry requires the latest attempt of the job')
                     # A bad step, missing source or impossible allocation rolls back the decision.
                     _, _, _, _, resources, _ = self._package(db, task, len(attempts))
-                    cores, seconds = allocation(self.site, resources)
+                    allocation(self.site, resources)
                     if checked['disposition'] == 'HOLD':
                         self._retry_allowed(db, attempts[-1], len(attempts), gate)
-                        if cores * seconds > self.ledger.budget(db)['remaining']:
-                            raise ValueError('full reservation exceeds cap')
+                    self._job_states(db)
         return dict(decision=key, attempt=attempt, verdict=gate, kind=kind, **self._acceptance(attempt))
 
     def pilot_result(self, db, attempt):
@@ -605,6 +653,8 @@ class Controller:
                                    billable_cores=billable_cores, rounded_seconds=elapsed, core_seconds=actual)))
         self.ledger.artifact(db, path, 'scheduler-accounting', row['id'], archive=True)
         db.execute('UPDATE attempts SET reserved=0,spent=? WHERE id=?', (actual, row['id']))
+        if not legacy:
+            self._job_states(db, project_remaining=True)
 
     def poll(self, attempt, *, tick=False):
         token = self.ledger.claim(attempt)
@@ -635,16 +685,23 @@ class Controller:
         result = dict(attempt=attempt, state=state)
         with self.ledger.transaction() as db:
             row = self.ledger.require_claim(db, attempt, token)
-            if self.access_notice(db):
-                self.ledger.decision(db, 'controller', 'Cluster access restored', [attempt], 'observed',
-                                     'Cluster observation succeeded.', self.project, 'continue polling')
+            self._restored(db,[attempt])
             db.execute('UPDATE attempts SET state=?,scheduler_id=? WHERE id=?', (state, status['scheduler_id'], attempt))
-            self._account(db, row, status)
             done = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (attempt,)).fetchone()
-        if done:
-            return dict(result, verdict=done[0])
-        if state not in TERMINAL:
-            return result
+            if done or state not in TERMINAL:
+                self._account(db, row, status)
+                return dict(result, verdict=done[0]) if done else result
+        try:
+            return self._collect_verdict(attempt, token, row, identity, status)
+        finally:
+            # Collection can be interrupted or await a paired IRC. Settle available accounting even then.
+            if status['accounting'] is not None and row['spent'] is None:
+                with self.ledger.transaction() as db:
+                    self._account(db, self.ledger.require_claim(db,attempt,token), status)
+
+    def _collect_verdict(self, attempt, token, row, identity, status):
+        state = status['state']
+        result = dict(attempt=attempt, state=state)
         output = self.root / 'runs' / attempt / 'output.log'
         if not row['collected']:
             try:
@@ -742,6 +799,7 @@ class Controller:
                         if source.get('recipe') == 'follow_imaginary':
                             origin = source
             disposition = self._record_verdict(db, row, checked, evidence_path, raw, origin)
+            self._account(db, row, status)
         return dict(result, verdict=disposition)
 
     def _record_verdict(self, db, row, checked, evidence_path, raw, origin=None):

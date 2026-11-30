@@ -5,6 +5,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
+from ..controller.questions import WAIT_SETTLEMENT
 from ..io import DATA
 from ..ledger import Ledger
 from ..review import verify
@@ -29,6 +30,8 @@ def submissions(ctrl, max_running, advanced, observations):
         except (ValueError, KeyError, OSError) as exc:
             with ctrl.ledger.transaction() as db:
                 ctrl.ledger.finish_request(db, row['id'], 'refused', dict(reason=str(exc)))
+            continue
+        if result.get('deferred') == WAIT_SETTLEMENT:
             continue
         if 'deferred' in result:
             break

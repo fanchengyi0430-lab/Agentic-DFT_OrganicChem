@@ -163,7 +163,7 @@ def _energy_reference(states, reactant, product, ts):
                 irc_reaction_kcal=_delta_g(states, left, right))
 
 
-def pathways(states, steps, paths, irc_ends=None):
+def pathways(states, steps, paths, irc_ends=None, unresolved=()):
     rows = {}
     for step in steps:
         a, b, t = step['reactant'], step['product'], step.get('ts')
@@ -176,7 +176,7 @@ def pathways(states, steps, paths, irc_ends=None):
                 raise ValueError('frequency job kind disagrees with pathway role: ' + expr)
         change = difference(states, {'name':step['id'], 'from':a, 'to':b})
         barrier = difference(states, {'name':step['id'], 'from':a, 'to':t})['delta_g'] if t else None
-        complete = barrier is not None and change['delta_g'] is not None
+        complete = barrier is not None and change['delta_g'] is not None and step['id'] not in unresolved
         missing = dict.fromkeys(k for expr in (a, b, t) if expr for group in terms(expr) for k in group
                                 if states.get(k, {}).get('g') is None)
         ts_states = (resolve(states,t) or [k for group in terms(t) for k in group]) if t else []
@@ -194,9 +194,13 @@ def pathways(states, steps, paths, irc_ends=None):
                 complete = False
                 missing.update(dict.fromkeys(k for k in keys if states[k].get('g') is None))
         reference = _energy_reference(states, sides['reactant'], sides['product'], t)
+        if step['id'] in unresolved:
+            reference['irc_barrier_kcal'] = None
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
                                 delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
                                 missing_states=list(missing), energy_reference=reference)
+        if step['id'] in unresolved:
+            rows[step['id']]['closed'] = True
     if not paths:
         # A step is an ordered segment. Join segments only in an order the plan supplies.
         named = {}
@@ -307,7 +311,10 @@ def project_table(ctrl, db):
         if job.get('kind') == 'min' and job['input']['type'] == 'irc_end':
             irc = ctrl.jobs[job['parent']]
             irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
-    table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends)
+    from ..controller.questions import questions
+    from ..search import allowances, closures
+    _, unresolved = closures(ctrl,allowances(ctrl,db),questions(ctrl,db))
+    table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved)
     review = _table_review(db, review_digest(table))
     if review and review['matches']:
         table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
@@ -317,7 +324,7 @@ def project_table(ctrl, db):
     return table
 
 
-def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends):
+def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=()):
     """Assemble reference expressions and comparisons from the individual state energies."""
     config = plan.get('energy', {})
     states = {k:dict(row) for k,row in states.items()}
@@ -350,7 +357,7 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends):
         for field in FIELDS:
             value, ref = state[field], states[zero][field]
             state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
-    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends)
+    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends, unresolved)
     zero_members = [k for group in terms(zero) for k in group if k in irc_ends]
     zero_ref = _side_reference(states, zero, zero_members)
     if not zero_ref['irc_end']:
@@ -374,6 +381,15 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends):
                 zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+    if unresolved:
+        saddles = {k for s in steps if s['id'] in unresolved and s['planned_ts'] for group in terms(s['planned_ts'])
+                   for k in group if states.get(k,{}).get('frequency_kind') == 'ts'}
+        for row in table['differences']:
+            if any(saddles.intersection(group) for side in ('from','to') for group in terms(row[side])):
+                row.update(states_used=None, **dict.fromkeys('delta_'+f for f in FIELDS))
+        for row in table['effective']:
+            if any(saddles.intersection(group) for k in row['ts_used'] for group in terms(k)):
+                row.update(delta_g=None, delta_gq=None)
     return table
 
 

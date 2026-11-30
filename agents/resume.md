@@ -27,6 +27,8 @@ The watcher starts you without a chat window when jobs end, with a prompt that n
 
 In that run you never reach the cluster: the watcher, which runs as the user, does it. `dft resume` then reads only the project folder and tells you when the watcher last checked. `dft cluster submit` records a request that the watcher carries out within about a minute, and `dft review run` records a request for the reviewer the user configured, which the watcher starts. `dft status` lists the requests and their state. A refused request and a reviewer's answer come back to you as events, like a finished job.
 
+When a question event wakes you, read it with `dft escalation show` and check that every unaffected branch can still run. Leave the answer to the user, acknowledge the event and end your turn.
+
 ## Then carry on as the lead
 
 Read `agents/lead.md` and continue from the first job that needs a decision.

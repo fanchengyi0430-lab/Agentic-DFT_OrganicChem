@@ -149,7 +149,9 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | 3D preparation | conformers, tetrahedral placement and exported coordinates reproduced offline |
 | 3D geometry read-back | standalone formatted-checkpoint and Gaussian-log screen tested with recorded and synthetic coordinates |
 | Plan and job graph | tested offline for graph dependencies, conditional successors, checkpoints, budget and attempt limits |
-| Plan approval | cap and digest bound to the supplied confirmation. Research protocol vetting and independent review remain pending |
+| Plan approval | The user's line binds the cap, project and plan digest. Research requires a vetted method entry. |
+| Questions for the user | Access, cap and chemistry questions share the watcher, status and report. Cap and chemistry tested offline only. |
+| Search allowances | Attempt and core-hour limits for each planned rung, including repeats. Tested offline and on the replayed Claisen run. |
 | Recovery recipes and transition-state restarts | ported and tested offline with recorded decisions, selected steps and bounded resources. The retry after a held transition-state search (recovery table revision 1) worked once on a real site, with the smaller-step route from a chosen step. The resubmission after a stop by the scheduler alone (revision 2) and the minimum retry along an imaginary mode (revision 3) are tested offline only |
 | TS gate, revision 1 | ported and tested offline with displacement vectors. On one real site it held a search that Gaussian stopped and passed the restarted search |
 | IRC gate, revision 1 | ported and tested offline with checkpoint and recomputed starts, paired directions and corrector stops. Passed one real pair in which both directions ended at the corrector limit. Recording the pair verdict for both directions at once, and the supplying direction as an end minimum's parent, is tested offline only |

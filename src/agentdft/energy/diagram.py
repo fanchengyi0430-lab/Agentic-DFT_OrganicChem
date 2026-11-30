@@ -163,7 +163,7 @@ def _path(ax, path, states, values, steps, renderer):
         if step['status'] == 'unresolved':
             complete = False
             label = 'barrier unresolved'
-            if step.get('ts_sought') is False and a in values and b in values:
+            if step.get('ts_sought') is False and not step.get('closed') and a in values and b in values:
                 ax.plot([i+.14,i+.86], [float(values[a]),float(values[b])], linestyle=(0,(4,3)), color='#52514e')
                 label = 'no transition state sought'
             ax.text(i + .5, .45, label, transform=ax.get_xaxis_transform(),

@@ -167,6 +167,20 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             c.transport.advance(20)
         self.assertEqual([r['state'] for r in self.lead('status')['requests']],['done','done'])
 
+    def test_idle_access_probes_are_five_minutes_apart(self):
+        c = self.start()
+        c.escalate(AccessError('Sign in again.'))
+        with patch.object(type(c.transport),'preflight',side_effect=[AccessError('Sign in again.'),{}]) as probe:
+            for seconds in (0,60,60):
+                c.transport.advance(seconds)
+                result = tick(Controller(self.root))
+                self.assertIn('cluster_access',result)
+            self.assertEqual(probe.call_count,1)
+            c.transport.advance(180)
+            self.assertNotIn('cluster_access',tick(Controller(self.root)))
+            self.assertEqual(probe.call_count,2)
+        self.assertEqual(c.job_status()['questions'][0]['state'],'answered')
+
     def test_refusal_and_access_failure(self):
         c = self.start()
         request = self.request('minimum')
@@ -174,7 +188,10 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             for _ in range(2):
                 result = tick(c)
                 self.assertEqual(result['observations'][0]['state'],'ACCESS_REQUIRED')
-                self.assertFalse(result['events'])
+                self.assertEqual(result['events'],[dict(event_id=1,question=1,kind='access')])
+        inbox = self.lead('resume')
+        packet = read_json(self.root/inbox['packet'])
+        acknowledge(c,packet['event_ids'],packet['claim_token'],'Read sign-in question.')
         self.assertEqual(self.lead('status')['requests'][0]['state'],'pending')
         c.submit('minimum')
         event, = tick(c)['events']
@@ -413,14 +430,16 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         shutil.copytree(c.root,copy)
         ledger = Ledger(copy)
         with closing(sqlite3.connect(ledger.path)) as db, db:
+            db.execute('DROP INDEX question_event')
+            db.execute('ALTER TABLE events DROP COLUMN question')
             db.execute('DROP INDEX request_event')
             db.execute('ALTER TABLE events DROP COLUMN request')
             db.execute('DROP TABLE requests')
             db.execute('PRAGMA user_version=4')
             old = db.execute('SELECT * FROM events').fetchall()
         with ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],5)
-            self.assertEqual([tuple(r)[:-1] for r in db.execute('SELECT * FROM events')],old)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
+            self.assertEqual([tuple(r)[:-2] for r in db.execute('SELECT * FROM events')],old)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
         claim = read_json(copy/result['packet'])
         acknowledge(Controller(copy),claim['event_ids'],claim['claim_token'],'Received across migration.')

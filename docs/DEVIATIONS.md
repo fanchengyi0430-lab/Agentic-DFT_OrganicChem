@@ -13,6 +13,12 @@ The minimum job has run on one real Slurm site. The offline paths are the origin
 
 The user and agent runbook records the live observations and gives the recovery steps. [Live pilot](LIVE-PILOT.md)
 
+## Questions and search allowances (§§6–7, 11)
+
+An access interruption, a cap shortfall or a proposed change to the chemistry opens a numbered question. A cap or chemistry question holds the affected jobs until the user chooses an option. The watcher continues other branches. After settlement the controller checks the remaining planned reservations against the cap. Cap and chemistry questions have offline evidence only.
+
+Plans can assign search jobs to rungs. The controller counts repeats, enforces both allowances and keeps the reasons for leaving. Older plans without rung assignments retain their original search behavior. The Claisen replay uses the frozen guess and the transition-state optimisation rungs. QST2/QST3, the third rung in §7, is still not built because no input layout or log of such a job has been checked on a real site.
+
 ## Gaussian reader and qualification
 
 The reader and six scientific gates were ported from two earlier in-house projects. Each observation belongs to a Gaussian execution step. The controller binds the pilot checks to the collected input and qualified parent. The rule files carry Claude's proposed limits pending computational-chemist review. Existing projects pin their original reference files. The evaluator reports an unsupported revision for older scientific rules.

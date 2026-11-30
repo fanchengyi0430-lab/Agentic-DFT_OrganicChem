@@ -744,6 +744,7 @@
       "species": "ts",
       "parent": null,
       "step": "diels_alder",
+      "rung": 1,
       "input": {
         "type": "file",
         "file": "ts_guess.xyz"
@@ -851,6 +852,7 @@
       "species": "ts",
       "parent": "guess",
       "step": "diels_alder",
+      "rung": 2,
       "input": {
         "type": "parent"
       },

@@ -79,6 +79,22 @@ def parser():
     decide.add_argument('--reason-file', required=True, type=Path)
     action(commands, 'next')
     action(commands, 'status')
+    questions = commands.add_parser('escalation').add_subparsers(dest='action', required=True)
+    opening = action(questions, 'open')
+    opening.add_argument('--kind', required=True, choices=['chemistry'])
+    opening.add_argument('--job', action='append', required=True)
+    opening.add_argument('--found-file', type=Path, required=True)
+    opening.add_argument('--choice-file', type=Path, action='append', required=True)
+    action(questions, 'show').add_argument('--id', type=int, required=True)
+    answer = action(questions, 'answer')
+    answer.add_argument('--id', type=int, required=True)
+    answer.add_argument('--user-confirmation-file', type=Path, required=True)
+    search = commands.add_parser('search').add_subparsers(dest='action', required=True)
+    advance = action(search, 'advance')
+    advance.add_argument('--step', required=True)
+    advance.add_argument('--rung', type=int, required=True)
+    advance.add_argument('--because', required=True, choices=['exhausted','not-applicable','no-reason-to-continue'])
+    advance.add_argument('--reason-file', type=Path, required=True)
     jobs = commands.add_parser('job').add_subparsers(dest='action', required=True)
     action(jobs, 'show').add_argument('--job', required=True)
     review = action(jobs, 'review')
@@ -157,6 +173,8 @@ def dispatch(a):
         from .scrub import scrub
         return scrub(a.terms, a.history)
     if unattended():
+        if (a.command, action) == ('escalation','answer'):
+            raise ValueError("an unattended lead cannot record the user's answer")
         if a.command == 'plan':
             raise ValueError("Plan approval is the user's; an unattended lead cannot record it.")
         if (a.command in ('session','site','project','sim') or
@@ -208,22 +226,43 @@ def dispatch(a):
     if a.command == 'cluster' and a.action == 'preflight' and a.site:
         return SshTransport(named(a.site)).preflight()
     ctrl = Controller(a.project)
+    if a.command == 'escalation':
+        from .controller import questions
+        if action == 'open':
+            return questions.chemistry(ctrl,a.job,a.found_file.read_text(encoding='utf-8-sig'),
+                                       [p.read_text(encoding='utf-8-sig') for p in a.choice_file])
+        if action == 'show':
+            return questions.show(ctrl,a.id)
+        return questions.answer(ctrl,a.id,a.user_confirmation_file)
+    if a.command == 'search':
+        from .search import advance
+        return advance(ctrl,a.step,a.rung,a.because,a.reason_file.read_text(encoding='utf-8-sig'))
     if a.command in ('next', 'status'):
         return ctrl.job_status(a.command == 'next')
     if a.command == 'job':
         if a.action == 'show':
             return ctrl.show_job(a.job)
         if a.action == 'assess':
-            reason = a.reason_file.read_text(encoding='utf-8-sig').strip()
-            if not reason or a.step not in [s['id'] for s in ctrl.plan['steps']]:
+            reason = a.reason_file.read_text(encoding='utf-8-sig')
+            if not reason.strip() or a.step not in [s['id'] for s in ctrl.plan['steps']]:
                 raise ValueError('a planned step and written assessment are required')
             with ctrl.ledger.transaction() as db:
                 from .energy.pathway import project_table
-                table = project_table(ctrl, db)
-                step, = [s for s in table['steps'] if s['id'] == a.step]
-                question = 'Assess unresolved step' if step['status'] == 'unresolved' else 'Lead note on resolved step'
+                from .search import allowances, closures
+                from .controller.questions import questions
+                _, unresolved = closures(ctrl,allowances(ctrl,db),questions(ctrl,db))
+                if a.step in unresolved:
+                    if reason.splitlines()[0] not in ('LEAN: CONTINUE','LEAN: STOP'):
+                        raise ValueError('the first line must be exactly LEAN: CONTINUE or LEAN: STOP')
+                    question = 'Assess closed step'
+                elif 'energy' in ctrl.plan or ctrl.plan.get('pilot') == 'ethylene':
+                    table = project_table(ctrl, db)
+                    step, = [s for s in table['steps'] if s['id'] == a.step]
+                    question = 'Assess unresolved step' if step['status'] == 'unresolved' else 'Lead note on resolved step'
+                else:
+                    question = 'Assess unresolved step'
                 decision = ctrl.ledger.decision(db, 'lead', question,
-                    [ctrl.plan['id']], 'assess', reason, a.step, 'review on new evidence')
+                    [ctrl.plan['id']], 'assess', reason.strip(), a.step, 'review on new evidence')
             return {'decision':decision}
         if a.action == 'select-point':
             return ctrl.select_scan_point(a.job, a.point, a.reason_file.read_text(encoding='utf-8-sig'))
@@ -280,6 +319,9 @@ def dispatch(a):
 def main(argv=None):
     try:
         result = dispatch(parser().parse_args(argv))
+        if isinstance(result,str):  # The user copies confirmation lines directly from escalation show.
+            print(result)
+            return 0
         escalations = [r['escalation'] for r in [result, *result.get('observations', [])] if 'escalation' in r]
         if 'exit_code' in result and 'error' in result:
             escalations.append(result['error'])

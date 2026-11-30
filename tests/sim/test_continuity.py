@@ -44,7 +44,7 @@ class ContinuityTests(ProjectCase):
         with c.ledger.transaction() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Restore cluster access'").fetchone()[0],1)
         result = tick(c)
-        self.assertTrue(set(ids) <= {e['attempt'] for e in result['events'] if e['disposition'] == 'PASS'})
+        self.assertTrue(set(ids) <= {e['attempt'] for e in result['events'] if e.get('disposition') == 'PASS'})
         self.assertEqual(len(result['advanced']),1)
         self.assertNotIn('cluster_access',self.command('status'))
         with patch.object(c.transport,'status',side_effect=AccessError('Sign in again.')):
