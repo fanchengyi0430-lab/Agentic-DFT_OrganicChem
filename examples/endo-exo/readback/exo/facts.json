@@ -1,0 +1,418 @@
+{
+  "name": "exo adduct",
+  "formula": "C9H8O3",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "endo-exo.cdxml",
+  "source_fragment_id": "110",
+  "source_sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9",
+  "numbering": "supplied",
+  "hydrogen_numbering": "tool by parent",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "111"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "112"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "113"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "114"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "115"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "117"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 7,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "116"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 8,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "118"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 9,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "122"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 10,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "120"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 11,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "121"
+    },
+    {
+      "xyz_index_1based": 12,
+      "map": 12,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": "119"
+    },
+    {
+      "xyz_index_1based": 13,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "111",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 14,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "112",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 15,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "113",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 16,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "114",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 17,
+      "map": 17,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "115",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 18,
+      "map": 18,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "115",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 19,
+      "map": 19,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "117",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 20,
+      "map": 20,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "110",
+      "source_node_id": null,
+      "parent_map": 7,
+      "parent_cdxml_id": "116",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {
+    "1": "R",
+    "4": "S",
+    "7": "S",
+    "6": "R"
+  },
+  "expected_carbon_CIP": {
+    "1": "R",
+    "4": "S",
+    "6": "R",
+    "7": "S"
+  },
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "O=C1OC(=O)[C@H]2[C@@H]1[C@@H]1C=C[C@H]2C1",
+  "stereocentres": [
+    {
+      "map": 1,
+      "assignment": "R",
+      "element": "C"
+    },
+    {
+      "map": 4,
+      "assignment": "S",
+      "element": "C"
+    },
+    {
+      "map": 7,
+      "assignment": "S",
+      "element": "C"
+    },
+    {
+      "map": 6,
+      "assignment": "R",
+      "element": "C"
+    }
+  ],
+  "double_bonds": [],
+  "species": {
+    "id": "exo",
+    "name": "exo adduct",
+    "role": "product",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "endo-exo.cdxml#110",
+    "atoms": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "O",
+      "C",
+      "O",
+      "O",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        4,
+        7
+      ],
+      [
+        7,
+        6
+      ],
+      [
+        6,
+        8
+      ],
+      [
+        8,
+        12
+      ],
+      [
+        12,
+        10
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        7,
+        10
+      ],
+      [
+        6,
+        1
+      ],
+      [
+        1,
+        13
+      ],
+      [
+        2,
+        14
+      ],
+      [
+        3,
+        15
+      ],
+      [
+        4,
+        16
+      ],
+      [
+        5,
+        17
+      ],
+      [
+        5,
+        18
+      ],
+      [
+        7,
+        20
+      ],
+      [
+        6,
+        19
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [
+      "1R",
+      "4S",
+      "7S",
+      "6R"
+    ],
+    "linear": false
+  },
+  "changed_pairs": [
+    "exo_addition: forming 1–6",
+    "exo_addition: forming 4–7"
+  ],
+  "bond_order_changes": [
+    "exo_addition: 1–2: double to single",
+    "exo_addition: 2–3: single to double",
+    "exo_addition: 3–4: double to single",
+    "exo_addition: 6–7: double to single"
+  ],
+  "round_trip_smiles": "O=C1OC(=O)[C@H]2[C@@H]1[C@@H]1C=C[C@H]2C1"
+}

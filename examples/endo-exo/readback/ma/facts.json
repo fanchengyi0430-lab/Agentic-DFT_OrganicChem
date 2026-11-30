@@ -1,0 +1,191 @@
+{
+  "name": "maleic anhydride",
+  "formula": "C4H2O3",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "endo-exo.cdxml",
+  "source_fragment_id": "40",
+  "source_sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9",
+  "numbering": "supplied",
+  "hydrogen_numbering": "supplied",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "41"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 7,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "42"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 8,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "46"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 9,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "47"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 10,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "43"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 11,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "44"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 12,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "45"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 19,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "41",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 20,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 7,
+      "parent_cdxml_id": "42",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "O=C1C=CC(=O)O1",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "ma",
+    "name": "maleic anhydride",
+    "role": "reactant",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "endo-exo.cdxml#40",
+    "atoms": [
+      "C",
+      "C",
+      "C",
+      "O",
+      "C",
+      "O",
+      "O",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        5,
+        7
+      ],
+      [
+        7,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        9
+      ]
+    ],
+    "atom_ids": [
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "19",
+      "20"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "endo_addition: forming 1–6",
+    "endo_addition: forming 4–7",
+    "exo_addition: forming 1–6",
+    "exo_addition: forming 4–7"
+  ],
+  "bond_order_changes": [
+    "endo_addition: 6–7: double to single",
+    "exo_addition: 6–7: double to single"
+  ],
+  "round_trip_smiles": "O=C1C=CC(=O)O1"
+}

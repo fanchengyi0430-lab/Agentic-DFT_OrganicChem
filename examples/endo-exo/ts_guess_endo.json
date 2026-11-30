@@ -1,0 +1,48 @@
+{
+  "file": "ts_guess_endo.xyz",
+  "sha256": "42d242aa8282bd3c39cf5c2da6656e716df12d983241512048a2ad1d840bb38e",
+  "made_by": "examples/endo-exo/build_ts_guess.py",
+  "rdkit": "2026.09.1",
+  "seed": 20261113,
+  "force_field": "MMFF94",
+  "placements": 200,
+  "converged": 200,
+  "matching_shapes": 102,
+  "selected_placement": 23,
+  "selected_energy_kcal_mol": 79.68139943037939,
+  "forming_pairs": [
+    {
+      "atoms": [
+        1,
+        6
+      ],
+      "distance_angstrom": 2.200000000042007
+    },
+    {
+      "atoms": [
+        4,
+        7
+      ],
+      "distance_angstrom": 2.199999999954386
+    }
+  ],
+  "diene_torsion_degrees": 1.6778626163741592e-05,
+  "alkene_heights_angstrom": [
+    -2.06928665969772,
+    -2.069285853296546
+  ],
+  "mirror_max_deviation_angstrom": 1.749553883850442e-05,
+  "ring_relation": "opposite_sides",
+  "offsets_angstrom": {
+    "a": -0.9616035646350468,
+    "b": 1.2911993182614885
+  },
+  "shortest_other_nonbonded": {
+    "atoms": [
+      17,
+      18
+    ],
+    "distance_angstrom": 1.7684447972409205
+  },
+  "meaning": "Force-field starting geometry. Not a computed transition state."
+}

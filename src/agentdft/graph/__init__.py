@@ -14,6 +14,34 @@ def pilot_jobs(plan):
                                  input=dict(type='parent'), on_pass=[], watch_submit=False)}
 
 
+def _check_competitions(plan, steps):
+    from ..energy.pathway import inventory
+    species = {s['id']:s for s in plan['species']}
+    states = {}
+    for state in plan['states']:
+        atoms, charge = [], 0
+        for term in [*state['terms'], *state.get('spectators', [])]:
+            s = species.get(term['species_id'])
+            if s is None:
+                raise ValueError('unknown species in ' + state['id'])
+            atoms.extend(s['atoms'] * term['coefficient'])
+            charge += s['charge'] * term['coefficient']
+        states[state['id']] = dict(atoms=atoms, charge=charge)
+    for competition in plan['energy']['competitions']:
+        reference, branches = competition['reference'], competition['branches']
+        common = inventory(states, reference)
+        if common is None:
+            raise ValueError('unknown competition reference: ' + reference)
+        if len(branches) < 2 or any(len({b[k] for b in branches}) != len(branches) for k in ('label','ts','step')):
+            raise ValueError('a competition needs at least two distinct labelled branches')
+        for b in branches:
+            step = steps.get(b['step'])
+            if not step or step.get('reactant') != reference or step.get('ts') != b['ts']:
+                raise ValueError('competition branch disagrees with its step: ' + b['label'])
+            if inventory(states, b['ts']) != common:
+                raise ValueError('unknown or unbalanced competition transition state: ' + b['ts'])
+
+
 def compile_graph(plan):
     jobs = plan.get('jobs')
     if jobs is None and plan.get('pilot') == 'ethylene':
@@ -23,8 +51,11 @@ def compile_graph(plan):
     species = {s['id'] for s in plan['species']}
     steps = {s['id']: s for s in plan.get('steps', [])}
     tracked = {job.get('step') for job in jobs.values() if 'rung' in job}
-    if tracked and len(steps) != len(plan.get('steps', [])):
+    competitions = plan.get('energy', {}).get('competitions')
+    if (tracked or competitions) and len(steps) != len(plan.get('steps', [])):
         raise ValueError('duplicate elementary step')
+    if competitions:
+        _check_competitions(plan, steps)
     deps = {}
     for key, job in jobs.items():
         if not ID.fullmatch(key) or job['kind'] not in GATES or job['species'] not in species:

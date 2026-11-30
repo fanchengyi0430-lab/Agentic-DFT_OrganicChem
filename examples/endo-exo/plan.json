@@ -1,0 +1,2581 @@
+{
+  "schema": 1,
+  "id": "endo-exo-pilot-01",
+  "question": "What are the free-energy barriers of the endo and the exo Diels–Alder additions of cyclopentadiene to maleic anhydride, which of the two is lower and by how much, and what are the two reaction free energies, measured from the separated reactants, in the gas phase at 298.15 K and 1 atm?",
+  "pilot": "endo-exo",
+  "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
+  "protocol_revision": 2,
+  "protocol_reason": "Cyclopentadiene, maleic anhydride, the two transition states and the two adducts are neutral, closed-shell, main-group species of at most 20 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is a level in common use for barriers of pericyclic reactions of organic molecules, and it is the level whose job inputs and checks this tool was built and tested with. The question turns on the difference between two barriers, which is expected to be a few kcal/mol or less: the entry is a pilot entry, its accuracy for a difference this small has not been validated here, and the report says so beside the difference. Only the two concerted, closed-shell paths are computed.",
+  "temperature_k": 298.15,
+  "pressure_atm": 1,
+  "cap_core_hours": 300,
+  "estimated_core_hours": 222.66666666666666,
+  "resources": {
+    "nodes": 1,
+    "tasks": 1,
+    "cores": 8,
+    "gaussian_gb": 8,
+    "slurm_gb": 10,
+    "limit_minutes": 20
+  },
+  "species": [
+    {
+      "id": "cpd",
+      "name": "cyclopentadiene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn in endo-exo.cdxml, fragment 10. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape cpd.xyz is the lead agent's: a force-field (MMFF94) shape made with dft structures prepare and recorded in prepared/cpd/preparation.json. It is a starting point, not a result.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          9
+        ],
+        [
+          5,
+          10
+        ],
+        [
+          5,
+          11
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 2
+    },
+    {
+      "id": "ma",
+      "name": "maleic anhydride",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn in endo-exo.cdxml, fragment 40. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape ma.xyz is the lead agent's: a force-field (MMFF94) shape made with dft structures prepare and recorded in prepared/ma/preparation.json. It is a starting point, not a result.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "atom_ids": [
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 2
+    },
+    {
+      "id": "endo",
+      "name": "endo adduct",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn with wedges in endo-exo.cdxml, fragment 70. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape endo_c1.xyz is the lead agent's: a force-field (MMFF94) shape made with dft structures prepare and recorded in prepared/endo/preparation.json. It is a starting point, not a result.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [
+        "1R",
+        "4S",
+        "7R",
+        "6S"
+      ],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "exo",
+      "name": "exo adduct",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "Drawn with wedges in endo-exo.cdxml, fragment 110. The drawing stands in for the one a chemist would bring. The three-dimensional starting shape exo_c1.xyz is the lead agent's: a force-field (MMFF94) shape made with dft structures prepare and recorded in prepared/exo/preparation.json. It is a starting point, not a result.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [
+        "1R",
+        "4S",
+        "7S",
+        "6R"
+      ],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "ts_endo",
+      "name": "endo transition state",
+      "role": "transition state",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": "Concerted transition structure in which both new carbon-carbon bonds form together, with the anhydride ring under the diene (endo) or away from it (exo): the classic pair of approaches of the Diels–Alder reaction (Alder and Stein's endo rule). The starting geometry ts_guess_endo.xyz, with its two held distances, is the lead agent's: made by build_ts_guess.py and recorded in ts_guess_endo.json.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1,
+      "inferred_from_literature": true
+    },
+    {
+      "id": "ts_exo",
+      "name": "exo transition state",
+      "role": "transition state",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": "Concerted transition structure in which both new carbon-carbon bonds form together, with the anhydride ring under the diene (endo) or away from it (exo): the classic pair of approaches of the Diels–Alder reaction (Alder and Stein's endo rule). The starting geometry ts_guess_exo.xyz, with its two held distances, is the lead agent's: made by build_ts_guess.py and recorded in ts_guess_exo.json.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1,
+      "inferred_from_literature": true
+    },
+    {
+      "id": "cplx_endo",
+      "name": "reactant complex of the endo path",
+      "role": "intermediate",
+      "origin": "agent-proposed",
+      "contributor": "agent",
+      "source": "The lead agent's own proposal, not supplied by the user: the reactant-side end of the endo path is expected to be cyclopentadiene and maleic anhydride lying next to each other with no bond between them. It is included so that the path can be checked from the transition state back to the reactants. Its starting geometry comes from the reaction path itself.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "cplx_exo",
+      "name": "reactant complex of the exo path",
+      "role": "intermediate",
+      "origin": "agent-proposed",
+      "contributor": "agent",
+      "source": "The lead agent's own proposal, not supplied by the user: the reactant-side end of the exo path is expected to be cyclopentadiene and maleic anhydride lying next to each other with no bond between them. It is included so that the path can be checked from the transition state back to the reactants. Its starting geometry comes from the reaction path itself.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "O",
+        "C",
+        "O",
+        "O",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          14
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          17
+        ],
+        [
+          5,
+          18
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ],
+      "charge": 0,
+      "multiplicity": 1,
+      "stereo": [],
+      "linear": false,
+      "expected_symmetry_number": 1
+    }
+  ],
+  "structure_sources": [
+    "endo-exo.cdxml",
+    "structures.json",
+    "readback/readback.md",
+    "readback/cpd/facts.json",
+    "readback/cpd/readback.svg",
+    "prepared/cpd/preparation.json",
+    "readback/ma/facts.json",
+    "readback/ma/readback.svg",
+    "prepared/ma/preparation.json",
+    "readback/endo/facts.json",
+    "readback/endo/readback.svg",
+    "prepared/endo/preparation.json",
+    "readback/exo/facts.json",
+    "readback/exo/readback.svg",
+    "prepared/exo/preparation.json",
+    "ts_guess_endo.json",
+    "ts_guess_exo.json"
+  ],
+  "states": [
+    {
+      "id": "cpd",
+      "terms": [
+        {
+          "species_id": "cpd",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cpd",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ma",
+      "terms": [
+        {
+          "species_id": "ma",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ma",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "endo_c1",
+      "terms": [
+        {
+          "species_id": "endo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "endo_c1",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "exo_c1",
+      "terms": [
+        {
+          "species_id": "exo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "exo_c1",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ts_endo",
+      "terms": [
+        {
+          "species_id": "ts_endo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts_endo",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "ts_exo",
+      "terms": [
+        {
+          "species_id": "ts_exo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts_exo",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_endo_irc",
+      "terms": [
+        {
+          "species_id": "cplx_endo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_endo_irc",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "cplx_exo_irc",
+      "terms": [
+        {
+          "species_id": "cplx_exo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cplx_exo_irc",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "endo_irc",
+      "terms": [
+        {
+          "species_id": "endo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "endo_irc",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    },
+    {
+      "id": "exo_irc",
+      "terms": [
+        {
+          "species_id": "exo",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "exo_irc",
+      "reference_group": "endo_exo",
+      "spin_multiplicity": 1,
+      "spectators": []
+    }
+  ],
+  "steps": [
+    {
+      "id": "endo_addition",
+      "reactants": [
+        {
+          "species_id": "cpd",
+          "coefficient": 1
+        },
+        {
+          "species_id": "ma",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "endo",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "endo"
+      ],
+      "forming": [
+        [
+          1,
+          6
+        ],
+        [
+          4,
+          7
+        ]
+      ],
+      "breaking": [],
+      "guides": [
+        "Concerted transition structure with a mirror plane; the anhydride ring lies under the diene (literature).",
+        "Starting distances for the frozen guess: C1-C6 and C4-C7 both 2.20 angstrom (agent).",
+        "Both ends of the reaction path keep the mirror plane of the transition state. If an end optimises first to a saddle point for another motion, the end minimum is reached by following the imaginary mode (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 3,
+          "core_seconds": 93600
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 3,
+          "core_seconds": 93600
+        }
+      ],
+      "reactant": "cpd + ma",
+      "product": "endo_irc|endo_c1",
+      "ts": "ts_endo"
+    },
+    {
+      "id": "exo_addition",
+      "reactants": [
+        {
+          "species_id": "cpd",
+          "coefficient": 1
+        },
+        {
+          "species_id": "ma",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "exo",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "exo"
+      ],
+      "forming": [
+        [
+          1,
+          6
+        ],
+        [
+          4,
+          7
+        ]
+      ],
+      "breaking": [],
+      "guides": [
+        "Concerted transition structure with a mirror plane; the anhydride ring points away from the diene (literature).",
+        "Starting distances for the frozen guess: C1-C6 and C4-C7 both 2.20 angstrom (agent).",
+        "Both ends of the reaction path keep the mirror plane of the transition state. If an end optimises first to a saddle point for another motion, the end minimum is reached by following the imaginary mode (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 3,
+          "core_seconds": 93600
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 3,
+          "core_seconds": 93600
+        }
+      ],
+      "reactant": "cpd + ma",
+      "product": "exo_irc|exo_c1",
+      "ts": "ts_exo"
+    }
+  ],
+  "conformer_limits": {
+    "cpd": 1,
+    "ma": 1,
+    "endo": 1,
+    "exo": 1,
+    "note": "Lowest force-field conformers only. This is a check, not a search."
+  },
+  "outputs": {
+    "archive_raw": true,
+    "large_file_bytes": 2000000000,
+    "si": false,
+    "structure_images": false,
+    "plain_decisions": false
+  },
+  "jobs": {
+    "cpd": {
+      "kind": "min",
+      "species": "cpd",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "cpd.xyz"
+      },
+      "on_pass": [
+        "cpd_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "cpd_sp": {
+      "kind": "sp",
+      "species": "cpd",
+      "parent": "cpd",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "ma": {
+      "kind": "min",
+      "species": "ma",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "ma.xyz"
+      },
+      "on_pass": [
+        "ma_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "ma_sp": {
+      "kind": "sp",
+      "species": "ma",
+      "parent": "ma",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "endo_c1": {
+      "kind": "min",
+      "species": "endo",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "endo_c1.xyz"
+      },
+      "on_pass": [
+        "endo_c1_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      }
+    },
+    "endo_c1_sp": {
+      "kind": "sp",
+      "species": "endo",
+      "parent": "endo_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      }
+    },
+    "exo_c1": {
+      "kind": "min",
+      "species": "exo",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "exo_c1.xyz"
+      },
+      "on_pass": [
+        "exo_c1_sp"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      }
+    },
+    "exo_c1_sp": {
+      "kind": "sp",
+      "species": "exo",
+      "parent": "exo_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      }
+    },
+    "guess_endo": {
+      "kind": "constrained_freq",
+      "species": "ts_endo",
+      "parent": null,
+      "step": "endo_addition",
+      "rung": 1,
+      "input": {
+        "type": "file",
+        "file": "ts_guess_endo.xyz"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "spectator_groups": [
+          [
+            14
+          ],
+          [
+            15
+          ],
+          [
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 13,
+            "attached_to": 1
+          },
+          {
+            "atom": 14,
+            "attached_to": 2
+          },
+          {
+            "atom": 15,
+            "attached_to": 3
+          },
+          {
+            "atom": 16,
+            "attached_to": 4
+          },
+          {
+            "atom": 17,
+            "attached_to": 5
+          },
+          {
+            "atom": 18,
+            "attached_to": 5
+          },
+          {
+            "atom": 19,
+            "attached_to": 6
+          },
+          {
+            "atom": 20,
+            "attached_to": 7
+          }
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              6
+            ],
+            "target": 2.2
+          },
+          {
+            "pair": [
+              4,
+              7
+            ],
+            "target": 2.2
+          }
+        ],
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_endo"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "guess_exo": {
+      "kind": "constrained_freq",
+      "species": "ts_exo",
+      "parent": null,
+      "step": "exo_addition",
+      "rung": 1,
+      "input": {
+        "type": "file",
+        "file": "ts_guess_exo.xyz"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "spectator_groups": [
+          [
+            14
+          ],
+          [
+            15
+          ],
+          [
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 13,
+            "attached_to": 1
+          },
+          {
+            "atom": 14,
+            "attached_to": 2
+          },
+          {
+            "atom": 15,
+            "attached_to": 3
+          },
+          {
+            "atom": 16,
+            "attached_to": 4
+          },
+          {
+            "atom": 17,
+            "attached_to": 5
+          },
+          {
+            "atom": 18,
+            "attached_to": 5
+          },
+          {
+            "atom": 19,
+            "attached_to": 6
+          },
+          {
+            "atom": 20,
+            "attached_to": 7
+          }
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              6
+            ],
+            "target": 2.2
+          },
+          {
+            "pair": [
+              4,
+              7
+            ],
+            "target": 2.2
+          }
+        ],
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_exo"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "ts_endo": {
+      "kind": "ts",
+      "species": "ts_endo",
+      "parent": "guess_endo",
+      "step": "endo_addition",
+      "rung": 2,
+      "input": {
+        "type": "parent"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "spectator_groups": [
+          [
+            14
+          ],
+          [
+            15
+          ],
+          [
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 13,
+            "attached_to": 1
+          },
+          {
+            "atom": 14,
+            "attached_to": 2
+          },
+          {
+            "atom": 15,
+            "attached_to": 3
+          },
+          {
+            "atom": 16,
+            "attached_to": 4
+          },
+          {
+            "atom": 17,
+            "attached_to": 5
+          },
+          {
+            "atom": 18,
+            "attached_to": 5
+          },
+          {
+            "atom": 19,
+            "attached_to": 6
+          },
+          {
+            "atom": 20,
+            "attached_to": 7
+          }
+        ],
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_endo_sp",
+        "irc_endo_f",
+        "irc_endo_r"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "ts_endo_sp": {
+      "kind": "sp",
+      "species": "ts_endo",
+      "parent": "ts_endo",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      }
+    },
+    "ts_exo": {
+      "kind": "ts",
+      "species": "ts_exo",
+      "parent": "guess_exo",
+      "step": "exo_addition",
+      "rung": 2,
+      "input": {
+        "type": "parent"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "spectator_groups": [
+          [
+            14
+          ],
+          [
+            15
+          ],
+          [
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 13,
+            "attached_to": 1
+          },
+          {
+            "atom": 14,
+            "attached_to": 2
+          },
+          {
+            "atom": 15,
+            "attached_to": 3
+          },
+          {
+            "atom": 16,
+            "attached_to": 4
+          },
+          {
+            "atom": 17,
+            "attached_to": 5
+          },
+          {
+            "atom": 18,
+            "attached_to": 5
+          },
+          {
+            "atom": 19,
+            "attached_to": 6
+          },
+          {
+            "atom": 20,
+            "attached_to": 7
+          }
+        ],
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_exo_sp",
+        "irc_exo_f",
+        "irc_exo_r"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 120
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "ts_exo_sp": {
+      "kind": "sp",
+      "species": "ts_exo",
+      "parent": "ts_exo",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      }
+    },
+    "irc_endo_f": {
+      "kind": "irc",
+      "species": "ts_endo",
+      "parent": "ts_endo",
+      "step": "endo_addition",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "partner": "irc_endo_r",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "irc_endo_r": {
+      "kind": "irc",
+      "species": "ts_endo",
+      "parent": "ts_endo",
+      "step": "endo_addition",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "partner": "irc_endo_f",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "irc_exo_f": {
+      "kind": "irc",
+      "species": "ts_exo",
+      "parent": "ts_exo",
+      "step": "exo_addition",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "partner": "irc_exo_r",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "irc_exo_r": {
+      "kind": "irc",
+      "species": "ts_exo",
+      "parent": "ts_exo",
+      "step": "exo_addition",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "partner": "irc_exo_f",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 360
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "cplx_endo_irc_min": {
+      "kind": "min",
+      "species": "cplx_endo",
+      "parent": "irc_endo_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "cplx_endo_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      }
+    },
+    "cplx_endo_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_endo",
+      "parent": "cplx_endo_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true
+    },
+    "cplx_exo_irc_min": {
+      "kind": "min",
+      "species": "cplx_exo",
+      "parent": "irc_exo_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "cplx_exo_irc_sp"
+      ],
+      "max_attempts": 8,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      }
+    },
+    "cplx_exo_irc_sp": {
+      "kind": "sp",
+      "species": "cplx_exo",
+      "parent": "cplx_exo_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true
+    },
+    "endo_irc_min": {
+      "kind": "min",
+      "species": "endo",
+      "parent": "irc_endo_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "endo_irc_sp"
+      ],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 80
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      }
+    },
+    "endo_irc_sp": {
+      "kind": "sp",
+      "species": "endo",
+      "parent": "endo_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "opposite_sides"
+          }
+        ]
+      }
+    },
+    "exo_irc_min": {
+      "kind": "min",
+      "species": "exo",
+      "parent": "irc_exo_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "exo_irc_sp"
+      ],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true,
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 80
+      },
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      },
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      }
+    },
+    "exo_irc_sp": {
+      "kind": "sp",
+      "species": "exo",
+      "parent": "exo_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 5,
+      "reviewer_checkpoint": true,
+      "roles": {
+        "stereo_descriptors": [
+          {
+            "kind": "ring_relation",
+            "ring": [
+              1,
+              4,
+              6,
+              7
+            ],
+            "a": [
+              5
+            ],
+            "b": [
+              8,
+              10
+            ],
+            "expected": "same_side"
+          }
+        ]
+      }
+    }
+  },
+  "energy": {
+    "states_file": "states.csv",
+    "differences_file": "changes.csv",
+    "reference_zero": "cpd + ma",
+    "paths": [
+      {
+        "id": "endo",
+        "states": [
+          "cpd + ma",
+          "endo_irc|endo_c1"
+        ],
+        "steps": [
+          "endo_addition"
+        ]
+      },
+      {
+        "id": "exo",
+        "states": [
+          "cpd + ma",
+          "exo_irc|exo_c1"
+        ],
+        "steps": [
+          "exo_addition"
+        ]
+      }
+    ],
+    "competitions": [
+      {
+        "name": "endo_vs_exo",
+        "reference": "cpd + ma",
+        "branches": [
+          {
+            "label": "endo",
+            "ts": "ts_endo",
+            "step": "endo_addition"
+          },
+          {
+            "label": "exo",
+            "ts": "ts_exo",
+            "step": "exo_addition"
+          }
+        ]
+      }
+    ]
+  }
+}

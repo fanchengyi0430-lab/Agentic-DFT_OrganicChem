@@ -1,0 +1,444 @@
+{
+  "species": "endo",
+  "source_sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9",
+  "settings": {
+    "revision": 1,
+    "origin": "carried over from the structure preparation and review routines of an earlier in-house project",
+    "review_status": "awaiting computational-chemist review",
+    "target_tolerance_angstrom": 1e-06,
+    "min_translated_contact_angstrom": 1.2,
+    "min_relaxed_contact_angstrom": 1.4,
+    "max_relaxed_bond_change_angstrom": 0.05,
+    "authored_by": "Claude",
+    "seed": 20261113,
+    "max_conformers": 30,
+    "threads": 1,
+    "prune_rms_angstrom": 0.2,
+    "force_field": "MMFF94",
+    "max_iterations": 1000,
+    "hydrogen_bond_window": [
+      0.8,
+      1.3
+    ],
+    "heavy_bond_window": [
+      1.1,
+      1.85
+    ],
+    "clash_floor_angstrom": 0.8,
+    "placement_conformers": 10,
+    "contact_distances_angstrom": [
+      2.0,
+      2.2,
+      2.4,
+      1.8
+    ],
+    "rotation_count": 12,
+    "rotation_degrees": 30,
+    "placement_hydrogen_min": 1.7,
+    "placement_ligand_min": 2.35,
+    "placement_center_min": 2.5,
+    "axis_switch": 0.8,
+    "combined_coordinate_tolerance": 1e-10,
+    "sdf_rounding_angstrom": 5.1e-05,
+    "screen_bond_min": 0.65,
+    "screen_bond_max": 1.3,
+    "screen_contact_factor": 1.15,
+    "screen_hydrogen_angstrom": 1.2,
+    "bohr_angstrom": 0.529177210903
+  },
+  "embedding": {
+    "requested": 30,
+    "embedded": 5,
+    "failures": [
+      1,
+      0,
+      17,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "rejected": [],
+    "purpose": "Organic starting-geometry screening only, not DFT or ion-pair energy ranking."
+  },
+  "candidates": [
+    {
+      "conf_id": 1,
+      "MMFF94_energy_kcal_mol": -2.8188636765253605,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {
+          "1": "R",
+          "4": "S",
+          "6": "S",
+          "7": "R"
+        },
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.0811585347433172,
+          1.5415909891252084
+        ],
+        "shortest_nonbonded_distance_A": 1.785293079581449,
+        "shortest_nonbonded_xyz_indices": [
+          17,
+          18
+        ],
+        "valence_pass": true
+      }
+    },
+    {
+      "conf_id": 4,
+      "MMFF94_energy_kcal_mol": -2.8188636763791095,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {
+          "1": "R",
+          "4": "S",
+          "6": "S",
+          "7": "R"
+        },
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.0811585238170411,
+          1.5415908716612727
+        ],
+        "shortest_nonbonded_distance_A": 1.7852931189107542,
+        "shortest_nonbonded_xyz_indices": [
+          17,
+          18
+        ],
+        "valence_pass": true
+      }
+    },
+    {
+      "conf_id": 3,
+      "MMFF94_energy_kcal_mol": -2.818863676190066,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {
+          "1": "R",
+          "4": "S",
+          "6": "S",
+          "7": "R"
+        },
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.0811585422990204,
+          1.5415910405754343
+        ],
+        "shortest_nonbonded_distance_A": 1.7852933007021263,
+        "shortest_nonbonded_xyz_indices": [
+          17,
+          18
+        ],
+        "valence_pass": true
+      }
+    },
+    {
+      "conf_id": 2,
+      "MMFF94_energy_kcal_mol": -2.8188636759893875,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {
+          "1": "R",
+          "4": "S",
+          "6": "S",
+          "7": "R"
+        },
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.0811585209421402,
+          1.5415911255115278
+        ],
+        "shortest_nonbonded_distance_A": 1.785292821636208,
+        "shortest_nonbonded_xyz_indices": [
+          17,
+          18
+        ],
+        "valence_pass": true
+      }
+    },
+    {
+      "conf_id": 0,
+      "MMFF94_energy_kcal_mol": -2.8188636756399674,
+      "MMFF_status": 0,
+      "geometry": {
+        "independently_assigned_3D_CIP_by_map": {
+          "1": "R",
+          "4": "S",
+          "6": "S",
+          "7": "R"
+        },
+        "required_carbon_CIP_pass": true,
+        "bond_length_range_A": [
+          1.0811585857733765,
+          1.5415910673703757
+        ],
+        "shortest_nonbonded_distance_A": 1.7852933173463452,
+        "shortest_nonbonded_xyz_indices": [
+          17,
+          18
+        ],
+        "valence_pass": true
+      }
+    }
+  ],
+  "selected": {
+    "sdf": "seed.sdf",
+    "sdf_sha256": "95d091458aa5ae459417af5f764b9b74bb2c3c4baf8881685f59c58cd5110f59",
+    "xyz": "seed.xyz",
+    "xyz_sha256": "3824613ddd01989d33020b319ec1de0cc782a73f22959d3c07a4a943605fee0b",
+    "sdf_coordinate_rounding_max_A": 4.729240646406119e-05
+  },
+  "organic_seed": {
+    "sdf": "seed.sdf",
+    "sdf_sha256": "95d091458aa5ae459417af5f764b9b74bb2c3c4baf8881685f59c58cd5110f59",
+    "xyz": "seed.xyz",
+    "xyz_sha256": "3824613ddd01989d33020b319ec1de0cc782a73f22959d3c07a4a943605fee0b",
+    "sdf_coordinate_rounding_max_A": 4.729240646406119e-05
+  },
+  "organic_selection": {
+    "conf_id": 1,
+    "MMFF94_energy_kcal_mol": -2.8188636765253605,
+    "MMFF_status": 0,
+    "geometry": {
+      "independently_assigned_3D_CIP_by_map": {
+        "1": "R",
+        "4": "S",
+        "6": "S",
+        "7": "R"
+      },
+      "required_carbon_CIP_pass": true,
+      "bond_length_range_A": [
+        1.0811585347433172,
+        1.5415909891252084
+      ],
+      "shortest_nonbonded_distance_A": 1.785293079581449,
+      "shortest_nonbonded_xyz_indices": [
+        17,
+        18
+      ],
+      "valence_pass": true
+    }
+  },
+  "double_bond_stereo_3D": [],
+  "formula": "C9H8O3",
+  "atom_count": 20,
+  "charge": 0,
+  "multiplicity": 1,
+  "electron_count": 86,
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "71"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "72"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "73"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "74"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "75"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "77"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 7,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "76"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 8,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "78"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 9,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "82"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 10,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "80"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 11,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "81"
+    },
+    {
+      "xyz_index_1based": 12,
+      "map": 12,
+      "element": "O",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": "79"
+    },
+    {
+      "xyz_index_1based": 13,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "71",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 14,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "72",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 15,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "73",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 16,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "74",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 17,
+      "map": 17,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "75",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 18,
+      "map": 18,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "75",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 19,
+      "map": 19,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "77",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 20,
+      "map": 20,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "70",
+      "source_node_id": null,
+      "parent_map": 7,
+      "parent_cdxml_id": "76",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ]
+}

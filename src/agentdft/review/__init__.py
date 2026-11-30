@@ -8,7 +8,7 @@ import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest
 from ..io import DATA, digest, encoded, project_stage, publish
-from ..report.pathway import imaginary_notes, step_line
+from ..report.pathway import competition_lines, imaginary_notes, step_line
 from ..transport.helper import file_hash
 
 
@@ -126,7 +126,7 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
             lines.extend(['## Step energy references', ''])
             for step in table['steps']:
                 lines.extend([step_line(step, states), *step_notes[step['id']]])
-            lines.extend([*other_notes, ''])
+            lines.extend([*other_notes, *competition_lines(table,states), ''])
             if table['conventions'].get('standard_state'):
                 lines.extend([table['conventions']['standard_state'], ''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',

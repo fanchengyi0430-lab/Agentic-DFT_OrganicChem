@@ -1,0 +1,13 @@
+name,from,to
+endo_barrier_from_separated_reactants,cpd + ma,ts_endo
+exo_barrier_from_separated_reactants,cpd + ma,ts_exo
+exo_minus_endo_barrier,ts_endo,ts_exo
+endo_reaction_from_separated_reactants,cpd + ma,endo_irc|endo_c1
+exo_reaction_from_separated_reactants,cpd + ma,exo_irc|exo_c1
+exo_minus_endo_product,endo_irc|endo_c1,exo_irc|exo_c1
+endo_barrier_connected,cplx_endo_irc,ts_endo
+exo_barrier_connected,cplx_exo_irc,ts_exo
+endo_complex_vs_separated_reactants,cpd + ma,cplx_endo_irc
+exo_complex_vs_separated_reactants,cpd + ma,cplx_exo_irc
+endo_reverse_barrier_connected,endo_irc,ts_endo
+exo_reverse_barrier_connected,exo_irc,ts_exo

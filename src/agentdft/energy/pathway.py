@@ -163,7 +163,7 @@ def _energy_reference(states, reactant, product, ts):
                 irc_reaction_kcal=_delta_g(states, left, right))
 
 
-def pathways(states, steps, paths, irc_ends=None, unresolved=()):
+def pathways(states, steps, paths, irc_ends=None, unresolved=(), competing=()):
     rows = {}
     for step in steps:
         a, b, t = step['reactant'], step['product'], step.get('ts')
@@ -190,11 +190,11 @@ def pathways(states, steps, paths, irc_ends=None, unresolved=()):
             followed = [k for k in keys if states[k].get('followed_imaginary_cm1')]
             if followed:
                 sides[side]['followed_imaginary_ends'] = followed
-            if keys and not sides[side]['irc_end']:
+            if (keys or step['id'] in competing) and not sides[side]['irc_end']:
                 complete = False
                 missing.update(dict.fromkeys(k for k in keys if states[k].get('g') is None))
         reference = _energy_reference(states, sides['reactant'], sides['product'], t)
-        if step['id'] in unresolved:
+        if step['id'] in unresolved or (step['id'] in competing and not complete):
             reference['irc_barrier_kcal'] = None
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
                                 delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
@@ -239,6 +239,25 @@ def pathways(states, steps, paths, irc_ends=None, unresolved=()):
             span = dict(kcal=kcal, minimum=ids[j], ts=finish['ts'], energy_reference=reference)
         ordered.append(dict(path, highest_span=span))
     return list(rows.values()), ordered
+
+
+def competition_table(spec, states, steps):
+    rows = []
+    for branch in spec['branches']:
+        step = steps[branch['step']]
+        barrier = difference(states, {'name':spec['name'], 'from':spec['reference'], 'to':branch['ts']})
+        rows.append(dict(branch, status=step['status'], barrier=step['barrier'],
+                         barrier_qh=barrier['delta_gq'] if step['status'] == 'verified' else None,
+                         difference=None, difference_qh=None))
+    missing = [r['label'] for r in rows if r['status'] != 'verified']
+    lowest = None
+    if not missing:
+        best = min(rows, key=lambda r:r['barrier'])
+        lowest = best['label']
+        for r in rows:
+            gap = difference(states, {'name':spec['name'], 'from':best['ts'], 'to':r['ts']})
+            r.update(difference=gap['delta_g'], difference_qh=gap['delta_gq'])
+    return dict(spec, branches=rows, lowest=lowest, status='unresolved' if missing else 'verified', unresolved=missing)
 
 
 def csv_rows(raw):
@@ -357,7 +376,9 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
         for field in FIELDS:
             value, ref = state[field], states[zero][field]
             state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
-    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends, unresolved)
+    competitions = config.get('competitions', [])
+    competing = {b['step'] for c in competitions for b in c['branches']}
+    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends, unresolved, competing)
     zero_members = [k for group in terms(zero) for k in group if k in irc_ends]
     zero_ref = _side_reference(states, zero, zero_members)
     if not zero_ref['irc_end']:
@@ -381,6 +402,17 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
                 zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+    if competitions:
+        by_step = {s['id']:s for s in steps}
+        table['competitions'] = [competition_table(c,states,by_step) for c in competitions]
+        unresolved = set(unresolved) | {k for k in competing if by_step[k]['status'] != 'verified'}
+        for comp in table['competitions']:
+            if comp['unresolved']:
+                # A CSV row comparing two saddles must honour the same connection requirement.
+                saddles = {b['ts'] for b in comp['branches']}
+                for row in table['differences']:
+                    if row['from'] in saddles and row['to'] in saddles:
+                        row.update(states_used=None, **dict.fromkeys('delta_'+f for f in FIELDS))
     if unresolved:
         saddles = {k for s in steps if s['id'] in unresolved and s['planned_ts'] for group in terms(s['planned_ts'])
                    for k in group if states.get(k,{}).get('frequency_kind') == 'ts'}

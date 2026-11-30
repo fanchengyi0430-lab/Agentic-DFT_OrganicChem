@@ -1,0 +1,113 @@
+# Endo and exo Diels–Alder additions of cyclopentadiene to maleic anhydride
+
+**Prepared for a first cluster run.** The drawing, starting structures and plan are ready for review. There are no Gaussian logs or measured barriers for this example.
+
+## The question
+
+What are the free-energy barriers of the endo and the exo Diels–Alder additions of cyclopentadiene to maleic anhydride, which of the two is lower and by how much, and what are the two reaction free energies, measured from the separated reactants, in the gas phase at 298.15 K and 1 atm?
+
+## Atom numbers
+
+C1=C2–C3=C4 follows the diene in ring order. C5 is the methylene bridge between C4 and C1. C6 and C7 are the anhydride alkene carbons beside C1 and C4 respectively. The carbonyl on C6 is C8=O9 and the one on C7 is C10=O11. O12 joins the carbonyl carbons. Both adducts, transition states and complexes use the same twenty positions.
+
+| Step atom | Step hydrogen(s) | Local atom and hydrogen(s) in the separate reactant |
+|---|---|---|
+| C1, C2, C3, C4 | H13, H14, H15, H16 respectively | cyclopentadiene C1–C4 with H6–H9 respectively |
+| C5 | H17, H18 | cyclopentadiene C5 with H10, H11 |
+| C6, C7 | H19, H20 respectively | maleic anhydride C1, C2 with H8, H9 respectively |
+| C8, O9, C10, O11, O12 | — | maleic anhydride C3, O4, C5, O6, O7 |
+
+Both steps form C1–C6 and C4–C7. C1–C2, C3–C4 and C6–C7 change from double to single. C2–C3 changes from single to double. Every hydrogen stays on its carbon.
+
+## The structures and where each came from
+
+The wedges on the two drawn adducts specify the approaches. The read-back shows the numbered structures, stereocentres and bond changes for review. [ChemDraw drawing](endo-exo.cdxml) · [Structure read-back](readback/readback.md)
+
+| Species | Origin | Source |
+|---|---|---|
+| Cyclopentadiene, C5H6 | user-drawn | fragment 10 |
+| Maleic anhydride, C4H2O3 | user-drawn | fragment 40 |
+| Endo and exo adducts, C9H8O3 | user-drawn | fragments 70 and 110 respectively |
+| Endo and exo transition states, C9H8O3 | literature | The concerted approaches described by Alder and Stein's endo rule. The lead made both frozen-distance guesses. |
+| Endo and exo reactant complexes, C9H8O3 | agent-proposed | Each reactant-side IRC end supplies its own starting geometry, with the two molecules alongside each other. |
+
+All eight species are neutral singlets.
+
+## The steps
+
+1. Optimise the two rigid reactants and the lowest force-field shape of each drawn adduct, with frequencies. Compute a single point for each qualified minimum.
+2. On each path, optimise the guess with C1–C6 and C4–C7 frozen at 2.20 Å, then release both distances for the transition-state optimisation. The imaginary mode must move both pairs together. C1–C7 and H13, H16–H20 are the core. Both CH2 hydrogens belong there because the bridge rocks as C1 and C4 pyramidalise. H14, H15 and the anhydride group C8/O9/C10/O11/O12 are the three spectators. Check all eight hydrogens for transfer.
+3. Check the bridge C5 and the mean position of the carbonyl carbons C8 and C10 against the plane fitted to C1/C4/C6/C7. They must lie on opposite sides for endo and on the same side for exo. The complexes have no such descriptor. Give each qualified transition state its single point. After review, follow the IRC in both directions and identify each end by the changes in the forming distances.
+4. After review of each IRC pair, optimise both ends with frequencies. Verify the separated molecular graphs in the complex and the bonds and stereo descriptor of the adduct. Both paths retain the mirror plane of their transition state, so either end may first optimise to a saddle point for another motion. The lead then follows the imaginary mode to the minimum (recipe `follow_imaginary`), so each end minimum may take two or three attempts. The plan allows eight attempts for each complex minimum and five for each adduct end minimum. The four end single points each wait for review of their own minimum.
+5. Use the sum of the two separated reactant free energies for both forward barriers. Give their difference once both paths are connected. On each path use the lower of the independently prepared and IRC-end adducts once both qualify. Give the reaction free energies, the energies of the complexes relative to the reactants and the forward and reverse barriers between the connected states.
+
+## Method
+
+`m062x-631gd-6311pgdp-gas-tight`, revision 2, with harmonic and quasi-harmonic free energies.
+
+Cyclopentadiene, maleic anhydride, the two transition states and the two adducts are neutral, closed-shell, main-group species of at most 20 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is a level in common use for barriers of pericyclic reactions of organic molecules, and it is the level whose job inputs and checks this tool was built and tested with. The question turns on the difference between two barriers, which is expected to be a few kcal/mol or less: the entry is a pilot entry, its accuracy for a difference this small has not been validated here, and the report says so beside the difference. Only the two concerted, closed-shell paths are computed.
+
+## Cost
+
+Each job requests 8 cores, 8 GB for Gaussian and 10 GB from Slurm. The 26 first attempts reserve 1,670 minutes on 8 cores, or **222⅔ core-hours**, including the rehearsal site's five-minute margin on each reservation. The cap is 300 core-hours including retries.
+
+| Job | Planned minutes | Ceiling when extended |
+|---|---:|---:|
+| Reactant minima and all single points | 20 | 20 |
+| Independently prepared adduct minima | 40 | 40 |
+| Frozen guesses and transition states | 60 | 120 |
+| Each IRC direction | 180 | 360 |
+| Reactant-complex end minima | 90 | 180 |
+| Adduct end minima | 40 | 80 |
+
+Each path has two search rungs. Each rung allows three attempts and 93,600 core-seconds, equal to three full 65-minute reservations on 8 cores.
+
+## How the starting structures were made
+
+From the repository root with the structures extra installed, use fresh output folders. The guess generator reads the reactant seeds in this example's `prepared/` folder.
+
+```text
+python examples/endo-exo/make_drawing.py
+python dft structures read --request examples/endo-exo/structures.json --output NEW_READBACK
+python dft structures prepare --request examples/endo-exo/structures.json --output NEW_PREPARED
+python examples/endo-exo/build_ts_guess.py NEW_GUESSES
+```
+
+ETKDGv3 requested 30 embeddings per molecule with repository seed 20261113. MMFF94 selected candidate 0 for each reactant and candidate 1 for each adduct. Each named minimum XYZ is a byte copy of its `prepared/ID/seed.xyz`.
+
+For the guesses the lead aligned the anhydride alkene parallel to C1–C4 and varied its roll and approach angle above the diene. All 200 seeded placements converged under MMFF94 with interfragment interactions and both forming distances restrained. Of the qualifying approaches, 102 were endo and 97 exo. The lowest force-field energy within each group selected placement 23 for endo and 103 for exo. The script then set both forming distances to 2.200000 Å. The maximum deviations upon reflection are 0.000018 Å for endo and 0.000006 Å for exo. The shortest other nonbonded contact is H17···H18 in each, 1.768445 Å and 1.760641 Å respectively. [Endo guess record](ts_guess_endo.json) · [Exo guess record](ts_guess_exo.json)
+
+## Files
+
+| File | What it contains |
+|---|---|
+| `plan.json`, `states.csv`, `changes.csv` | Job plan, assignment of energies to states and comparisons |
+| `make_drawing.py`, `endo-exo.cdxml`, `structures.json` | Drawing generator, drawing and mapped request for both additions |
+| `readback/`, `prepared/` | Redrawn structures, mapped facts, candidates and selection records |
+| `cpd.xyz`, `ma.xyz`, `endo_c1.xyz`, `exo_c1.xyz` | Selected minimum starting geometries |
+| `build_ts_guess.py`, `ts_guess_endo.xyz`, `ts_guess_exo.xyz`, and their JSON records | Guess generator, starting coordinates and shape checks |
+| `rehearsal-site.toml` | Simulated site for this plan |
+
+## Rehearse it offline
+
+From the repository root, use a fresh project folder outside the checkout.
+
+```text
+python dft project init --project "../endo-exo rehearsal" --plan examples/endo-exo/plan.json --site examples/endo-exo/rehearsal-site.toml
+python dft review packet --project "../endo-exo rehearsal" --plan
+python dft next --project "../endo-exo rehearsal"
+python dft job show --project "../endo-exo rehearsal" --job cpd
+python dft job show --project "../endo-exo rehearsal" --job ma
+python dft job show --project "../endo-exo rehearsal" --job endo_c1
+python dft job show --project "../endo-exo rehearsal" --job exo_c1
+python dft job show --project "../endo-exo rehearsal" --job guess_endo
+python dft job show --project "../endo-exo rehearsal" --job guess_exo
+```
+
+The packet includes the drawing, structure facts and preparation records. These six inputs are ready for submission on an approved live site. Offline the simulator needs a pinned replay log to submit, so this rehearsal ends at the input previews.
+
+## Limits of this example
+
+The calculation is in the gas phase. The experiment is usually run in solution. Only the two concerted, closed-shell paths are computed. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K, so the barriers include the entropy cost of bringing the reactants together. The answer turns on a small difference between two computed barriers. A difference of 1 kcal/mol or less should be read as “too close to call at this level”.
+
+The textbook expectation is that the endo adduct forms faster and the exo adduct is more stable. It is given for comparison and was not used to choose anything. Gaussian's printed symmetry number is used for the energies. The expected numbers are 2 for each separate reactant and 1 for all six combined species.

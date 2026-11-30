@@ -1,7 +1,8 @@
 """Publish a pathway and its evidence from one ledger snapshot."""
 import json
 import re
-from ..energy.pathway import expression_name, project_table, publish_table, review_line
+from decimal import Decimal
+from ..energy.pathway import R_KCAL, expression_name, project_table, publish_table, review_line
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
@@ -94,6 +95,35 @@ def step_line(step, states):
     if step['status'] != 'verified':
         text = unresolved_reason(step,states) + ' ' + text
     return f"- {label} — {text.rstrip()}"
+
+
+def competition_lines(table, states):
+    temperature = table['conventions']['temperature_k']
+    def ratio(gap):
+        value = (Decimal(str(gap)) / Decimal(str(R_KCAL * temperature))).exp()
+        return format(value, '.1f' if value < Decimal('9.95') else '.0f')
+    for c in table.get('competitions', []):
+        prefix = f"Competition {c['name']}: "
+        missing = c['unresolved']
+        if missing:
+            names = ', '.join(missing[:-1]) + ' and ' + missing[-1] if len(missing) > 1 else missing[0]
+            yield prefix + f"no difference is given, because {names} {'are' if len(missing) > 1 else 'is'} not connected."
+            continue
+        a = c['lowest']
+        for branch in c['branches']:
+            b, gap = branch['label'], branch['difference']
+            if b == a:
+                continue
+            text = (prefix + f"the {a} transition state lies {gap:.2f} kcal/mol below the {b} transition state "
+                    f"(difference of the two barriers from {expression_name(states,c['reference'])}, quasi-harmonic "
+                    f"{branch['difference_qh']:.2f}). If both additions were irreversible and this difference were exact, "
+                    f"the {a} product would form about {ratio(gap)} times as fast as the {b} product at {temperature} K. "
+                    f"A change of 0.5 kcal/mol in the difference changes that ratio by a factor of about {ratio(.5)}.")
+            if table['protocol'].get('status') != 'vetted':
+                text += ' This level of theory has not been validated for differences this small.'
+            if gap < 1.0:
+                text += ' A difference this small is too close to call at this level.'
+            yield text
 
 
 def imaginary_note(state, side=None):
@@ -214,6 +244,8 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     for step in table['steps']:
         lines.extend([step_line(step,states), *step_notes[step['id']]])
         step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed)
+    for line in competition_lines(table, states):
+        lines.extend(['', line])
     lines += ['', '## Ordered paths', '']
     for path in table['paths']:
         span = path['highest_span']

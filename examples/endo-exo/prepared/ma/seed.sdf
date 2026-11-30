@@ -1,0 +1,30 @@
+seed
+     RDKit          3D
+
+  9  9  0  0  0  0  0  0  0  0999 V2000
+   -0.7600    0.6561    0.0092 C   0  0  0  0  0  0  0  0  0  6  0  0
+    0.5539    0.8372    0.0231 C   0  0  0  0  0  0  0  0  0  7  0  0
+   -1.0014   -0.7780   -0.0251 C   0  0  0  0  0  0  0  0  0  8  0  0
+   -2.0990   -1.3004   -0.0451 O   0  0  0  0  0  0  0  0  0  9  0  0
+    1.1747   -0.4782   -0.0021 C   0  0  0  0  0  0  0  0  0 10  0  0
+    2.3729   -0.6843    0.0022 O   0  0  0  0  0  0  0  0  0 11  0  0
+    0.1935   -1.4021   -0.0303 O   0  0  0  0  0  0  0  0  0 12  0  0
+   -1.5437    1.3921    0.0201 H   0  0  0  0  0  0  0  0  0 19  0  0
+    1.1091    1.7576    0.0480 H   0  0  0  0  0  0  0  0  0 20  0  0
+  1  2  2  0
+  2  5  1  0
+  5  6  2  0
+  5  7  1  0
+  7  3  1  0
+  3  4  2  0
+  3  1  1  0
+  1  8  1  0
+  2  9  1  0
+M  END
+>  <CONFORMER_REVIEW>  (1) 
+{"conf_id": 0, "MMFF94_energy_kcal_mol": -37.5810208275363, "MMFF_status": 0, "geometry": {"independently_assigned_3D_CIP_by_map": {}, "required_carbon_CIP_pass": true, "bond_length_range_A": [1.0751660660427678, 1.4547126954959506], "shortest_nonbonded_distance_A": 2.1698220950329965, "shortest_nonbonded_xyz_indices": [2, 8], "valence_pass": true}}
+
+>  <PROVENANCE>  (1) 
+Local starting geometry from the recorded structure request.
+
+$$$$

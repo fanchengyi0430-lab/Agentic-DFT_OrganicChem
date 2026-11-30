@@ -1,0 +1,237 @@
+{
+  "name": "cyclopentadiene",
+  "formula": "C5H6",
+  "charge": 0,
+  "multiplicity": 1,
+  "origin": "user-drawn",
+  "source_file": "endo-exo.cdxml",
+  "source_fragment_id": "10",
+  "source_sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9",
+  "numbering": "supplied",
+  "hydrogen_numbering": "supplied",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "11"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "12"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "13"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "14"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": "15"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "11",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "12",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "13",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "14",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 17,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "15",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 18,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "endo-exo.cdxml",
+      "source_fragment_id": "10",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "15",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [],
+  "isomeric_smiles": "C1=CCC=C1",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "cpd",
+    "name": "cyclopentadiene",
+    "role": "reactant",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "endo-exo.cdxml#10",
+    "atoms": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        1,
+        6
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        4,
+        9
+      ],
+      [
+        5,
+        10
+      ],
+      [
+        5,
+        11
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18"
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "stereo": [],
+    "linear": false
+  },
+  "changed_pairs": [
+    "endo_addition: forming 1–6",
+    "endo_addition: forming 4–7",
+    "exo_addition: forming 1–6",
+    "exo_addition: forming 4–7"
+  ],
+  "bond_order_changes": [
+    "endo_addition: 1–2: double to single",
+    "endo_addition: 2–3: single to double",
+    "endo_addition: 3–4: double to single",
+    "exo_addition: 1–2: double to single",
+    "exo_addition: 2–3: single to double",
+    "exo_addition: 3–4: double to single"
+  ],
+  "round_trip_smiles": "C1=CCC=C1"
+}

@@ -167,7 +167,7 @@ The first release covers closed-shell main-group reactions and is tested on a Cl
 
 | Class | Test reaction | What the menu lacks today |
 |---|---|---|
-| Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference |
+| Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference, which the report now states with its sensitivity (example prepared, not run) |
 | Ion pairs and explicit counterions | halide substitution on a methyl halide with a tetraalkylammonium counterion | a solvent model, diffuse functions in the geometry step |
 | Radicals and open shells | ring closure of the 5-hexenyl radical | an unrestricted entry |
 

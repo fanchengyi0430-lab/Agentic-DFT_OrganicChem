@@ -1,0 +1,11 @@
+state,small_job,sp_job,species,origin,fill_from,name
+cpd,cpd,cpd_sp,cpd,user-drawn,,cyclopentadiene
+ma,ma,ma_sp,ma,user-drawn,,maleic anhydride
+endo_c1,endo_c1,endo_c1_sp,endo,user-drawn,,"endo adduct, shape 1"
+exo_c1,exo_c1,exo_c1_sp,exo,user-drawn,,"exo adduct, shape 1"
+ts_endo,ts_endo,ts_endo_sp,ts_endo,literature,,endo TS
+ts_exo,ts_exo,ts_exo_sp,ts_exo,literature,,exo TS
+cplx_endo_irc,cplx_endo_irc_min,cplx_endo_irc_sp,cplx_endo,agent-proposed,,"reactant complex of the endo path, IRC end"
+cplx_exo_irc,cplx_exo_irc_min,cplx_exo_irc_sp,cplx_exo,agent-proposed,,"reactant complex of the exo path, IRC end"
+endo_irc,endo_irc_min,endo_irc_sp,endo,user-drawn,,"endo adduct, IRC end"
+exo_irc,exo_irc_min,exo_irc_sp,exo,user-drawn,,"exo adduct, IRC end"

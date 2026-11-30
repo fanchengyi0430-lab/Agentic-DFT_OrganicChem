@@ -125,9 +125,11 @@ def _wrap_text(artist, renderer, width, *, whole_words=False):
     artist.set_text(wrapped.replace('\xa0', ' ') if whole_words else wrapped)
 
 
-def _level(ax, x, state, values, renderer, width, *, below=False):
+def _level(ax, x, state, values, renderer, width, *, below=False, path_label=None):
     key = state['id']
     name = _state_name(state).replace(' (lowest of ', '\n(lowest of ')
+    if path_label:
+        name = path_label + '\n' + name
     if state['origin'] == 'agent-proposed':
         name += '\n(agent-proposed)'
     if key not in values:
@@ -146,7 +148,7 @@ def _level(ax, x, state, values, renderer, width, *, below=False):
     _wrap_text(artist, renderer, width)
 
 
-def _path(ax, path, states, values, steps, renderer):
+def _path(ax, path, states, values, steps, renderer, path_index=None):
     ids = path['states']
     axis_width = ax.get_window_extent(renderer).width
     level_width = axis_width * .8 / (len(ids) - .2)
@@ -173,9 +175,10 @@ def _path(ax, path, states, values, steps, renderer):
             ax.text(i+.5, .65, 'reference zero unresolved', transform=ax.get_xaxis_transform(), ha='center')
         else:
             t = step['ts']
-            _level(ax, i + .5, states[t], values, renderer, level_width)
+            _level(ax, i + .5, states[t], values, renderer, level_width,
+                   path_label=path['id'] if path_index is not None else None)
             for x1, x2, k1, k2 in [(i + .14, i + .36, a, t), (i + .64, i + .86, t, b)]:
-                ax.plot([x1, x2], [float(values[k1]), float(values[k2])], linestyle=(0,(1,2)),
+                ax.plot([x1, x2], [float(values[k1]), float(values[k2])], linestyle=(0,(1 + 3*(path_index or 0),2)),
                         color='#526c76', gid=f'connection-{quote(path["id"], safe="")}-{i}-{k1}-{k2}')
             labels.append(f'ΔG‡\xa0{_state_name(states[a])} → {_state_name(states[t])} = {one_decimal(step["barrier"])}')
             for prior in ids[:i+1]:
@@ -251,6 +254,10 @@ def render(table, output, *, from_project=False):
         lines += ['//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]
         if c.get('standard_state'):
             lines.append(c['standard_state'])
+        for comp in table.get('competitions', []):
+            if comp['status'] == 'verified':
+                lines.extend(f"{comp['lowest']} TS {b['difference']:.2f} kcal/mol below {b['label']} TS"
+                             for b in comp['branches'] if b['label'] != comp['lowest'])
         if from_project:
             review = table.get('review')
             lines.append(review[:1].upper() + review[1:] if isinstance(review, str)
@@ -263,12 +270,17 @@ def render(table, output, *, from_project=False):
         extra_lines = 0
         for i, path in enumerate(paths):
             ax = axes[i, 0]
-            extra_lines += _path(ax, path, states, values, steps, renderer)
+            extra_lines += _path(ax, path, states, values, steps, renderer, i if len(paths) > 1 else None)
             if values:
                 ax.set_ylabel(f'ΔG ({c["units"]})')
                 ax.margins(y=.50 if path['steps'] else .30)
         fig.set_figheight(fig.get_figheight() + extra_lines * .20)
         _fit_level_labels(fig, renderer)
+        if values and len(paths) > 1:
+            # Shared panels can have ticks beyond the fitted range after reserving saddle-label space.
+            axis = axes[0, 0]
+            lo, hi = axis.get_ylim()
+            axis.set_yticks([v for v in axis.get_yticks() if lo <= v <= hi])
         result = {'table_sha256':review_digest(table)}
         formats = [output.suffix[1:].lower()] if output.suffix else ['svg','png']
         for kind in formats:

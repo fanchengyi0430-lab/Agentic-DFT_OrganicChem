@@ -1,0 +1,274 @@
+{
+  "species": [
+    {
+      "id": "cpd",
+      "name": "cyclopentadiene",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "endo-exo.cdxml",
+        "fragment": "10",
+        "sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9"
+      },
+      "atom_map": {
+        "11": 1,
+        "12": 2,
+        "13": 3,
+        "14": 4,
+        "15": 5
+      },
+      "formula": "C5H6",
+      "charge": 0,
+      "multiplicity": 1,
+      "hydrogen_labels": {
+        "1": [
+          13
+        ],
+        "2": [
+          14
+        ],
+        "3": [
+          15
+        ],
+        "4": [
+          16
+        ],
+        "5": [
+          17,
+          18
+        ]
+      }
+    },
+    {
+      "id": "ma",
+      "name": "maleic anhydride",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "endo-exo.cdxml",
+        "fragment": "40",
+        "sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9"
+      },
+      "atom_map": {
+        "41": 6,
+        "42": 7,
+        "43": 10,
+        "44": 11,
+        "45": 12,
+        "46": 8,
+        "47": 9
+      },
+      "formula": "C4H2O3",
+      "charge": 0,
+      "multiplicity": 1,
+      "hydrogen_labels": {
+        "6": [
+          19
+        ],
+        "7": [
+          20
+        ]
+      }
+    },
+    {
+      "id": "endo",
+      "name": "endo adduct",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "endo-exo.cdxml",
+        "fragment": "70",
+        "sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9"
+      },
+      "atom_map": {
+        "71": 1,
+        "72": 2,
+        "73": 3,
+        "74": 4,
+        "75": 5,
+        "76": 7,
+        "77": 6,
+        "78": 8,
+        "79": 12,
+        "80": 10,
+        "81": 11,
+        "82": 9
+      },
+      "formula": "C9H8O3",
+      "charge": 0,
+      "multiplicity": 1
+    },
+    {
+      "id": "exo",
+      "name": "exo adduct",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "endo-exo.cdxml",
+        "fragment": "110",
+        "sha256": "276699b9febbcaf40b3e7b7c772d267339dc2fa911a3531990150e7279e1a4b9"
+      },
+      "atom_map": {
+        "111": 1,
+        "112": 2,
+        "113": 3,
+        "114": 4,
+        "115": 5,
+        "116": 7,
+        "117": 6,
+        "118": 8,
+        "119": 12,
+        "120": 10,
+        "121": 11,
+        "122": 9
+      },
+      "formula": "C9H8O3",
+      "charge": 0,
+      "multiplicity": 1
+    }
+  ],
+  "steps": [
+    {
+      "id": "endo_addition",
+      "reactants": [
+        "cpd",
+        "ma"
+      ],
+      "products": [
+        "endo"
+      ],
+      "changes": [
+        {
+          "maps": [
+            1,
+            6
+          ],
+          "from_order": 0,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            4,
+            7
+          ],
+          "from_order": 0,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            1,
+            2
+          ],
+          "from_order": 2,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            2,
+            3
+          ],
+          "from_order": 1,
+          "to_order": 2
+        },
+        {
+          "maps": [
+            3,
+            4
+          ],
+          "from_order": 2,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            6,
+            7
+          ],
+          "from_order": 2,
+          "to_order": 1
+        }
+      ]
+    },
+    {
+      "id": "exo_addition",
+      "reactants": [
+        "cpd",
+        "ma"
+      ],
+      "products": [
+        "exo"
+      ],
+      "changes": [
+        {
+          "maps": [
+            1,
+            6
+          ],
+          "from_order": 0,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            4,
+            7
+          ],
+          "from_order": 0,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            1,
+            2
+          ],
+          "from_order": 2,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            2,
+            3
+          ],
+          "from_order": 1,
+          "to_order": 2
+        },
+        {
+          "maps": [
+            3,
+            4
+          ],
+          "from_order": 2,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            6,
+            7
+          ],
+          "from_order": 2,
+          "to_order": 1
+        }
+      ]
+    }
+  ],
+  "preparation": [
+    {
+      "species": "cpd",
+      "count": 30
+    },
+    {
+      "species": "ma",
+      "count": 30
+    },
+    {
+      "species": "endo",
+      "count": 30
+    },
+    {
+      "species": "exo",
+      "count": 30
+    }
+  ]
+}
