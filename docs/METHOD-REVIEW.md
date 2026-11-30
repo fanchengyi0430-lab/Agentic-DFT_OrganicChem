@@ -183,3 +183,5 @@ Questions
 Send back this file with your answers written under the questions, or a separate note that uses the question numbers. Say whether you agree to be named in the repository.
 
 For every accepted or changed value the corresponding rule file gets a new revision, and its `review_status` becomes "reviewed by a computational chemist" with the date. A protocol entry you accept gets the status `vetted` and the limits you set. A value you answer with "cannot tell" keeps its present status, and the entry it belongs to stays `pilot`. A copy of your answers is kept under `docs/method-reviews/`.
+
+Two further files hold wording, not thresholds: references/si.json (the methods paragraph and its citations) and references/plain-language.json. Corrections to either are welcome.

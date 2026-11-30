@@ -48,8 +48,8 @@ def points(xyz, atoms, count):
     return [xyz[atom_index(i, len(xyz))] for i in atoms]
 
 
-def _plane_normal(centered):
-    """Smallest-eigenvalue direction of the centered scatter matrix, by Jacobi rotations."""
+def principal_frame(centered):
+    """Eigenvalues and axes of the centered scatter matrix, by Jacobi rotations."""
     axes = range(3)
     matrix = [[fsum(p[i]*p[j] for p in centered) for j in axes] for i in axes]
     vectors = [[float(i == j) for j in axes] for i in axes]
@@ -74,10 +74,15 @@ def _plane_normal(centered):
         for row in vectors:
             x, y = row[p], row[q]
             row[p], row[q] = cosine*x - sine*y, sine*x + cosine*y
-    first, second, _ = sorted(axes, key=lambda i: matrix[i][i])
-    if matrix[second][second] - matrix[first][first] <= precision:
+    return [matrix[i][i] for i in axes],list(zip(*vectors)),precision
+
+
+def _plane_normal(centered):
+    values, vectors, precision = principal_frame(centered)
+    first, second, _ = sorted(range(3), key=values.__getitem__)
+    if values[second] - values[first] <= precision:
         return None
-    return unit([row[first] for row in vectors])
+    return unit(vectors[first])
 
 
 def _ring_relation(xyz, desc, minimum):

@@ -13,6 +13,16 @@ from agentdft.io import read_json
 from tests import ROOT
 
 
+def check_label_extents(test, fig, renderer):
+    from matplotlib.text import Annotation
+    for ax in fig.axes:
+        for label in ax.texts:
+            if isinstance(label, Annotation):
+                extent = label.get_window_extent(renderer)
+                test.assertGreater(extent.y0, ax.bbox.y0 + 1, label.get_text())
+                test.assertLess(extent.y1, ax.bbox.y1 - 1, label.get_text())
+
+
 class DiagramTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -105,6 +115,7 @@ class DiagramTests(unittest.TestCase):
             state['name'] = name
         def measure(fig, renderer):
             draw(fig, renderer)
+            check_label_extents(self,fig,renderer)
             bounds = fig.bbox
             notes = fig.axes[0].get_xlabel()
             joined = ' '.join(notes.split())

@@ -79,6 +79,53 @@ class PathwayCase(ProjectCase):
 
 
 class PathwayTests(PathwayCase):
+    def test_planned_extras_with_no_qualified_structure(self):
+        plan,logs = self.pathway_inputs()
+        plan['outputs'].update(si=True,structure_images=True,plain_decisions=True)
+        self.ctrl = replay.PlanExecutionTests.open_project(self,plan,logs,b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        with patch.object(self.ctrl.transport,'submit',return_value=dict(state='PENDING',scheduler_id='pending-example')):
+            self.ctrl.submit('a')
+        self.command('report')
+        results = self.root/'results'
+        self.assertIn('0 planned calculations ran',(results/'decisions.md').read_text(encoding='utf8'))
+        for name in ('si/supporting-information.md','structures/index.md','decisions.md'):
+            text = (results/name).read_text(encoding='utf8')
+            self.assertIn('No structures qualified.',text)
+            self.assertIn('## Not reported',text)
+            self.assertIn('Reactant chair — no qualified energy yet.',text)
+            self.assertIn('primary — barrier unresolved. No qualified energy yet for:',text)
+        self.assertEqual((results/'si/coordinates.xyz').read_bytes(),b'')
+        self.assertEqual(len((results/'si/energies.csv').read_text().splitlines()),1)
+        self.assertFalse(list((results/'structures').glob('*.svg')))
+        if importlib.util.find_spec('matplotlib'):
+            (results/'si/supporting-information.md').unlink()
+            self.command('diagram')
+            self.assertTrue((results/'si/supporting-information.md').is_file())
+
+    def test_si_refuses_a_changed_value_before_publication(self):
+        self.open_pathway()
+        for job in ('a','asp'):
+            self.assertEqual(self.finish(job)['verdict'],'PASS')
+        self.command('report','--si')
+        results = self.root/'results'
+        original = {p:p.read_bytes() for p in results.rglob('*') if p.is_file()}
+        table = read_json(results/'energy-table.json')
+        table['states'][0]['h'] += .001
+        with patch('agentdft.report.pathway.project_table',return_value=table):
+            with self.assertRaisesRegex(ValueError,'disagree'):
+                cli.dispatch(cli.parser().parse_args(['report','--si','--project',str(self.root)]))
+        self.assertEqual(original,{p:p.read_bytes() for p in original})
+
+    def test_verbatim_reason_with_site_information_stops_publication(self):
+        self.open_pathway()
+        note = self.root.parent/'assessment.txt'
+        note.write_text('Restore access on '+self.ctrl.site['host']+'.',encoding='utf8')
+        self.command('job','assess','--step','primary','--reason-file',note)
+        for mode in ('','1'):
+            with patch.dict(os.environ,AGENTDFT_UNATTENDED=mode), self.assertRaisesRegex(ValueError,'site information'):
+                cli.dispatch(cli.parser().parse_args(['report','--plain-decisions','--project',str(self.root)]))
+            self.assertFalse((self.root/'results/decisions.md').exists())
+
     def test_made_up_imaginary_retries_and_irc_end_provenance(self):
         plan, logs = self.pathway_inputs()
         jobs = plan['jobs']
@@ -139,7 +186,9 @@ class PathwayTests(PathwayCase):
         self.assertEqual({s['id']:s['followed_imaginary_cm1'] for s in table['states'] if 'followed_imaginary_cm1' in s},
                          dict(a=[[-80,-20],[-50]],b=[[-120]]))
         self.assertEqual(table['steps'][0]['status'], 'verified')
-        self.command('report')
+        self.command('report','--si')
+        si = (self.root/'results/si/supporting-information.md').read_text(encoding='utf8')
+        self.assertIn('For Reactant chair and Product minimum, the optimization from the end of the reaction path first converged to a saddle point for another motion;',si)
         packet = Path(self.command('review','packet','--table')['packet'])
         standalone = ('Reactant chair first optimised to a saddle point for another motion (80.0i, 20.0i; then 50.0i cm⁻¹). '
                       'The reported minimum was reached by moving the atoms along that mode and optimising again.')
@@ -189,7 +238,7 @@ class PathwayTests(PathwayCase):
         if importlib.util.find_spec('matplotlib') is not None:
             with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
                 self.command('diagram')
-            labels = [n.text for n in ElementTree.parse(self.root/'results/profile.svg').iter('{http://www.w3.org/2000/svg}text')]
+            labels = [n.text for n in ElementTree.parse(self.root/'results/energy-diagram.svg').iter('{http://www.w3.org/2000/svg}text')]
             self.assertNotIn('|', ' '.join(labels))
             self.assertIn('Free-energy profile relative to ' + chosen, ' '.join(labels))
 
@@ -234,11 +283,11 @@ class PathwayTests(PathwayCase):
         self.assertLess(primary.index('  > ' + notes[0]), primary.index('  > ' + notes[1]))
         with patch.dict(os.environ, MPLCONFIGDIR=str(folder/'fonts')):
             self.command('diagram')
-        svg = ' '.join(ElementTree.parse(self.root/'results/profile.svg').getroot().itertext())
+        svg = ' '.join(ElementTree.parse(self.root/'results/energy-diagram.svg').getroot().itertext())
         for label in ('agent-proposed','barrier unresolved','no transition state sought','300 K','1 atm','[0.0]',
                       'Energy table reviewed by a fresh reviewer: AGREE'):
             self.assertIn(label, svg)
-        self.assertTrue((self.root/'results/profile.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+        self.assertTrue((self.root/'results/energy-diagram.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
 
     def test_reviews_follow_energy_evidence_and_preserve_checkpoint_text(self):
         self.open_pathway(checkpoints=('asp','ssp'))
@@ -249,7 +298,7 @@ class PathwayTests(PathwayCase):
         def review(answer):
             return self.command('review-table','--answer',answer,'--reason-file',str(reason))
         def diagram_text():
-            output = self.root/'results/profile.svg'
+            output = self.root/'results/energy-diagram.svg'
             with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
                 self.command('diagram','--output',str(output))
             return ' '.join(ElementTree.parse(output).getroot().itertext())

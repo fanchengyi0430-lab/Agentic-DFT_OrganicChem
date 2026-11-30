@@ -77,6 +77,11 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
     return ' '.join(lines)
 
 
+def unresolved_reason(step, states):
+    missing = ', '.join(expression_name(states, key) for key in step['missing_states'])
+    return 'barrier unresolved.' + (f" No qualified energy yet for: {missing}." if missing else '')
+
+
 def step_line(step, states):
     a, b = (expression_name(states, step[k]) for k in ('reactant','product'))
     ref = step['energy_reference']
@@ -85,8 +90,7 @@ def step_line(step, states):
         label = step['id']
     text = _comparison_text(states, ref, step['barrier'], expression_name(states,step['ts']) if step['ts'] else None)
     if step['status'] != 'verified':
-        missing = ', '.join(expression_name(states, key) for key in step['missing_states'])
-        text = 'barrier unresolved.' + (f" No qualified energy yet for: {missing}." if missing else '') + ' ' + text
+        text = unresolved_reason(step,states) + ' ' + text
     return f"- {label} — {text.rstrip()}"
 
 
@@ -111,7 +115,7 @@ def imaginary_notes(steps, states):
     return step_notes, other
 
 
-def write_pathway(ctrl, db, history, entries):
+def write_pathway(ctrl, db, history, entries, flags=()):
     table = project_table(ctrl, db)
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
     table.update(verdict_history=entries, lead_decisions=decisions)
@@ -218,8 +222,10 @@ def write_pathway(ctrl, db, history, entries):
         first = re.split(r'(?<=[.!?])\s+|\n\s*\n', d['reason'], maxsplit=1)[0]
         lines.append(f"- {when} — {d['actor']}, {d['decision']} ({d['scope']}). "
                      f"{' '.join(first.split())} [Full reason](#decision-{d['id']})")
+    from .extras import build, publish_extras
+    extras = build(ctrl,db,table,flags,entries)
     publish_table(ctrl, db, table)
     dest = ctrl.root/'results/report.md'
     publish(dest, ('\n'.join(lines)+'\n').encode())
     ctrl.ledger.artifact(db, dest, 'publication', archive=True)
-    return {'report':'results/report.md', 'table':'results/energy-table.json'}
+    return {'report':'results/report.md', 'table':'results/energy-table.json', **publish_extras(ctrl,db,extras)}

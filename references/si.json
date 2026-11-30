@@ -1,0 +1,45 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "origin": "new; written for the supporting-information output",
+  "methods": {
+    "gaussian": "All calculations were performed with Gaussian 16, Revision {revision} [1].",
+    "geometry": "Geometries were optimized and harmonic vibrational frequencies were computed at the {functional}/{basis} level in the gas phase with the {grid} integration grid.",
+    "solvent": "with the {model} solvent model for {solvent}",
+    "tight": "Tight optimization convergence criteria were used.",
+    "minimum": "Each minimum has no imaginary frequency.",
+    "ts": "Each transition state has exactly one imaginary frequency, and its motion is along the bonds that form and break.",
+    "irc": "Each transition state was connected to the minima on both sides by an intrinsic reaction coordinate calculation in both directions [4], followed by optimization of both end points.",
+    "followed": "For {names}, the optimization from the end of the reaction path first converged to a saddle point for another motion; the atoms were then moved along that mode and the optimization was repeated until a minimum was reached.",
+    "electronic": "Electronic energies were then computed at the {sp_functional}/{sp_basis} level at these geometries.",
+    "thermal": "Enthalpies and Gibbs energies are the sum of this electronic energy and the thermal correction from the frequency calculation of the same structure, obtained with the rigid-rotor and harmonic-oscillator approximations and unscaled frequencies at {temperature} K and {pressure} atm.",
+    "quasi": "Quasi-harmonic Gibbs energies, in which the entropy of each low-frequency mode is interpolated towards that of a free rotor with a reference frequency of {reference_frequency} cm⁻¹ [5], are listed for comparison and were not used for the reported values.",
+    "shapes": "Where several shapes of one molecule were computed, the reported values are those of the shape lowest in Gibbs energy; all computed shapes are listed below.",
+    "no_dispersion": "No empirical dispersion correction was added.",
+    "dispersion": "Dispersion: {dispersion}."
+  },
+  "citations": {
+    "gaussian": "Gaussian 16, Revision {revision}; Frisch, M. J.; et al. Gaussian, Inc.: Wallingford, CT.",
+    "basis": {
+      "6-31G(d)": [
+        "Hehre, W. J.; Ditchfield, R.; Pople, J. A. J. Chem. Phys. 1972, 56, 2257–2261.",
+        "Hariharan, P. C.; Pople, J. A. Theor. Chim. Acta 1973, 28, 213–222."
+      ],
+      "6-311+G(d,p)": [
+        "Krishnan, R.; Binkley, J. S.; Seeger, R.; Pople, J. A. J. Chem. Phys. 1980, 72, 650–654.",
+        "Clark, T.; Chandrasekhar, J.; Spitznagel, G. W.; Schleyer, P. v. R. J. Comput. Chem. 1983, 4, 294–301."
+      ]
+    },
+    "third_period": {
+      "6-31G(d)": "Francl, M. M.; Pietro, W. J.; Hehre, W. J.; Binkley, J. S.; Gordon, M. S.; DeFrees, D. J.; Pople, J. A. J. Chem. Phys. 1982, 77, 3654–3665."
+    },
+    "missing_basis": "(no reference on file for {basis})",
+    "irc": [
+      "Fukui, K. Acc. Chem. Res. 1981, 14, 363–368.",
+      "Hratchian, H. P.; Schlegel, H. B. J. Chem. Phys. 2004, 120, 9918–9924.",
+      "Hratchian, H. P.; Schlegel, H. B. J. Chem. Theory Comput. 2005, 1, 61–69."
+    ],
+    "quasi": "Grimme, S. Chem. Eur. J. 2012, 18, 9955–9964."
+  }
+}

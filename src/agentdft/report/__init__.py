@@ -42,26 +42,32 @@ def verdict_history(controller, db):
     return lines, entries
 
 
-def write(controller):
+def write(controller, flags=()):
+    from .extras import build, publish_extras, requested
+    flags = requested(controller,flags)
     with controller.ledger.transaction() as db:
         from .pathway import imaginary_note, reviewer_checkpoints
         history, entries = verdict_history(controller, db)
         if 'energy' in controller.plan:
             from .pathway import write_pathway
-            return write_pathway(controller, db, history, entries)
-        if not entries:
+            return write_pathway(controller, db, history, entries, flags)
+        if not entries and not flags:
             raise ValueError('no recorded verdicts to report')
+        extras, current = {}, None
+        if flags:
+            current = project_table(controller,db)
+            extras = build(controller,db,current,flags,entries)
         qualified = {e['verdict'] for e in entries if e['disposition'] == 'PASS'}
         if not {'minimum', 'single_point'} <= qualified:
             path = controller.root / 'results/report.md'
             lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '']
             if controller.plan.get('pilot') == 'ethylene':
-                lines.extend(['**Review status** — ' + review_line(project_table(controller, db)) + '.', ''])
+                lines.extend(['**Review status** — ' + review_line(current or project_table(controller, db)) + '.', ''])
             lines.extend([*history, *reviewer_checkpoints(db), ''])
             publish(path, '\n'.join(lines).encode())
             controller.ledger.artifact(db, path, 'publication', archive=True)
-            return {'report': 'results/report.md'}
-        table = assemble(controller, db)
+            return {'report': 'results/report.md', **publish_extras(controller,db,extras)}
+        table = assemble(controller, db, current)
         table['verdict_history'] = entries
         row = table['states'][0]
         c, b, p = table['conventions'], table['budget'], table['protocol']
@@ -104,4 +110,23 @@ def write(controller):
             path = controller.root / 'results' / name
             publish(path, data)
             controller.ledger.artifact(db, path, 'publication', archive=True)
-    return {'report': 'results/report.md', 'table': 'results/energy-table.json'}
+        return {'report': 'results/report.md', 'table': 'results/energy-table.json', **publish_extras(controller,db,extras)}
+
+
+def project_diagram(controller, output):
+    from ..energy.diagram import render
+    from .extras import build, publish_extras, requested
+    with controller.ledger.transaction() as db:
+        table = project_table(controller,db)
+        flags = requested(controller)
+        entries = verdict_history(controller,db)[1] if flags else []
+        extras = build(controller,db,table,flags,entries)
+        output = output or controller.root/'results/energy-diagram'
+        result = render(table,output,from_project=True)
+        for kind in ('svg','png'):
+            if kind in result:
+                path = output.with_suffix('.'+kind).resolve()
+                if path.is_relative_to(controller.root):
+                    controller.ledger.artifact(db,path,'publication',archive=True)
+        result.update(publish_extras(controller,db,extras))
+        return result

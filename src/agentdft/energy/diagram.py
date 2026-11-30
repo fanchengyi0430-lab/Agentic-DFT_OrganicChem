@@ -142,6 +142,7 @@ def _level(ax, x, state, values, renderer, width, *, below=False):
     label = harmonic if quasi is None else harmonic + ' [' + one_decimal(quasi) + ']'
     artist = ax.annotate(name + '\n' + label, (x, y), xytext=(0, -7 if below else 7), textcoords='offset points',
                          ha='center', va='top' if below else 'bottom', fontsize=9)
+    artist.set_in_layout(False)
     _wrap_text(artist, renderer, width)
 
 
@@ -198,6 +199,30 @@ def _path(ax, path, states, values, steps, renderer):
     return xlabel.get_text().count('\n')
 
 
+def _fit_level_labels(fig, renderer):
+    """Reserve the measured label heights inside the shared energy axis."""
+    from matplotlib.text import Annotation
+    labels = [(ax, a) for ax in fig.axes for a in ax.texts if isinstance(a, Annotation)]
+    if not labels:
+        return
+    # Include the offset from the level and a gap to the spine in physical units.
+    gap = renderer.points_to_pixels(13)
+    fig.get_layout_engine().execute(fig)
+    pads = {side:max((a.get_window_extent(renderer).height + gap for ax,a in labels
+                      if (a.get_va() == 'top') == side), default=0) for side in (True,False)}
+    height = min(ax.bbox.height for ax in fig.axes)
+    needed = sum(pads.values()) + renderer.points_to_pixels(50)
+    if height < needed:
+        fig.set_figheight(fig.get_figheight() + len(fig.axes)*(needed-height)/fig.dpi)
+        fig.get_layout_engine().execute(fig)
+        height = min(ax.bbox.height for ax in fig.axes)
+    lo, hi = min(a.xy[1] for _,a in labels), max(a.xy[1] for _,a in labels)
+    if lo == hi:
+        lo, hi = fig.axes[0].get_ylim()
+    scale = (hi-lo)/(height-sum(pads.values()))
+    fig.axes[0].set_ylim(lo-scale*pads[True], hi+scale*pads[False])
+
+
 def render(table, output, *, from_project=False):
     states, values, steps, paths = checked_paths(table, from_project=from_project)
     import matplotlib as mpl
@@ -243,6 +268,7 @@ def render(table, output, *, from_project=False):
                 ax.set_ylabel(f'ΔG ({c["units"]})')
                 ax.margins(y=.50 if path['steps'] else .30)
         fig.set_figheight(fig.get_figheight() + extra_lines * .20)
+        _fit_level_labels(fig, renderer)
         result = {'table_sha256':review_digest(table)}
         formats = [output.suffix[1:].lower()] if output.suffix else ['svg','png']
         for kind in formats:

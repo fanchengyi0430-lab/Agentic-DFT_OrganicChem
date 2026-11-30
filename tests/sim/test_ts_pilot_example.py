@@ -5,9 +5,11 @@ import importlib.util
 import json
 import os
 import re
+import itertools
 from math import dist
 from pathlib import Path
 from unittest.mock import patch
+from uuid import UUID
 from xml.etree import ElementTree
 
 from agentdft.codes.gaussian16.inputs import job_roles, make_input, xyz_rows
@@ -214,6 +216,9 @@ class PilotRehearsal(ProjectCase):
                 self.assertIsNone(re.search(rb'/opt/|/home/|GINC-(?!NODE)', data, re.I))
 
     def test_cli_walkthrough(self):
+        # A report includes project-specific decision IDs, attempt IDs and review times.
+        identifiers = itertools.count(1)
+        self.enterContext(patch('agentdft.ledger.uuid4',side_effect=lambda:UUID(int=next(identifiers))))
         command = self.command
         def submit(job, *fault):
             return command('cluster', 'submit', '--job', job, *fault)['attempt']
@@ -316,6 +321,8 @@ class PilotRehearsal(ProjectCase):
         review = command('review-table', '--answer', 'agree', '--reason-file',
                 reason('table-review.txt', 'AGREE\nThe qualified shapes and the connected endpoints support the reported differences.'))
         self.assertEqual(review['table_sha256'],old_digest)
+        with ctrl.ledger.transaction() as db:
+            db.execute("UPDATE decisions SET recorded_at='2026-11-22 12:00:00'")
         command('report')
         report = (results/'report.md').read_text(encoding='utf8')
         self.assertIn('Review status — energy table reviewed by a fresh reviewer: AGREE',report)
@@ -326,12 +333,103 @@ class PilotRehearsal(ProjectCase):
                 self.assertIn(phrase,line)
         self.assertIn(step_line,(packet/'REVIEW.md').read_text(encoding='utf8'))
         if importlib.util.find_spec('matplotlib') is not None:
-            with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
+            from matplotlib.figure import Figure
+            from tests.unit.test_diagram import check_label_extents
+            draw = Figure.draw
+            def measure(fig, renderer):
+                draw(fig, renderer)
+                check_label_extents(self,fig,renderer)
+            with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')), patch.object(Figure,'draw',measure):
                 command('diagram')
-            labels = [n.text for n in ElementTree.parse(results/'profile.svg').iter('{http://www.w3.org/2000/svg}text')]
+            labels = [n.text for n in ElementTree.parse(results/'energy-diagram.svg').iter('{http://www.w3.org/2000/svg}text')]
             self.assertTrue(any(s.startswith('Energy table reviewed') for s in labels))
             self.assertIn('Free-energy profile relative to ' + names[step['reactant']], ' '.join(labels))
             self.assertIn('Zero is allyl vinyl ether, shape 2. The IRC end lies 1.14 kcal/mol above it.', ' '.join(labels))
             for label in ('allyl vinyl ether, shape 2', '(lowest of 3)', '4-pentenal, shape 1', '(lowest of 4)'):
                 self.assertIn(label, labels)
             self.assertNotIn('|', ' '.join(labels))
+        self.assertFalse(any((results/n).exists() for n in ('si','structures','decisions.md')))
+        original = {p.name:p.read_bytes() for p in results.iterdir() if p.is_file()}
+        pins = {'report.md':'1de575fa63a48344fdec26befb8580dc24a2a2ab0c09eb07b501dc72e771b092',
+                'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
+                'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
+        for name in pins.keys() & original.keys():
+            self.assertEqual(hashlib.sha256(original[name]).hexdigest(),pins[name],name)
+        command('report','--si','--structures','--plain-decisions')
+        self.assertEqual(original,{n:(results/n).read_bytes() for n in original})
+        si = results/'si'
+        self.assertEqual({p.name for p in si.iterdir()},
+                         {'supporting-information.md','energies.csv','coordinates.xyz','frequencies.csv','evidence.csv'})
+        def csv_rows(name):
+            with (si/name).open(encoding='utf8',newline='') as f:
+                return list(csv.DictReader(f))
+        actual = csv_rows('energies.csv')
+        physical = [s for s in table['states'] if 'frequency' in s['evidence']]
+        self.assertEqual([r['structure'] for r in actual],[s['name'] for s in physical])
+        xyz = iter((si/'coordinates.xyz').read_text(encoding='utf8').splitlines())
+        freq = csv_rows('frequencies.csv')
+        for r,s in zip(actual,physical):
+            for col,key in [('electronic_energy','e'),('enthalpy','h'),('gibbs_energy','g'),('quasi_harmonic_gibbs_energy','gq')]:
+                self.assertEqual(float(r[col]),s[key])
+            evidence = gate(s['evidence']['frequency']['attempt'])['measurements']
+            for col,key in [('zero_point_correction','zero_point'),('enthalpy_correction','enthalpy_correction'),('gibbs_correction','gibbs_correction')]:
+                self.assertEqual(float(r[col]),evidence['thermochemistry'][key])
+            self.assertEqual([float(f['frequency_cm1']) for f in freq if f['structure']==s['name']],evidence['frequencies_cm1'])
+            count = int(next(xyz))
+            self.assertTrue(next(xyz).startswith(s['name']+' | '))
+            atoms = [next(xyz).split() for _ in range(count)]
+            self.assertEqual([a[0] for a in atoms],s['atoms'])
+            from agentdft.codes.gaussian16.inputs import final_input_rows
+            parent = self.root/'runs'/s['evidence']['frequency']['attempt']/'output.log'
+            self.assertEqual([[float(v) for v in a[1:]] for a in atoms],
+                             [[round(float(v),6) for v in a[1:]] for a in final_input_rows(parent.read_bytes())])
+        self.assertEqual(list(xyz),[])
+        evidence = csv_rows('evidence.csv')
+        self.assertEqual({r['job'] for r in evidence},JOBS)
+        self.assertEqual(len({r['attempt'] for r in evidence}),20)
+        for r in evidence:
+            self.assertEqual(r['log_sha256'],hashlib.sha256((self.root/'runs'/r['attempt']/'output.log').read_bytes()).hexdigest())
+            self.assertEqual(r['verdict'],read_json(self.root/r['gate'])['disposition'])
+            self.assertIn('table: AGREE',r['review_answers'])
+        methods,rest = (si/'supporting-information.md').read_text(encoding='utf8').split('## Computational methods\n\n')[1].split('\n\n## References\n\n')
+        numbers = [int(n) for group in re.findall(r'\[([\d, ]+)\]',methods) for n in group.split(',')]
+        self.assertEqual(numbers,list(range(1,11)))
+        self.assertEqual(re.findall(r'^(\d+)\. ',rest,re.M),[str(n) for n in numbers])
+        reference = read_json(self.root/'plan/si.json')['methods']
+        expected = [reference['gaussian'].format(revision='C.01'),
+                    reference['geometry'].format(functional='M06-2X [2]',basis='6-31G(d) [3, 4]',grid='ultrafine'),
+                    *[reference[k] for k in ('tight','minimum','ts')],
+                    reference['irc'].replace('[4]','[5, 6, 7]'),
+                    reference['electronic'].format(sp_functional='M06-2X',sp_basis='6-311+G(d,p) [8, 9]'),
+                    reference['thermal'].format(temperature=298.15,pressure=1),
+                    reference['quasi'].format(reference_frequency=100).replace('[5]','[10]'),
+                    reference['shapes'],reference['no_dispersion']]
+        self.assertEqual(methods,' '.join(expected))
+        images = results/'structures'
+        self.assertEqual({p.stem for p in images.glob('*.svg')},{s['id'] for s in physical})
+        for s in physical:
+            svg = ElementTree.parse(images/(s['id']+'.svg'))
+            self.assertEqual(len(svg.findall('.//{*}circle')),len(s['atoms']))
+            if s['id']=='ts':
+                dashed = svg.findall('.//{*}line[@stroke-dasharray]')
+                self.assertEqual(len(dashed),4)  # Two depth-ordered halves for each reacting pair.
+                for pair in [(1,6),(3,4)]:
+                    coords = final_input_rows((self.root/'runs'/s['evidence']['frequency']['attempt']/'output.log').read_bytes())
+                    d = dist(*(list(map(float,coords[i-1][1:])) for i in pair))
+                    self.assertIn(f'{d:.2f} Å',[n.text for n in svg.findall('.//{*}text')])
+                    self.assertIn(f'{d:.2f} Å',svg.find('{*}desc').text)
+        log = (results/'decisions.md').read_text(encoding='utf8')
+        for phrase in ('authorized another attempt','The repeated calculation finished','held for a decision',
+                       '> Restart from the third optimization step with a smaller step.', 'agreed at all 3 checkpoints'):
+            self.assertIn(phrase,log)
+        self.assertEqual(log.count('— the reviewer agent'),3)
+        files = [*si.iterdir(),*images.iterdir(),results/'decisions.md']
+        first = {p:p.read_bytes() for p in files}
+        with ctrl.ledger.transaction() as db:
+            forbidden = [ctrl.site[k] for k in ('host','user','partition','remote_root')]+[r[0] for r in db.execute('SELECT scheduler_id FROM attempts')]
+            for p,raw in first.items():
+                self.assertEqual(raw,ctrl.ledger.verified(db,p))
+                self.assertFalse(any(s.lower().encode() in raw.lower() for s in forbidden))
+                self.assertNotRegex(raw,rb'(?i)/home/|/tmp/|[a-z]:\\')
+        command('report','--si','--structures','--plain-decisions')
+        self.assertEqual(first,{p:p.read_bytes() for p in files})

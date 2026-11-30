@@ -5,7 +5,7 @@ from ..io import digest
 from .pathway import project_table
 
 
-def assemble(controller, db):
+def assemble(controller, db, current=None):
     ledger = controller.ledger
     rows = db.execute("""SELECT a.*,v.disposition,f.path FROM attempts a JOIN verdict_refs v ON a.id=v.attempt
                       JOIN artifacts f ON f.id=v.artifact WHERE v.disposition='PASS' ORDER BY a.rowid""").fetchall()
@@ -27,7 +27,8 @@ def assemble(controller, db):
     plan = controller.plan
     state = plan['states'][0]
     thermal = samples['minimum']['thermochemistry']
-    current = project_table(controller, db)
+    if current is None:
+        current = project_table(controller, db)
     composite, = current['states']
     hc, gc = thermal['enthalpy_correction'], thermal['gibbs_correction']
     conventions = dict(controller.protocol['thermochemistry'], temperature_k=plan['temperature_k'],

@@ -117,7 +117,9 @@ def parser():
     table_review = action(commands, 'review-table')
     table_review.add_argument('--answer', required=True, choices=('agree', 'disagree', 'cannot-tell'))
     table_review.add_argument('--reason-file', type=Path, required=True)
-    action(commands, 'report')
+    report = action(commands, 'report')
+    for flag in ('--si','--structures','--plain-decisions'):
+        report.add_argument(flag, action='store_true')
     diagram = commands.add_parser('diagram')
     source = diagram.add_mutually_exclusive_group(required=True)
     source.add_argument('--project', type=Path)
@@ -184,11 +186,8 @@ def dispatch(a):
             if not a.output:
                 raise ValueError('an external table requires an output filename')
             return render(json.loads(a.table.read_bytes()), a.output)
-        from .energy.pathway import project_table
-        ctrl = Controller(a.project)
-        with ctrl.ledger.transaction() as db:
-            table = project_table(ctrl, db)
-            return render(table, a.output or ctrl.root/'results/profile', from_project=True)
+        from .report import project_diagram
+        return project_diagram(Controller(a.project),a.output)
     if a.command == 'project':
         if a.site and not Path(a.site).is_file():
             return initialize(a.project, cap=a.cap_core_seconds, site_name=a.site,
@@ -259,7 +258,7 @@ def dispatch(a):
         from .energy.pathway import review_table
         return review_table(ctrl, a.answer, a.reason_file.read_text(encoding='utf-8-sig'))
     if a.command == 'report':
-        return write(ctrl)
+        return write(ctrl, {k for k,on in [('si',a.si),('structure_images',a.structures),('plain_decisions',a.plain_decisions)] if on})
     if a.command == 'budget':
         return ctrl.budget()
     if a.action == 'preflight':

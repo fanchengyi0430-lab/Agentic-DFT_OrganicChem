@@ -213,7 +213,17 @@ def _step(lines, first, archive_records):
         if not line:
             reading_frozen = False
             continue
-        if line.startswith('#') and _route_start(lines, i):
+        if line == 'Cite this work as:':
+            block = []
+            for entry in lines[i+1:]:
+                if re.fullmatch(r'\s*\*{4,}\s*', entry):
+                    data['citation'] = ' '.join(block)
+                    break
+                if entry.strip():
+                    block.append(entry.strip())
+        elif line.startswith('Gaussian 16') and (m := re.search(r'(?:G16Rev|Revision )([A-Z]\.\d+)', line)):
+            data['revision'] = m[1]
+        elif line.startswith('#') and _route_start(lines, i):
             pieces = [line]
             for j in range(i + 1, len(lines)):
                 tail = lines[j].strip()
@@ -252,6 +262,7 @@ def _step(lines, first, archive_records):
             m = SCF.match(line)
             if m:
                 data['energy'], data['scf_method'] = number(m[2]), m[1]
+                data['printed_energy'] = m[2]
                 data['energies'].append(dict(line=n, energy=data['energy'], method=m[1]))
                 loc['energy'] = n
         elif line.startswith('Charge') and (m := re.match(r'Charge\s*=\s*(-?\d+)\s+Multiplicity\s*=\s*(\d+)', line)):
@@ -288,6 +299,7 @@ def _step(lines, first, archive_records):
             group = None
         elif line.startswith('Full point group'):
             data['point_group'], loc['point_group'] = line.split()[3].capitalize(), n
+            data['printed_point_group'] = line.split()[3]
         elif line.startswith('NBasis='):
             data['basis_functions'], loc['basis_functions'] = int(line.partition('=')[2].split()[0]), n
         elif line.startswith('Standard basis:'):
@@ -299,11 +311,13 @@ def _step(lines, first, archive_records):
             loc['temperature_pressure'] = n
         elif line.startswith('Rotational symmetry number'):
             data['thermal']['symmetry_number'], loc['symmetry_number'] = number(line.split()[-1]), n
+            data['printed_symmetry'] = line.split()[-1]
         elif line.startswith(('Thermal correction', 'Zero-point correction', 'Sum of electronic')):
             label, _, value = line.partition('=')
             if label.strip() in THERMAL:
                 key = THERMAL[label.strip()]
                 data['thermal'][key], loc[key] = number(value.split()[0]), n
+                data.setdefault('printed_corrections', {})[key] = value.split()[0]
         elif line == 'This type of calculation cannot be archived.':
             loc['unarchivable'] = n
         elif line.startswith('Normal termination of Gaussian'):

@@ -161,7 +161,7 @@ What to look for on the way:
 - The first `resume` reports the guess as PASS. The second reports the transition-state search as HOLD, with Gaussian's message that the Hessian has two negative eigenvalues. `status` shows that attempt's ID under `attempts` → `ts` → `attempt`; put it in place of `HELD_TS_ATTEMPT`. The `decide` command records the lead's retry from step 3, and the next attempt passes.
 - `--fault job_fails` tells the simulator what the real scheduler reported: Gaussian ended the first transition-state attempt and both IRC directions with an error message (for the IRCs, at the corrector limit the IRC rule accepts), so Slurm recorded them as failed. The checks read the logs and judge them as on the real run.
 - After the IRC, `status` shows both directions passed and the two end minima waiting for the reviewer. After the end minima pass, `resume` starts the single points by itself: a single point on a passed minimum needs no further decision.
-- `results/report.md` and `results/profile.png` in the project folder: the barrier of 33.0 kcal/mol from "allyl vinyl ether, shape 2 (lowest of 3)" and the reaction free energy of −17.3 kcal/mol, the same numbers as the live run. A public test in `tests/sim/test_ts_pilot_example.py` runs these commands and checks every number.
+- `results/report.md` and `results/energy-diagram.png` in the project folder: the barrier of 33.0 kcal/mol from "allyl vinyl ether, shape 2 (lowest of 3)" and the reaction free energy of −17.3 kcal/mol, the same numbers as the live run. A public test in `tests/sim/test_ts_pilot_example.py` runs these commands and checks every number.
 
 ## What the first run showed
 
@@ -228,3 +228,7 @@ Gas phase only. One transition state (chair); the boat is not computed. The shap
 Seen in the second run: the barrier is quoted from the lowest reactant shape found, and a lower shape that the check missed would raise it. Both IRC directions stopped well before a minimum, so the shape of each end minimum owes much to the optimisation that followed; what the IRC and that optimisation establish is which bonds exist on each side.
 
 Gaussian printed "out of a maximum of 100" steps in every optimisation, although the routes ask for 100 (the guess), 160 or 240 (the two transition-state attempts) and 200 (the minima), and the logs show those numbers passed on to the optimiser unchanged (internal option 1/6). Gaussian's reference for its internal options describes a separate option, 1/152, as the allocated maximum number of steps of the optimiser, computed by default from the number of variables. That allocation is the probable cause of the ceiling of 100. It has not been proven by a test job. Its consequence: an optimisation can take at most 100 steps per attempt, after which the `max_steps` retry continues from the last geometry. No job of the second run came near 100 steps (the longest took 18). Changing the routes, either to ask for 100 or to set option 1/152, would be a revision of the method for a computational chemist to review, and the cluster helper's allow-list does not accept that option today.
+
+## Optional outputs
+
+Use `dft report --project PROJECT` with `--si` for supporting information, `--structures` for labelled 3D pictures, or `--plain-decisions` for the decision history. The flags can be combined.

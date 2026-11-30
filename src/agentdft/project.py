@@ -110,6 +110,8 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         files = {'plan/plan.json': source, 'plan/protocol.json': proto_file, 'plan/recovery.json': DATA / 'references/recovery.json'}
         files.update(_structure_sources(plan, source.parent))
         files['plan/energy.json'] = DATA / 'references/energy.json'
+        for name in ('si.json','plain-language.json'):
+            files['plan/'+name] = DATA/'references'/name
         if 'energy' in plan:
             for field in ('states_file', 'differences_file'):
                 name = plan['energy'][field]

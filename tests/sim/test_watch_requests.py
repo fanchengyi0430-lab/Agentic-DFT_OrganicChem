@@ -14,7 +14,7 @@ from unittest.mock import patch
 from agentdft import cli
 from agentdft.agent.config import configure
 from agentdft.controller import Controller, WATCHER_ONLY
-from agentdft.io import DATA, EXAMPLE, read_json
+from agentdft.io import DATA, EXAMPLE, digest, read_json
 from agentdft.ledger import Ledger
 from agentdft.ledger.locking import writer
 from agentdft.project import initialize
@@ -194,7 +194,8 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             c = Controller(self.root)
         path = self.root/'watch/site-policy.json'
         snapshot = read_json(path)
-        self.assertEqual(snapshot,dict(policy(site),policy_sha256=c.plan['site']['policy_sha256']))
+        self.assertEqual(snapshot,dict(policy(site),policy_sha256=c.plan['site']['policy_sha256'],
+                                       host_sha256=digest(site['host'].lower().encode())))
         self.assertFalse(set(CONNECTION).intersection(snapshot))
         self.assertFalse(path.stat().st_mode & stat.S_IWUSR)
         self.assertIn('minimum',self.lead('next')['ready'])

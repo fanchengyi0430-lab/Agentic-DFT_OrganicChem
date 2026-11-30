@@ -223,6 +223,15 @@ class MadeUpAssociationTable(ProjectCase):
                 self.assertIn(expected,report.splitlines())
                 self.assertIn(STANDARD,report.splitlines())
                 self.assertEqual(table['conventions']['standard_state'],STANDARD)
+                from agentdft.report.si import methods, relative_energies
+                records = [dict(state=s,kind='minimum' if s['frequency_kind']=='min' else 'transition state',
+                                species=s,revisions=['C.01'],citation=None,tight=True,connected=False)
+                           for s in table['states'] if 'frequency_kind' in s]
+                paragraph,_ = methods(table,records,read_json(DATA/'references/si.json'))
+                self.assertIn(STANDARD,paragraph)
+                relative = '\n'.join(relative_energies(table))
+                self.assertIn('Reference zero A2 (lowest of 2) + B.',relative)
+                self.assertIn('| test reaction | A2 (lowest of 2) + B | Product | -3.00 | -3.00 | -3.00 | -3.00 |',relative)
                 with patch('agentdft.review.project_table',return_value=table):
                     packet = Path(self.command('review','packet','--table')['packet'])
                 self.assertIn('## Step energy references\n\n'+expected+'\n\n'+STANDARD,

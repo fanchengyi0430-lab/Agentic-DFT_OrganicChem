@@ -99,7 +99,7 @@ With Matplotlib available, run the following from the checkout. The synthetic ta
 python dft diagram --table tests/fixtures/three-state-table.json --output "../ethylene rehearsal/results/synthetic-diagram.svg"
 ```
 
-For a project, `python dft diagram --project PROJECT` draws qualified levels and writes `results/profile.svg` and `results/profile.png`. Harmonic levels carry bracketed quasi-harmonic values. For a standalone table, `--table` requires a review decision and matching SHA-256 fingerprint. The fixture carries a synthetic review decision.
+For a project, `python dft diagram --project PROJECT` draws qualified levels and writes `results/energy-diagram.svg` and `results/energy-diagram.png`. Harmonic levels carry bracketed quasi-harmonic values. For a standalone table, `--table` requires a review decision and matching SHA-256 fingerprint. The fixture carries a synthetic review decision.
 
 ## Component status
 
@@ -157,8 +157,9 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | Spin check, revision 1 | open-shell jobs compare the spin expectation value with S(S+1). Tested with synthetic logs only; no method entry admits open-shell species yet |
 | Stability job, revision 1 | Gaussian's `Stable` from a minimum or transition-state checkpoint; an instability is a HOLD. Tested with synthetic logs only; not yet run on a real calculation |
 | Reviewer packets | read-only copies with a fingerprinted manifest for the plan, a job checkpoint or the energy table. Built from replayed projects, tested offline |
-| SI package | stub |
-| 3D images | stub |
+| SI package | tested offline on the replayed Claisen run; not yet made from a live project |
+| 3D images | tested offline on the replayed Claisen run; not yet made from a live project |
+| Plain-language account of decisions | tested offline on the replayed Claisen run; not yet made from a live project |
 | Pilot verdict and lead decision history | implemented, tested offline |
 | Large-file notices | implemented, tested offline |
 | Pilot archive opt-out notice and approval record | implemented, tested offline |

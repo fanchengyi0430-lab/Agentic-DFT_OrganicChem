@@ -76,7 +76,8 @@ def policy(site):
 
 def cache_policy(ledger, db, site, fingerprint):
     path = ledger.root/'watch/site-policy.json'
-    data = encoded(dict(policy(site), policy_sha256=fingerprint))
+    # The unattended publisher can recognize a host in quoted prose without its connection settings.
+    data = encoded(dict(policy(site), policy_sha256=fingerprint, host_sha256=digest(site['host'].lower().encode())))
     if not path.exists() or path.read_bytes() != data:
         if path.exists():
             path.chmod(0o600)

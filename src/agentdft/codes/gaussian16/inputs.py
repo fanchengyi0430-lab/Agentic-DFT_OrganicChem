@@ -141,7 +141,11 @@ def make_input(job, plan, protocol, *, roles, rows=None, from_file=False, route=
 
 def final_input_rows(raw):
     """Carry the last input orientation into the next Cartesian deck when printed."""
-    frames = [f for step in parse(raw) for f in step['frames']]
+    return final_input_geometry(parse(raw))
+
+
+def final_input_geometry(links):
+    frames = [f for step in links for f in step['frames']]
     if not frames:
         raise ValueError('no final geometry found')
     return next((f['rows'] for f in reversed(frames) if f['kind'] == 'Input'), frames[-1]['rows'])
