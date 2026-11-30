@@ -36,6 +36,23 @@ def _drawing_flags(fragment):
     return flags
 
 
+def _doublet(mol, fragment):
+    from rdkit import Chem
+    radicals = [a for a in mol.GetAtoms() if a.GetNumRadicalElectrons()]
+    if Chem.GetFormalCharge(mol) or len(radicals)!=1 or radicals[0].GetNumRadicalElectrons()!=1:
+        return None
+    atom = radicals[0]
+    if fragment is not None:
+        marked = [(i,n.get('Radical')) for i,n in enumerate(fragment.findall('n')) if n.get('Radical') not in (None,'None','0')]
+        if marked and marked not in ([(atom.GetIdx(),'Doublet')],[(atom.GetIdx(),'2')]):
+            return None
+    return atom
+
+
+def _radical_flag(atom, label):
+    return f'One unpaired electron on {atom.GetSymbol()}{label}: multiplicity 2. Confirm the radical centre.'
+
+
 def _features(mol):
     from rdkit import Chem
     has_metal = any(a.GetAtomicNum() in (3,4,11,12,13,19,20,31,37,38,49,50,55,56,81,82,83,87,88)
@@ -81,6 +98,12 @@ def survey(path):
         else:
             features, centres = _features(m)
             flags.extend(x for x in features if x not in flags)
+            if 'Radical electrons require review' in flags:
+                isolated = _isolated(root,f,False)
+                atom = _doublet(isolated[0],f) if len(isolated)==1 else None
+                if atom is not None:
+                    label = sum(a.GetAtomicNum()!=1 or a.GetNumRadicalElectrons()>0 for a in list(isolated[0].GetAtoms())[:atom.GetIdx()+1])
+                    flags[flags.index('Radical electrons require review')] = _radical_flag(atom,label)
             # Whole-document properties retain the drawing's scheme and step membership.
             row.update(formula=rdMolDescriptors.CalcMolFormula(m), charge=Chem.GetFormalCharge(m),
                        isomeric_smiles=Chem.MolToSmiles(m), stereocentres=centres, properties=m.GetPropsAsDict())
@@ -97,8 +120,8 @@ def survey(path):
         row['membership'] = [dict(scheme=scheme.get('id'),step=step.get('id'),role=role)
                              for scheme,step in steps for role,ids in step.attrib.items()
                              if role.startswith('ReactionStep') and lineage.intersection(ids.split())]
-        row['guidance_only'] = m is None or bool(_drawing_flags(f)) or any(
-            flag.startswith(('Dummy','Metal','Radical','Fractional')) for flag in flags)
+        row['guidance_only'] = m is None or any(
+            flag.startswith(('Dummy','Metal','Radical','Fractional','Partial')) for flag in flags)
         rows.append(row)
     objects = [dict(kind=n.tag, attributes=dict(n.attrib), text=''.join(n.itertext()).strip())
                for page in root.iter('page') for n in page.iter() if n.tag not in
@@ -157,11 +180,11 @@ def endpoint(request, directory=Path('.')):
             raise ValueError('Expected one fragment with id '+fid)
         fragment, = matches
         flags = _drawing_flags(fragment)
-        if flags:
+        if flags and flags != ['Radical electrons require review']:
             raise ValueError('; '.join(flags))
         mols = _isolated(root, fragment, False)
         if len(mols) != 1:
-            raise ValueError('Fragment failed parsing or sanitisation: '+fid)
+            raise ValueError(flags[0] if flags else 'Fragment failed parsing or sanitisation: '+fid)
         mol = mols[0]
         nodes = fragment.findall('n')
         if len(nodes) != mol.GetNumAtoms():
@@ -187,11 +210,16 @@ def endpoint(request, directory=Path('.')):
     if len(ids) != len(set(ids)) or None in ids:
         raise ValueError('Missing or duplicate source node')
     features, centres = _features(mol)
+    radical = _doublet(mol,fragment) if fragment is not None else None
+    if radical is None and fragment is not None and 'Radical electrons require review' in flags:
+        raise ValueError('Radical electrons require review')
+    if radical is not None:
+        features.remove('Radical electrons require review')
     for flag in features:
         if flag.startswith(('Metal','Dummy','Radical')):
             raise ValueError(flag)
     smiles = canonical(mol)
-    heavy = [ids[a.GetIdx()] for a in mol.GetAtoms() if a.GetAtomicNum()!=1]
+    heavy = [ids[a.GetIdx()] for a in mol.GetAtoms() if a.GetAtomicNum()!=1 or a.GetNumRadicalElectrons()]
     labels = request.get('atom_map', {v:i for i,v in enumerate(heavy,1)})
     labels = {str(k):v for k,v in labels.items()}
     if set(labels) != set(heavy) or any(type(v)!=int or v<1 for v in labels.values()):
@@ -207,7 +235,7 @@ def endpoint(request, directory=Path('.')):
                 raise ValueError('Parser/source atom mismatch: '+node_id)
             if n.get('AS') in ('R','S','r','s') and (not a.HasProp('_CIPCode') or a.GetProp('_CIPCode')!=n.get('AS')):
                 raise ValueError('Drawn CIP label disagrees with parsed stereochemistry: '+node_id)
-        if a.GetAtomicNum()!=1:
+        if node_id in labels:
             a.SetAtomMapNum(labels[node_id])
             if a.HasProp('_CIPCode'):
                 cip[a.GetAtomMapNum()] = a.GetProp('_CIPCode')
@@ -259,7 +287,13 @@ def endpoint(request, directory=Path('.')):
     mol = Chem.RenumberAtoms(mol, sorted(range(len(maps)),key=maps.__getitem__))
     formula = rdMolDescriptors.CalcMolFormula(mol)
     charge = Chem.GetFormalCharge(mol)
-    if any(request.get(k,v)!=v for k,v in [('formula',formula),('charge',charge),('multiplicity',1)]):
+    radical_centres = [a.GetAtomMapNum() for a in mol.GetAtoms() if a.GetNumRadicalElectrons()]
+    multiplicity = 1 + len(radical_centres)
+    if request.get('radical_centres',radical_centres)!=radical_centres:
+        raise ValueError('Expected radical centre differs from the parsed species')
+    if radical_centres:
+        features.append(_radical_flag(radical,radical_centres[0]))
+    if any(request.get(k,v)!=v for k,v in [('formula',formula),('charge',charge),('multiplicity',multiplicity)]):
         raise ValueError('Expected formula, charge or multiplicity differs from the parsed species')
     if Chem.DetectChemistryProblems(mol):
         raise ValueError('Valence problem in '+name)
@@ -268,7 +302,7 @@ def endpoint(request, directory=Path('.')):
         node = a.GetProp('source_id') if a.HasProp('source_id') else None
         row = dict(xyz_index_1based=a.GetIdx()+1,map=a.GetAtomMapNum(),element=a.GetSymbol(),formal_charge=a.GetFormalCharge(),
                    source_file=file,source_fragment_id=fid,source_node_id=node)
-        if a.GetAtomicNum()==1:
+        if a.GetAtomicNum()==1 and a.GetDegree():
             parent, = a.GetNeighbors()
             row.update(parent_map=parent.GetAtomMapNum(),parent_cdxml_id=parent.GetProp('source_id') if file else None,
                        hydrogen_origin='explicit source hydrogen node' if node else 'expanded source implicit/label hydrogen')
@@ -276,7 +310,7 @@ def endpoint(request, directory=Path('.')):
     stereo = [dict(map=labels[ids[c['atom_index']]],assignment=c['assignment'],element=c['element']) for c in centres]
     doubles = [dict(maps=[b.GetBeginAtom().GetAtomMapNum(),b.GetEndAtom().GetAtomMapNum()],label=str(b.GetStereo())[-1])
                for b in mol.GetBonds() if str(b.GetStereo()) in ('STEREOE','STEREOZ')]
-    facts = dict(name=name,formula=formula,charge=charge,multiplicity=1,origin=origin,source_file=file,source_fragment_id=fid,
+    facts = dict(name=name,formula=formula,charge=charge,multiplicity=multiplicity,origin=origin,source_file=file,source_fragment_id=fid,
                  source_sha256=fingerprint,numbering='supplied' if 'atom_map' in request else 'tool source order',
                  hydrogen_numbering=('supplied and tool by parent' if automatic_h and hydrogen_labels else
                                      'supplied' if hydrogen_labels else 'tool by parent'),
@@ -286,9 +320,11 @@ def endpoint(request, directory=Path('.')):
     facts['species'] = dict(id=request['id'],name=name,role=request.get('role','endpoint'),origin=origin,
         contributor=request.get('contributor',origin),source=(source['cdxml']+'#'+fid if file else source['smiles']),
         atoms=[r['element'] for r in records],bonds=[[b.GetBeginAtomIdx()+1,b.GetEndAtomIdx()+1] for b in mol.GetBonds()],
-        atom_ids=[str(n['map']) for n in records],charge=charge,multiplicity=1,stereo=[str(k)+v for k,v in cip.items()]
+        atom_ids=[str(n['map']) for n in records],charge=charge,multiplicity=multiplicity,stereo=[str(k)+v for k,v in cip.items()]
         +['-'.join(map(str,b['maps']))+b['label'] for b in doubles],linear=request.get('linear',len(Chem.GetMolFrags(mol))==1 and all(
             a.GetDegree()<=1 or (a.GetDegree()==2 and str(a.GetHybridization())=='SP') for a in mol.GetAtoms())))
+    if radical_centres:
+        facts['radical_centres'] = facts['species']['radical_centres'] = radical_centres
     return mol,facts
 
 

@@ -252,6 +252,18 @@ def _step(lines, first, archive_records):
             data['frames'].append(frame)
             data['geometry'] = frame['rows']
             loc['geometry'] = frame['row_lines']
+        elif line == 'Mulliken charges and spin densities:':
+            rows = []
+            for pos in range(i+2,len(lines)):
+                fields = lines[pos].split()
+                if len(fields)!=4 or fields[0]!=str(len(rows)+1) or fields[1] not in Z_BY_SYMBOL:
+                    break
+                try:
+                    density = number(fields[3])
+                except ValueError:
+                    break
+                rows.append(dict(atom=int(fields[0]),element=fields[1],density=density,line=first+pos))
+            data['spin_densities'] = rows
         elif line.startswith('S**2 before annihilation') and (m := re.match(r'S\*\*2 before annihilation\s+('+NUMBER+r'),', line)):
             data['spin_before'] = dict(value=number(m[1]), line=n)
         elif '<S**2>' in line and (m := re.search(r'<S\*\*2>\s*=\s*('+NUMBER+r')', line)):

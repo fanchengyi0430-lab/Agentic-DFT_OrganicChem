@@ -1,0 +1,9 @@
+state,small_job,sp_job,species,origin,fill_from,name
+hex_c1,hex_c1,hex_c1_sp,hex,user-drawn,,"5-hexenyl radical, shape 1"
+hex_c2,hex_c2,hex_c2_sp,hex,user-drawn,,"5-hexenyl radical, shape 2"
+hex_c3,hex_c3,hex_c3_sp,hex,user-drawn,,"5-hexenyl radical, shape 3"
+cpm_c1,cpm_c1,cpm_c1_sp,cpm,user-drawn,,"cyclopentylmethyl radical, shape 1"
+cpm_c2,cpm_c2,cpm_c2_sp,cpm,user-drawn,,"cyclopentylmethyl radical, shape 2"
+ts,ts,ts_sp,ts,literature,,chair TS
+hex_irc,hex_irc_min,hex_irc_sp,hex,user-drawn,,"5-hexenyl radical, IRC end"
+cpm_irc,cpm_irc_min,cpm_irc_sp,cpm,user-drawn,,"cyclopentylmethyl radical, IRC end"

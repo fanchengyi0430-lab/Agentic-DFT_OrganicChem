@@ -237,13 +237,14 @@ OPTIONS = {
 
 def validate_route(line, task, checkpoint):
     fields = line.lower().split()
+    method = 'um062x' if len(fields)>1 and fields[1].startswith('um062x/') else 'm062x'
     if task == 'stability':
-        base = '#p m062x/6-31g(d) int=ultrafine {} stable geom=allcheck guess=read'
+        base = '#p ' + method + '/6-31g(d) int=ultrafine {} stable geom=allcheck guess=read'
         if not checkpoint or not any(fields == base.format(scf).split() for scf in
                                      ('scf=(tight,maxcycle=256)', 'scf=(tight,xqc,maxcycle=512)')):
             raise ValueError('invalid checkpoint stability route')
         return
-    level = 'm062x/6-311+g(d,p)' if task == 'single_point' else 'm062x/6-31g(d)'
+    level = method + ('/6-311+g(d,p)' if task == 'single_point' else '/6-31g(d)')
     if len(fields) < 3 or fields[:2] not in (['#', level], ['#p', level]):
         raise ValueError('invalid Gaussian route or level')
     seen = {}

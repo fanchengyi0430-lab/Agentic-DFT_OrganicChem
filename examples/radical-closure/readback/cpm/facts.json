@@ -1,0 +1,342 @@
+{
+  "name": "cyclopentylmethyl radical",
+  "formula": "C6H11",
+  "charge": 0,
+  "multiplicity": 2,
+  "origin": "user-drawn",
+  "source_file": "radical-closure.cdxml",
+  "source_fragment_id": "40",
+  "source_sha256": "10be0fede59358e03387e29cc7f2dd26dcde517cb0cfad3b09e5ea17a8e07a9f",
+  "numbering": "supplied",
+  "hydrogen_numbering": "tool by parent",
+  "atoms": [
+    {
+      "xyz_index_1based": 1,
+      "map": 1,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "41"
+    },
+    {
+      "xyz_index_1based": 2,
+      "map": 2,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "42"
+    },
+    {
+      "xyz_index_1based": 3,
+      "map": 3,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "43"
+    },
+    {
+      "xyz_index_1based": 4,
+      "map": 4,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "44"
+    },
+    {
+      "xyz_index_1based": 5,
+      "map": 5,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "45"
+    },
+    {
+      "xyz_index_1based": 6,
+      "map": 6,
+      "element": "C",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": "46"
+    },
+    {
+      "xyz_index_1based": 7,
+      "map": 7,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "41",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 8,
+      "map": 8,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 1,
+      "parent_cdxml_id": "41",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 9,
+      "map": 9,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "42",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 10,
+      "map": 10,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 2,
+      "parent_cdxml_id": "42",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 11,
+      "map": 11,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "43",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 12,
+      "map": 12,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 3,
+      "parent_cdxml_id": "43",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 13,
+      "map": 13,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "44",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 14,
+      "map": 14,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 4,
+      "parent_cdxml_id": "44",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 15,
+      "map": 15,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 5,
+      "parent_cdxml_id": "45",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 16,
+      "map": 16,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "46",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    },
+    {
+      "xyz_index_1based": 17,
+      "map": 17,
+      "element": "H",
+      "formal_charge": 0,
+      "source_file": "radical-closure.cdxml",
+      "source_fragment_id": "40",
+      "source_node_id": null,
+      "parent_map": 6,
+      "parent_cdxml_id": "46",
+      "hydrogen_origin": "expanded source implicit/label hydrogen"
+    }
+  ],
+  "expected_CIP": {},
+  "expected_carbon_CIP": {},
+  "warnings": [],
+  "uncertainties": [
+    "One unpaired electron on C6: multiplicity 2. Confirm the radical centre."
+  ],
+  "isomeric_smiles": "[CH2]C1CCCC1",
+  "stereocentres": [],
+  "double_bonds": [],
+  "species": {
+    "id": "cpm",
+    "name": "cyclopentylmethyl radical",
+    "role": "product",
+    "origin": "user-drawn",
+    "contributor": "user",
+    "source": "radical-closure.cdxml#40",
+    "atoms": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "bonds": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        10
+      ],
+      [
+        3,
+        11
+      ],
+      [
+        3,
+        12
+      ],
+      [
+        4,
+        13
+      ],
+      [
+        4,
+        14
+      ],
+      [
+        5,
+        15
+      ],
+      [
+        6,
+        16
+      ],
+      [
+        6,
+        17
+      ]
+    ],
+    "atom_ids": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17"
+    ],
+    "charge": 0,
+    "multiplicity": 2,
+    "stereo": [],
+    "linear": false,
+    "radical_centres": [
+      6
+    ]
+  },
+  "radical_centres": [
+    6
+  ],
+  "changed_pairs": [
+    "closure: forming 1–5"
+  ],
+  "bond_order_changes": [
+    "closure: 5–6: double to single"
+  ],
+  "round_trip_smiles": "[CH2]C1CCCC1"
+}

@@ -49,6 +49,14 @@ def methods(table, records, ref):
     if p['solvent']['model']:
         geometry = geometry.replace('in the gas phase',text['solvent'].format(model=p['solvent']['model'],solvent=p['solvent']['name']))
     sentences.append(geometry.format(functional=f,basis=b,grid=p['grid']))
+    radicals = [r for r in records if r['species'].get('multiplicity',1)>1]
+    if radicals and 'unrestricted' in text:
+        measured = [r for r in radicals if r['state'].get('s2_before') is not None]
+        for expected in sorted({r['state']['s2_expected'] for r in measured}):
+            group = [r for r in measured if r['state']['s2_expected']==expected]
+            maximum = max(r['state']['s2_before'] for r in group)
+            say(text['unrestricted'].format(max_s2=f'{maximum:.3f}',expected=f'{expected:.3f}'),group)
+        say(text['stability'],[r for r in radicals if r['state']['stability']['status']=='PASS'])
     say(text['tight'],[r for r in records if r['tight']])
     minima = [r for r in records if r['kind']=='minimum']
     saddles = [r for r in records if r['kind']=='transition state']
@@ -132,6 +140,9 @@ def supporting_information(table, records, ref, title, date, omitted, evidence):
              'Absolute energies and corrections in hartree. Frequencies in cm⁻¹.','']
     header = ['structure','kind','electronic_energy','zero_point_correction','enthalpy_correction','gibbs_correction',
               'enthalpy','gibbs_energy','quasi_harmonic_gibbs_energy','imaginary_frequency_count','imaginary_frequency_cm1']
+    spin_column = any(r['species'].get('multiplicity',1)>1 for r in records)
+    if spin_column:
+        header.append('s2_before')
     energies, freq, xyz, coordinates = [], [['structure','mode','frequency_cm1']], [], []
     for r in records:
         s = r['state']
@@ -139,6 +150,8 @@ def supporting_information(table, records, ref, title, date, omitted, evidence):
         imaginary = r['imaginary']
         energies.append([n,r['kind'],r['e_printed'],*r['corrections'],s['h'],s['g'],s['gq'],len(imaginary),
                          f'{imaginary[0]:.1f}' if imaginary else ''])
+        if spin_column:
+            energies[-1].append(f"{s['s2_before']:.3f}" if s.get('s2_before') is not None else '')
         freq.extend([n,i,f] for i,f in enumerate(r['frequencies'],1))
         atoms = [' '.join([row[0],*(f'{float(x):.6f}' for x in row[1:])]) for row in r['geometry']]
         charge,m = r['species']['charge'],r['species']['multiplicity']
@@ -147,7 +160,7 @@ def supporting_information(table, records, ref, title, date, omitted, evidence):
         coordinates.extend(['### '+n,'',f"Charge {charge}, multiplicity {m}, point group {r['group']}, rotational symmetry number {r['symmetry']}.",
                             'Lowest real frequencies (cm⁻¹): '+', '.join(f'{f:.1f}' for f in real)+'.','','```text',*atoms,'```',''])
     lines.extend(md_table(['Structure','Kind','E (single point)','Zero-point correction','Thermal correction to H','Thermal correction to G',
-                           'H','G','Quasi-harmonic G','Imaginary frequencies','Imaginary frequency (cm⁻¹)'],
+                           'H','G','Quasi-harmonic G','Imaginary frequencies','Imaginary frequency (cm⁻¹)'] + (['S²'] if spin_column else []),
                           # Sums carry the six decimals of the printed thermal corrections; energies.csv keeps every digit.
                           [[*e[:6],*('' if v is None else f'{v:.6f}' for v in e[6:9]),*e[9:]] for e in energies]))
     if records:

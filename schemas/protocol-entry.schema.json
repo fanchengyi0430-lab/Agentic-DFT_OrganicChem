@@ -166,6 +166,10 @@
         "scan": {
           "type": "string",
           "pattern": "^#p "
+        },
+        "stability": {
+          "type": "string",
+          "pattern": "^#p "
         }
       },
       "required": [
@@ -177,6 +181,9 @@
         "sp"
       ],
       "additionalProperties": false
+    },
+    "stability": {
+      "type": "string"
     }
   },
   "required": [

@@ -825,7 +825,7 @@ class Controller:
         if (state == 'FAILED' and evidence_path.name == 'output.log' and checked['disposition'] != 'RETRY'
                 and not (kind == 'irc' and checked['disposition'] == 'PASS')):
             reasons = ['scheduler_failed', *(e['code'] for e in gaussian_diagnostics(checked))]
-            if kind == 'stability' or any(c['check'] == 'spin contamination' and not c['ok'] for c in checked['checks']):
+            if kind == 'stability' or any(c['check'] in ('spin contamination','spin location') and not c['ok'] for c in checked['checks']):
                 checked['reasons'] = list(dict.fromkeys(reasons + checked['reasons']))
                 if checked['disposition'] == 'PASS':
                     checked['disposition'] = 'HOLD'

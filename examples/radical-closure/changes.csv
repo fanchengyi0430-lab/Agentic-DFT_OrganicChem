@@ -1,0 +1,13 @@
+name,from,to
+barrier_connected,hex_irc,ts
+reaction_connected,hex_irc,cpm_irc
+reverse_barrier_connected,cpm_irc,ts
+hex_c1_vs_connected,hex_irc,hex_c1
+hex_c2_vs_connected,hex_irc,hex_c2
+hex_c3_vs_connected,hex_irc,hex_c3
+cpm_c1_vs_connected,cpm_irc,cpm_c1
+cpm_c2_vs_connected,cpm_irc,cpm_c2
+barrier_from_lowest_reactant,hex_irc|hex_c1|hex_c2|hex_c3,ts
+barrier_from_located_shapes,hex_c1|hex_c2|hex_c3,ts
+reaction_between_located_shapes,hex_c1|hex_c2|hex_c3,cpm_c1|cpm_c2
+reaction_lowest_to_lowest,hex_irc|hex_c1|hex_c2|hex_c3,cpm_irc|cpm_c1|cpm_c2

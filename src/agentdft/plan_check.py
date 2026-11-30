@@ -35,7 +35,7 @@ def _sources(plan, add, error):
             add(place,'plan/sources/'+name,name)
 
 
-def _energy(config, files, jobs, species, steps, error):
+def _energy(config, files, jobs, species, steps, protocol, error):
     from .energy.pathway import csv_rows, inventory, terms
     states = {}
     diffs = []
@@ -73,6 +73,8 @@ def _energy(config, files, jobs, species, steps, error):
                         sid = spec['species']
             states[key] = species.get(sid,{})
             small, sp = row.get('small_job'), row.get('sp_job')
+            if protocol and 'stability' in protocol and not any(j.get('kind')=='stability' and j.get('parent')==small and j.get('species')==sid for j in jobs.values()):
+                error(key,'energy state requires a stability job on its optimisation')
             if small in jobs and sp in jobs and jobs[sp].get('parent')!=small:
                 error(key,'single point belongs to a different geometry job')
     if not states:
@@ -162,6 +164,11 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
                 atoms = item.get('atoms')
                 bonds = item.get('bonds')
                 if isinstance(atoms,list) and isinstance(bonds,list):
+                    centres = item.get('radical_centres')
+                    if isinstance(centres,list):
+                        labels = item.get('atom_ids',list(map(str,range(1,len(atoms)+1))))
+                        if not isinstance(labels,list) or len(labels)!=len(atoms) or any(str(n) not in labels for n in centres):
+                            error(key,'radical centre is outside the species atom map')
                     if any(type(n)==int and not 1<=n<=len(atoms) for bond in bonds if isinstance(bond,list) for n in bond):
                         error(key,'bond index is outside the species')
             else:
@@ -185,6 +192,8 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
         if plan.get('protocol_revision') != protocol['revision']:
             error('/protocol_revision','protocol revision mismatch')
         for key,s in species.items():
+            if protocol['valid_classes']==['open-shell main-group doublet'] and s.get('multiplicity')!=2:
+                error(key,'protocol only admits doublets (multiplicity 2)')
             if type(s.get('multiplicity')) == int and s['multiplicity']>1 and protocol['valid_classes']==['closed-shell main-group']:
                 error(key,'protocol only admits closed-shell species')
     try:
@@ -262,7 +271,7 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
             else:
                 add('/energy/'+field,'plan/'+name,name)
         try:
-            _energy(config,files,jobs,species,steps,error)
+            _energy(config,files,jobs,species,steps,protocol,error)
         except (KeyError,TypeError,ValueError,AttributeError,csv.Error) as exc:
             error('/energy',str(exc))
     if not errors:

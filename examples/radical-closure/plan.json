@@ -1,0 +1,1300 @@
+{
+  "schema": 1,
+  "id": "radical-closure-pilot-01",
+  "question": "What are the free-energy barrier and the reaction free energy of the 5-exo ring closure of the 5-hexenyl radical to the cyclopentylmethyl radical through the chair-like transition state, in the gas phase at 298.15 K and 1 atm?",
+  "pilot": "radical-closure",
+  "protocol_id": "um062x-631gd-6311pgdp-gas-tight",
+  "protocol_revision": 1,
+  "protocol_reason": "The 5-hexenyl radical, the transition state and the cyclopentylmethyl radical are neutral main-group doublets of 17 atoms in the gas phase, which is the class this protocol entry admits. Unrestricted M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the open-shell counterpart of the level this tool was built and tested with. The entry is a pilot entry: it has not been validated for radical barriers, spin contamination is checked against a limit and not removed, and every state's wavefunction is tested for stability. Only the chair-like 5-exo path is computed.",
+  "temperature_k": 298.15,
+  "pressure_atm": 1,
+  "cap_core_hours": 150,
+  "estimated_core_hours": 94.0,
+  "resources": {
+    "nodes": 1,
+    "tasks": 1,
+    "cores": 8,
+    "gaussian_gb": 8,
+    "slurm_gb": 10,
+    "limit_minutes": 20
+  },
+  "species": [
+    {
+      "id": "hex",
+      "name": "5-hexenyl radical",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "radical-closure.cdxml#10",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "charge": 0,
+      "multiplicity": 2,
+      "stereo": [],
+      "linear": false,
+      "radical_centres": [
+        1
+      ],
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "cpm",
+      "name": "cyclopentylmethyl radical",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "radical-closure.cdxml#40",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "charge": 0,
+      "multiplicity": 2,
+      "stereo": [],
+      "linear": false,
+      "radical_centres": [
+        6
+      ],
+      "expected_symmetry_number": 1
+    },
+    {
+      "id": "ts",
+      "name": "chair-like 5-exo transition state",
+      "role": "transition state",
+      "origin": "literature",
+      "contributor": "agent",
+      "source": "Chair-like transition structure of the 5-exo closure, in which C1 adds to C5 and the unpaired electron moves to C6: the textbook radical clock (Beckwith; Spellmeyer and Houk, J. Org. Chem. 1987, 52, 959-974). The starting geometry FILE, with its one held distance, is the lead agent's: made by build_ts_guess.py and recorded in FILE.json.",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "charge": 0,
+      "multiplicity": 2,
+      "stereo": [],
+      "linear": false,
+      "inferred_from_literature": true,
+      "expected_symmetry_number": 1
+    }
+  ],
+  "structure_sources": [
+    "radical-closure.cdxml",
+    "structures.json",
+    "readback/readback.md",
+    "readback/hex/facts.json",
+    "readback/hex/readback.svg",
+    "prepared/hex/preparation.json",
+    "readback/cpm/facts.json",
+    "readback/cpm/readback.svg",
+    "prepared/cpm/preparation.json",
+    "ts_guess.json"
+  ],
+  "states": [
+    {
+      "id": "hex_c1",
+      "terms": [
+        {
+          "species_id": "hex",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "hex_c1",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "hex_c2",
+      "terms": [
+        {
+          "species_id": "hex",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "hex_c2",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "hex_c3",
+      "terms": [
+        {
+          "species_id": "hex",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "hex_c3",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "cpm_c1",
+      "terms": [
+        {
+          "species_id": "cpm",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cpm_c1",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "cpm_c2",
+      "terms": [
+        {
+          "species_id": "cpm",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cpm_c2",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "ts",
+      "terms": [
+        {
+          "species_id": "ts",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "ts",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "hex_irc",
+      "terms": [
+        {
+          "species_id": "hex",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "hex_irc",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    },
+    {
+      "id": "cpm_irc",
+      "terms": [
+        {
+          "species_id": "cpm",
+          "coefficient": 1
+        }
+      ],
+      "conformer_id": "cpm_irc",
+      "reference_group": "closure",
+      "spin_multiplicity": 2,
+      "spectators": []
+    }
+  ],
+  "steps": [
+    {
+      "id": "closure",
+      "reactants": [
+        {
+          "species_id": "hex",
+          "coefficient": 1
+        }
+      ],
+      "products": [
+        {
+          "species_id": "cpm",
+          "coefficient": 1
+        }
+      ],
+      "paths": [
+        "chair"
+      ],
+      "forming": [
+        [
+          1,
+          5
+        ]
+      ],
+      "breaking": [],
+      "guides": [
+        "5-exo ring closure through a chair-like transition structure: the chain C1 to C6 folds like a cyclohexane chair and C1 bonds to C5 (literature: Beckwith's guidelines; Spellmeyer and Houk, J. Org. Chem. 1987, 52, 959-974).",
+        "Starting distance for the frozen guess: C1-C5 2.25 angstrom (agent).",
+        "Only the chair-like 5-exo path is computed. The boat-like 5-exo path and the 6-endo closure to the cyclohexyl radical are not (agent)."
+      ],
+      "rungs": [
+        {
+          "name": "frozen-distance guess",
+          "attempt_limit": 3,
+          "core_seconds": 50400
+        },
+        {
+          "name": "transition-state optimisation, then smaller steps, then NoEigenTest",
+          "attempt_limit": 3,
+          "core_seconds": 64800
+        }
+      ],
+      "reactant": "hex_irc|hex_c1|hex_c2|hex_c3",
+      "product": "cpm_irc|cpm_c1|cpm_c2",
+      "ts": "ts"
+    }
+  ],
+  "conformer_limits": {
+    "hex": 3,
+    "cpm": 2,
+    "note": "Lowest force-field conformers only. This is a check, not a search."
+  },
+  "outputs": {
+    "archive_raw": true,
+    "large_file_bytes": 2000000000,
+    "si": false,
+    "structure_images": false,
+    "plain_decisions": false
+  },
+  "jobs": {
+    "hex_c1": {
+      "kind": "min",
+      "species": "hex",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "hex_c1.xyz"
+      },
+      "on_pass": [
+        "hex_c1_sp",
+        "hex_c1_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "hex_c1_sp": {
+      "kind": "sp",
+      "species": "hex",
+      "parent": "hex_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_c2": {
+      "kind": "min",
+      "species": "hex",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "hex_c2.xyz"
+      },
+      "on_pass": [
+        "hex_c2_sp",
+        "hex_c2_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "hex_c2_sp": {
+      "kind": "sp",
+      "species": "hex",
+      "parent": "hex_c2",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_c3": {
+      "kind": "min",
+      "species": "hex",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "hex_c3.xyz"
+      },
+      "on_pass": [
+        "hex_c3_sp",
+        "hex_c3_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "hex_c3_sp": {
+      "kind": "sp",
+      "species": "hex",
+      "parent": "hex_c3",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_c1": {
+      "kind": "min",
+      "species": "cpm",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "cpm_c1.xyz"
+      },
+      "on_pass": [
+        "cpm_c1_sp",
+        "cpm_c1_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "cpm_c1_sp": {
+      "kind": "sp",
+      "species": "cpm",
+      "parent": "cpm_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_c2": {
+      "kind": "min",
+      "species": "cpm",
+      "parent": null,
+      "input": {
+        "type": "file",
+        "file": "cpm_c2.xyz"
+      },
+      "on_pass": [
+        "cpm_c2_sp",
+        "cpm_c2_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false
+    },
+    "cpm_c2_sp": {
+      "kind": "sp",
+      "species": "cpm",
+      "parent": "cpm_c2",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "guess": {
+      "kind": "constrained_freq",
+      "species": "ts",
+      "parent": null,
+      "step": "closure",
+      "rung": 1,
+      "input": {
+        "type": "file",
+        "file": "ts_guess.xyz"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          13,
+          14,
+          15,
+          16,
+          17
+        ],
+        "spectator_groups": [
+          [
+            3,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 2
+          },
+          {
+            "atom": 11,
+            "attached_to": 3
+          },
+          {
+            "atom": 12,
+            "attached_to": 3
+          },
+          {
+            "atom": 13,
+            "attached_to": 4
+          },
+          {
+            "atom": 14,
+            "attached_to": 4
+          },
+          {
+            "atom": 15,
+            "attached_to": 5
+          },
+          {
+            "atom": 16,
+            "attached_to": 6
+          },
+          {
+            "atom": 17,
+            "attached_to": 6
+          }
+        ],
+        "frozen_pairs": [
+          {
+            "pair": [
+              1,
+              5
+            ],
+            "target": 2.25
+          }
+        ]
+      },
+      "on_pass": [
+        "ts"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 30
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "ts": {
+      "kind": "ts",
+      "species": "ts",
+      "parent": "guess",
+      "step": "closure",
+      "rung": 2,
+      "input": {
+        "type": "parent"
+      },
+      "roles": {
+        "core_atoms": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          13,
+          14,
+          15,
+          16,
+          17
+        ],
+        "spectator_groups": [
+          [
+            3,
+            11,
+            12
+          ]
+        ],
+        "nontransferring_atoms": [
+          {
+            "atom": 7,
+            "attached_to": 1
+          },
+          {
+            "atom": 8,
+            "attached_to": 1
+          },
+          {
+            "atom": 9,
+            "attached_to": 2
+          },
+          {
+            "atom": 10,
+            "attached_to": 2
+          },
+          {
+            "atom": 11,
+            "attached_to": 3
+          },
+          {
+            "atom": 12,
+            "attached_to": 3
+          },
+          {
+            "atom": 13,
+            "attached_to": 4
+          },
+          {
+            "atom": 14,
+            "attached_to": 4
+          },
+          {
+            "atom": 15,
+            "attached_to": 5
+          },
+          {
+            "atom": 16,
+            "attached_to": 6
+          },
+          {
+            "atom": 17,
+            "attached_to": 6
+          }
+        ]
+      },
+      "on_pass": [
+        "ts_sp",
+        "irc_f",
+        "irc_r",
+        "ts_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 40
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 80
+      }
+    },
+    "ts_sp": {
+      "kind": "sp",
+      "species": "ts",
+      "parent": "ts",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "irc_f": {
+      "kind": "irc",
+      "species": "ts",
+      "parent": "ts",
+      "step": "closure",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Forward"
+      },
+      "partner": "irc_r",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "irc_r": {
+      "kind": "irc",
+      "species": "ts",
+      "parent": "ts",
+      "step": "closure",
+      "input": {
+        "type": "checkpoint",
+        "direction": "Reverse"
+      },
+      "partner": "irc_f",
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 90
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 180
+      }
+    },
+    "hex_irc_min": {
+      "kind": "min",
+      "species": "hex",
+      "parent": "irc_f",
+      "input": {
+        "type": "irc_end",
+        "side": "reactant"
+      },
+      "on_pass": [
+        "hex_irc_sp",
+        "hex_irc_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 30
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "hex_irc_sp": {
+      "kind": "sp",
+      "species": "hex",
+      "parent": "hex_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_irc_min": {
+      "kind": "min",
+      "species": "cpm",
+      "parent": "irc_r",
+      "input": {
+        "type": "irc_end",
+        "side": "product"
+      },
+      "on_pass": [
+        "cpm_irc_sp",
+        "cpm_irc_stab"
+      ],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 30
+      },
+      "resource_ceiling": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 60
+      }
+    },
+    "cpm_irc_sp": {
+      "kind": "sp",
+      "species": "cpm",
+      "parent": "cpm_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": true,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_c1_stab": {
+      "kind": "stability",
+      "species": "hex",
+      "parent": "hex_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_c2_stab": {
+      "kind": "stability",
+      "species": "hex",
+      "parent": "hex_c2",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_c3_stab": {
+      "kind": "stability",
+      "species": "hex",
+      "parent": "hex_c3",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_c1_stab": {
+      "kind": "stability",
+      "species": "cpm",
+      "parent": "cpm_c1",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_c2_stab": {
+      "kind": "stability",
+      "species": "cpm",
+      "parent": "cpm_c2",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "ts_stab": {
+      "kind": "stability",
+      "species": "ts",
+      "parent": "ts",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "hex_irc_stab": {
+      "kind": "stability",
+      "species": "hex",
+      "parent": "hex_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    },
+    "cpm_irc_stab": {
+      "kind": "stability",
+      "species": "cpm",
+      "parent": "cpm_irc_min",
+      "input": {
+        "type": "checkpoint"
+      },
+      "on_pass": [],
+      "max_attempts": 3,
+      "reviewer_checkpoint": false,
+      "resources": {
+        "nodes": 1,
+        "tasks": 1,
+        "cores": 8,
+        "gaussian_gb": 8,
+        "slurm_gb": 10,
+        "limit_minutes": 10
+      }
+    }
+  },
+  "energy": {
+    "states_file": "states.csv",
+    "differences_file": "changes.csv",
+    "reference_zero": "hex_irc|hex_c1|hex_c2|hex_c3",
+    "paths": [
+      {
+        "id": "chair",
+        "states": [
+          "hex_irc|hex_c1|hex_c2|hex_c3",
+          "cpm_irc|cpm_c1|cpm_c2"
+        ],
+        "steps": [
+          "closure"
+        ]
+      }
+    ],
+    "competitions": []
+  }
+}

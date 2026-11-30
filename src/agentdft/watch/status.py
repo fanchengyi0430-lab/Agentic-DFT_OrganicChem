@@ -5,7 +5,7 @@ import sys
 
 from ..energy.diagram import review_digest
 from ..energy.pathway import project_table, review_line
-from ..io import digest, read_json
+from ..io import digest, encoded, publish, read_json
 from .registration import command_line
 
 
@@ -83,11 +83,27 @@ def publication(ctrl, db, tick_result=None):
     return current and _settled(ctrl,db)
 
 
+def _finished_snapshot(ctrl,db):
+    counts = {t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('attempts','decisions','requests','events')}
+    report = ctrl.root/'results/report.md'
+    return dict(counts,report_sha256=digest(report.read_bytes()) if report.is_file() else None)
+
+
 def tick_completion(ctrl,result):
+    path = ctrl.root/'watch/finished.json'
     with ctrl.ledger.transaction() as db:
-        if publication(ctrl,db,result) and not db.execute("SELECT 1 FROM events WHERE state='finished'").fetchone():
-            result['notice'] = removal(ctrl)
-            db.execute("INSERT INTO events(state) VALUES('finished')")
+        finished = db.execute("SELECT 1 FROM events WHERE state='finished'").fetchone()
+        if finished:
+            try:
+                if read_json(path)==_finished_snapshot(ctrl,db):
+                    return
+            except (FileNotFoundError,ValueError):
+                pass
+        if publication(ctrl,db,result):
+            if not finished:
+                result['notice'] = removal(ctrl)
+                db.execute("INSERT INTO events(state) VALUES('finished')")
+            publish(path,encoded(_finished_snapshot(ctrl,db)))
 
 
 def history(root):

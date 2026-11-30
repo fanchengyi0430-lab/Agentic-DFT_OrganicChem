@@ -1,0 +1,269 @@
+{
+  "species": [
+    {
+      "id": "hex",
+      "name": "5-hexenyl radical",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "radical-closure.cdxml#10",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "charge": 0,
+      "multiplicity": 2,
+      "stereo": [],
+      "linear": false,
+      "radical_centres": [
+        1
+      ]
+    },
+    {
+      "id": "cpm",
+      "name": "cyclopentylmethyl radical",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": "radical-closure.cdxml#40",
+      "atoms": [
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "C",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "bonds": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "atom_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "charge": 0,
+      "multiplicity": 2,
+      "stereo": [],
+      "linear": false,
+      "radical_centres": [
+        6
+      ]
+    }
+  ],
+  "reaction_changes": [
+    {
+      "step": "closure",
+      "bond_changes": [
+        {
+          "maps": [
+            1,
+            5
+          ],
+          "from_order": 0.0,
+          "to_order": 1.0
+        },
+        {
+          "maps": [
+            5,
+            6
+          ],
+          "from_order": 2.0,
+          "to_order": 1.0
+        }
+      ]
+    }
+  ]
+}

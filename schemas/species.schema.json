@@ -111,6 +111,16 @@
     "expected_symmetry_number": {
       "type": "integer",
       "minimum": 1
+    },
+    "radical_centres": {
+      "description": "Planned atom map numbers, or one-based atom positions when atom_ids are absent.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
     }
   },
   "required": [

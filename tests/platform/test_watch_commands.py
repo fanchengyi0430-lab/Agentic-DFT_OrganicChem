@@ -121,4 +121,14 @@ class WatchCommands(ProjectCase):
         self.assertEqual(sum(json.loads(line).get('notice')==advice for line in path.read_bytes().splitlines()),1)
         with self.ctrl.ledger.reading() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM events WHERE state='finished'").fetchone()[0],1)
+        from agentdft.watch.status import project_table
+        with patch('agentdft.watch.status.project_table', wraps=project_table) as assemble:
+            tick(self.ctrl)
+            assemble.assert_not_called()
+            with self.ctrl.ledger.transaction() as db:
+                self.ctrl.ledger.decision(db,'lead','Completion note',[],'record','Checked publication','project','finished')
+            tick(self.ctrl)
+            assemble.assert_called_once()
+            tick(self.ctrl)
+            assemble.assert_called_once()
         self.os_call.assert_not_called()

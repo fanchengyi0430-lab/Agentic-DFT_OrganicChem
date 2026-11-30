@@ -16,6 +16,7 @@ class OptionalOutputTests(unittest.TestCase):
         for path in (DATA/'references/gates').glob('*.json'):
             rule = read_json(path)
             expected.update(rule.get('termination',{}))
+            expected.update(v for k,v in rule.get('location',{}).items() if k.endswith('_reason'))
             expected.update(v for k,v in rule.items() if k.endswith(('_reason','_retry_code')))
         expected.update({'inconsistent_log','missing_minimum_measurements'})
         for label in ('energy_hartree','distance_angstrom','frequency_cm1'):

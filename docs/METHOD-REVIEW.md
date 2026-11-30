@@ -2,7 +2,7 @@
 
 This packet is for the computational chemist who reviews the method menu and the scientific thresholds before the repository goes public (requirement R-32 in [SPEC.md](SPEC.md), section 8).
 
-Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from what worked on those projects and on the examples in this repository. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and both protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
+Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from what worked on those projects and on the examples in this repository. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and all three protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
 
 ## What is asked of you
 
@@ -14,7 +14,7 @@ The rule files are in `references/`. Section headings name the file. Worked exam
 
 ## 1. Protocol
 
-Files: `references/protocols/m062x-631gd-6311pgdp-gas.json` and `m062x-631gd-6311pgdp-gas-tight.json`. The two entries describe the same chemistry. The second adds tight convergence and the routes for transition states, reaction paths, scans and stability tests.
+Files: `references/protocols/m062x-631gd-6311pgdp-gas.json` and `m062x-631gd-6311pgdp-gas-tight.json`. These two entries describe the same closed-shell chemistry. The second adds tight convergence and the routes for transition states, reaction paths, scans and stability tests.
 
 | Setting | Value |
 |---|---|
@@ -30,8 +30,9 @@ Files: `references/protocols/m062x-631gd-6311pgdp-gas.json` and `m062x-631gd-631
 | Frozen-bond start for a transition state | `Opt=(ModRedundant,CalcFC,MaxCycles=100)`, with or without `Freq` |
 | Reaction path (IRC) | `IRC=(force constants read or calculated, one direction per job, MaxPoints=80, StepSize=10)` |
 | Wavefunction stability | `Stable` at the parent's geometry, guess read from its checkpoint |
-| Electronic state | closed-shell singlet |
-| Valid for | "closed-shell main-group", with no list of elements |
+| Electronic state | closed-shell singlet for the original entries |
+| Doublet pilot | `um062x-631gd-6311pgdp-gas-tight.json` uses unrestricted M06-2X at both levels and tests stability on every energy-bearing geometry. Prepared for the radical ring closure. |
+| Valid for | "closed-shell main-group" in the original entries and "open-shell main-group doublet" in the unrestricted entry |
 | Citation | Zhao and Truhlar, Theor. Chem. Acc. 120, 215–241 (2008) |
 | Limitations stated to the user | no solvent model; the quasi-harmonic value is a comparison only; not validated here for barrier accuracy |
 
@@ -80,6 +81,7 @@ Files: `references/gates/*.json`. A check gives PASS, RETRY (a listed repair is 
 | Imaginary modes | none |
 | One imaginary mode smaller than 50i cm⁻¹ | RETRY from a geometry displaced 0.1 Å along the mode |
 | Any other imaginary mode | HOLD |
+| Radical location (`spin.json`, revision 2) | For minima with declared centres the sum of their final frequency-step Mulliken spin densities must reach 0.5 per unpaired electron. A lower sum gives HOLD; densities missing from a completed frequency step give ERROR. A job that stopped before that step is judged by its other checks. |
 | Planned bonds | between 0.65 and 1.3 times the sum of the covalent radii |
 | Atoms not bonded in the plan | farther apart than 1.15 times the sum of the covalent radii |
 | Stereochemistry | every planned descriptor is read back from the final geometry |
@@ -169,7 +171,7 @@ The first release covers closed-shell main-group reactions and is tested on a Cl
 |---|---|---|
 | Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference, which the report now states with its sensitivity (example prepared, not run) |
 | Ion pairs and explicit counterions | halide substitution on a methyl halide with a tetraalkylammonium counterion | a solvent model, diffuse functions in the geometry step |
-| Radicals and open shells | ring closure of the 5-hexenyl radical | an unrestricted entry |
+| Radicals and open shells | ring closure of the 5-hexenyl radical | a first cluster run with the prepared unrestricted doublet pilot |
 
 Questions
 
@@ -177,6 +179,8 @@ Questions
 27. For ion pairs, which solvent model, which basis set and which standard state would you put in the entry? Should geometries be optimized in the solvent model?
 28. For radicals, is unrestricted M06-2X with the two checks in section 3 enough, or would you require something more?
 29. Is there a class of everyday organic reactions that this plan leaves out and that you would add before transition metals?
+30. Is unrestricted M06-2X with these two basis sets acceptable as a pilot level for additions of carbon-centred radicals, and is a limit of 10 % above S(S+1) for S² before annihilation the right one?
+31. Is a summed Mulliken spin density of at least 0.5 on the planned centre a sensible test that a minimum is the planned radical?
 
 ## How your answers are recorded
 

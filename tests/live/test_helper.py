@@ -77,6 +77,13 @@ class HelperTests(unittest.TestCase):
             with self.subTest(after=after), self.assertRaises(ValueError):
                 h.validate_input(original.replace(before, after), 'minimum', self.r)
 
+    def test_unrestricted_level_is_admitted_only_as_written(self):
+        original = self.package['input.gjf']
+        h.validate_input(original.replace(b'# M062X/', b'# UM062X/').replace(b'0 1', b'0 2'), 'minimum', self.r)
+        for level in (b'# UM062X/6-311+G(d,p) ', b'# UB3LYP/6-31G(d) ', b'# ROM062X/6-31G(d) ', b'# UM062XX/6-31G(d) '):
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                h.validate_input(original.replace(b'# M062X/6-31G(d) ', level), 'minimum', self.r)
+
     def test_checkpoint_copy_bound_to_project_and_inventory(self):
         with patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([],0,b'981',b'')):
             self.submit()

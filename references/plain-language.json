@@ -1,9 +1,11 @@
 {
   "authored_by": "Claude",
-  "revision": 0,
+  "revision": 1,
   "review_status": "awaiting computational-chemist review",
   "origin": "new; written for the plain-language account of decisions",
   "reasons": {
+    "spin_location": "The unpaired electron was not found on the atom where the plan expected it.",
+    "spin_density_not_reported": "The calculation did not record where the unpaired electron sits.",
     "max_steps": "The optimization ran out of steps.",
     "internal_coordinates": "The program could no longer describe the changing structure using its bond lengths and angles.",
     "scf_failure": "The calculation failed to settle on a consistent electron distribution.",

@@ -1,0 +1,45 @@
+{
+  "file": "ts_guess.xyz",
+  "sha256": "4fddd20a0cb512e92bd9fb9dafc75e114286092ccd9ea23296d1b78ffa481754",
+  "made_by": "examples/radical-closure/build_ts_guess.py",
+  "rdkit": "2026.09.1",
+  "seed": 20261113,
+  "force_field": "MMFF94",
+  "product_candidates": 6,
+  "chair_shapes": 7,
+  "initial_chair_sense": -1,
+  "selected_conformer": 5,
+  "selected_energy_kcal_mol": 104.90418294157983,
+  "forming_pair": {
+    "atoms": [
+      1,
+      5
+    ],
+    "distance_angstrom": 2.2500000000631593
+  },
+  "ring_atoms": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "ring_torsions_degrees": [
+    -51.034353087562124,
+    52.19185411639283,
+    -140.09483356989213,
+    104.94314920545474,
+    -62.08257506179189,
+    50.40911892289133
+  ],
+  "shape": "chair",
+  "shortest_other_nonbonded": {
+    "atoms": [
+      9,
+      10
+    ],
+    "distance_angstrom": 1.7654526557627737
+  },
+  "meaning": "Force-field starting geometry. Not a computed transition state."
+}

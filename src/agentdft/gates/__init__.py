@@ -5,7 +5,7 @@ from math import dist, isfinite, sqrt
 import re
 
 from ..codes.gaussian16.parser import H2K, Z_BY_SYMBOL, number, parse
-from .planned import spin
+from .planned import spin, spin_density
 from .geometry import atom_index as _atom, dot as _dot, sub as _sub, stereo_value, window_value
 from ..io import DATA, read_json
 
@@ -426,7 +426,8 @@ def _fixed_geometry(g, links, protocol, rule, parent, plan, consistency, input_b
         _consistency(g, link, plan, consistency)
         level = protocol['single_point']
         wanted = (level['functional'].replace('-', '') + '/' + level['basis']).lower()
-        level_ok = re.search(r'(?<![\w-])[ru]?' + re.escape(wanted) + r'(?=\s|$)', route)
+        prefix = 'u' if level.get('electronic_state')=='unrestricted doublet' else '[ru]?'
+        level_ok = re.search(r'(?<![\w-])' + prefix + re.escape(wanted) + r'(?=\s|$)', route)
         g.check('single-point level and keywords', level_ok and not re.search(r'\b(?:opt|freq)\b', route),
                 route, wanted, 'single_point_level_mismatch')
     if g.check('SCF converged', 'energy' in link, link.get('energy'), 'SCF Done', 'scf_not_converged') and not stability:
@@ -637,8 +638,8 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
         spin_rule = None
         if species['multiplicity'] > 1 and kind != 'same_minimum':
             spin_rule = read_json(gate_dir / 'spin.json')
-            if spin_rule['id'] != 'spin' or spin_rule['revision'] != 1:
-                g.check('spin revision', False, spin_rule['revision'], 1, 'unsupported_rule', 'ERROR')
+            if spin_rule['id'] != 'spin' or spin_rule['revision'] not in (1,2):
+                g.check('spin revision', False, spin_rule['revision'], [1,2], 'unsupported_rule', 'ERROR')
                 return g.finish()
         if parent_attempt is not None:
             g.rec['measurements']['parent_attempt'] = parent_attempt
@@ -650,6 +651,15 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
         g.rec['locations']['links'] = [link['locations'] for link in links]
         if spin_rule and kind != 'irc':
             spin(g, links, species['multiplicity'], spin_rule)
+            if spin_rule['revision']==2 and kind in ('minimum','transition_state') and len(links)>=2 and links[-1]['normal']:
+                spin_density(g,links[-1],species,spin_rule['location'],kind=='minimum')
+        level = protocol.get('single_point' if kind=='single_point' else 'opt_freq',{})
+        if kind in ('single_point','minimum','transition_state') and level.get('electronic_state')=='unrestricted doublet':
+            wanted = ['U'+level['functional'].replace('-','').upper(),level['basis'].lower()]
+            for link in links:
+                if link['normal'] and 'energy' in link:
+                    actual = _level(link)
+                    g.check('unrestricted electronic level',actual==wanted,actual,wanted,'level_mismatch')
         if kind == 'scan':
             _scan(g, raw, links, plan, species, roles, rule, gate_dir, input_bytes)
         elif kind == 'irc':

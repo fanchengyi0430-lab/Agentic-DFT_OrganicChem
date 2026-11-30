@@ -1,9 +1,9 @@
 {
   "id": "spin",
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
-  "origin": "new; written for the spin check that the specification asks for open-shell species. No earlier in-house project had one. Not yet applied to a real open-shell calculation.",
+  "origin": "new; written for the spin check that the specification asks for open-shell species. No earlier in-house project had one. Not yet applied to a real open-shell calculation. Revision 2 adds the location test and stops counting a missing value against a step that ended before any SCF result.",
   "applies_to": "every job of a species whose planned multiplicity is above 1; closed-shell singlets are not checked",
   "measure": "the spin expectation value <S**2> before annihilation, last value printed in each execution step of the log",
   "expected": "S(S+1), with S = (multiplicity - 1) / 2",
@@ -12,5 +12,16 @@
   "failure_reason": "spin_contamination",
   "on_missing": "ERROR",
   "missing_reason": "spin_not_reported",
-  "note": "A wavefunction whose <S**2> is more than 10 % above S(S+1) mixes in higher spin states, and its energy and geometry are not those of the planned state. No automatic change of method follows a HOLD: the lead decides."
+  "missing_applies_to": "execution steps that ended normally or reached an SCF energy; a step that stopped earlier is judged by its termination (revision 2)",
+  "note": "A wavefunction whose <S**2> is more than 10 % above S(S+1) mixes in higher spin states, and its energy and geometry are not those of the planned state. No automatic change of method follows a HOLD: the lead decides.",
+  "location": {
+    "applies_to": "minimum jobs of a species that declares radical_centres, once the frequency step has ended normally; a job that stopped earlier is judged by its other checks",
+    "measure": "the sum of the Mulliken spin densities of the declared centres, last values printed in the frequency step",
+    "min_sum_per_unpaired_electron": 0.5,
+    "on_failure": "HOLD",
+    "failure_reason": "spin_location",
+    "on_missing": "ERROR",
+    "missing_reason": "spin_density_not_reported",
+    "note": "A localised carbon radical carries a spin density near 1 on its centre. A sum below 0.5 means the unpaired electron is elsewhere than planned: a different radical, or a different electronic state. Not applied to transition states, where the electron is shared between the old and the new centre."
+  }
 }

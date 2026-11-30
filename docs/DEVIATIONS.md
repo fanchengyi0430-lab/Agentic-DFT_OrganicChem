@@ -34,7 +34,7 @@ Plans can specify chirality, a double-bond class, a signed face distance, a ring
 
 The log-consistency rule compares the printed thermochemical conditions, Gibbs energy, archive energy and archive distance matrix. Normal stationary and single-point jobs require a final archive. For IRC directions, an explicitly unarchivable calculation or an accepted corrector stop can supply endpoint evidence without an archive. Every available final archive is checked. All revised gate evidence comes from offline replay and synthetic tests. The new chirality magnitude and dihedral classes await computational-chemist review.
 
-The spin rule checks the last pre-annihilation spin expectation in each execution step of an open-shell job. Both repository protocols cover closed-shell species only. Synthetic plans and logs exercise the spin check. The tight protocol’s revision 2 also supports checkpoint wavefunction stability at the parent geometry. Stable, RHF-to-UHF and internal-instability statements have been tested on synthetic output only. This project has yet to observe them in a real log.
+The spin rule checks the last pre-annihilation spin expectation in each execution step of an open-shell job. The prepared radical-closure pilot admits doublets, tests the Mulliken spin density at declared minimum centres and requires a passed stability test on each geometry used for energies. Synthetic plans and logs exercise the spin check. The tight protocol’s revision 2 also supports checkpoint wavefunction stability at the parent geometry. Stable, RHF-to-UHF and internal-instability statements have been tested on synthetic output only. This project has yet to observe them in a real log.
 
 ## Plan execution and input replay
 

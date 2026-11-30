@@ -6,7 +6,7 @@ import re
 import shutil
 import unicodedata
 
-from ..energy.pathway import project_table, publish_table, record_table, review_digest
+from ..energy.pathway import project_table, publish_table, record_table, review_digest, stability_result
 from ..io import DATA, digest, encoded, project_stage, publish
 from ..report.pathway import competition_lines, imaginary_notes, step_line
 from ..transport.helper import file_hash
@@ -81,7 +81,27 @@ def _checkpoint_lines(jobs):
     return lines or ['No job in this plan waits for a reviewer.']
 
 
-def _brief(ctrl, checkpoint, jobs, role, files, table=None):
+def _spin_line(ctrl,db,key,row,raw,checked,species):
+    from ..codes.gaussian16.parser import parse
+    from ..gates.planned import density_rows
+    job = ctrl.jobs[key]
+    try:
+        links = parse(raw)
+    except (ValueError,ArithmeticError):
+        links = []
+    observed = [link.get('spin_before') or link.get('spin_expectation') for link in links]
+    values = ', '.join(f"{v['value']:.3f}" if v else 'unreported' for v in observed)
+    densities = sorted(density_rows(links[-1],species),key=lambda r:-r['density'])[:3] if links else []
+    centres = ', '.join(f"{r['element']}{r.get('map',r['atom'])} {r['density']:.3f}" for r in densities)
+    if job['kind']=='stability':
+        status = checked['disposition']
+    else:
+        parent,attempt = (key,row['id']) if job['kind'] in ('min','ts') else (job.get('parent'),row['parent'])
+        status = stability_result(ctrl,db,parent,attempt)['status']
+    return f"- {key} ({row['id']}) — S² {values or 'unreported'}; largest spin densities: {centres or 'unreported'}; stability: {status}."
+
+
+def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
     checkpoints = {'plan': ('the plan before approval', 'The plan,'),
                    'table': ('the final energy table', 'The final energy table.')}
     sections = [checkpoints[checkpoint]] if checkpoint in checkpoints else []
@@ -129,6 +149,8 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
             lines.extend([*other_notes, *competition_lines(table,states), ''])
             if table['conventions'].get('standard_state'):
                 lines.extend([table['conventions']['standard_state'], ''])
+    if spin_lines:
+        lines.extend(['## Open-shell evidence','',*spin_lines,''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
                   '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
                   '', 'The manifest also fingerprints REVIEW.md.', ''])
@@ -189,15 +211,28 @@ def build_packet(ctrl, checkpoint, jobs=()):
             sources = ctrl.jobs
         elif checkpoint == 'job':
             sources = _ancestors(ctrl, db, jobs)
+        radicals = {s['id']:s for s in ctrl.plan['species'] if s['multiplicity']>1}
+        if checkpoint=='job':
+            sources += [k for k,j in ctrl.jobs.items() if j['kind']=='stability' and j['species'] in radicals
+                        and j['parent'] in sources and k not in sources]
+        spin_lines = []
         for key in sources:
             (stage/'jobs'/key).mkdir(parents=True)
             for ordinal, row in enumerate(ctrl._attempts(db, key), 1):
                 attempt = row['id']
+                radical = ctrl.jobs[key]['species'] in radicals
+                if radical and not db.execute('SELECT 1 FROM verdict_refs WHERE attempt=?',(attempt,)).fetchone():
+                    spin_lines.append(f'- {key} ({attempt}) — awaiting checked output.')
+                    continue
                 folder = f'jobs/{key}/{ordinal}/'
                 for name in ('input.gjf','output.log'):
                     copy(f'runs/{attempt}/{name}', folder+name)
                 copy(f'gates/{attempt}.json', folder+'check.json')
-        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table))
+                if radical:
+                    checked = json.loads((stage/folder/'check.json').read_bytes())
+                    raw = (stage/folder/'output.log').read_bytes()
+                    spin_lines.append(_spin_line(ctrl,db,key,row,raw,checked,radicals[ctrl.jobs[key]['species']]))
+        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines))
         raw = encoded(manifest)
         (stage/'manifest.json').write_bytes(raw)
         for path in stage.rglob('*'):

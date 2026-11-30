@@ -1,0 +1,102 @@
+{
+  "species": [
+    {
+      "id": "hex",
+      "name": "5-hexenyl radical",
+      "role": "reactant",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "radical-closure.cdxml",
+        "fragment": "10",
+        "sha256": "10be0fede59358e03387e29cc7f2dd26dcde517cb0cfad3b09e5ea17a8e07a9f"
+      },
+      "atom_map": {
+        "11": 1,
+        "12": 2,
+        "13": 3,
+        "14": 4,
+        "15": 5,
+        "16": 6
+      },
+      "formula": "C6H11",
+      "charge": 0,
+      "multiplicity": 2,
+      "radical_centres": [
+        1
+      ]
+    },
+    {
+      "id": "cpm",
+      "name": "cyclopentylmethyl radical",
+      "role": "product",
+      "origin": "user-drawn",
+      "contributor": "user",
+      "source": {
+        "cdxml": "radical-closure.cdxml",
+        "fragment": "40",
+        "sha256": "10be0fede59358e03387e29cc7f2dd26dcde517cb0cfad3b09e5ea17a8e07a9f"
+      },
+      "atom_map": {
+        "41": 1,
+        "42": 2,
+        "43": 3,
+        "44": 4,
+        "45": 5,
+        "46": 6
+      },
+      "formula": "C6H11",
+      "charge": 0,
+      "multiplicity": 2,
+      "radical_centres": [
+        6
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "closure",
+      "reactants": [
+        "hex"
+      ],
+      "products": [
+        "cpm"
+      ],
+      "changes": [
+        {
+          "maps": [
+            1,
+            5
+          ],
+          "from_order": 0,
+          "to_order": 1
+        },
+        {
+          "maps": [
+            5,
+            6
+          ],
+          "from_order": 2,
+          "to_order": 1
+        }
+      ]
+    }
+  ],
+  "preparation": [
+    {
+      "species": "hex",
+      "count": 30,
+      "export": [
+        7,
+        5
+      ]
+    },
+    {
+      "species": "cpm",
+      "count": 30,
+      "export": [
+        0
+      ]
+    }
+  ]
+}

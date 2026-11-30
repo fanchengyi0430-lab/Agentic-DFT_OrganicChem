@@ -91,10 +91,12 @@ class GeneralGates(unittest.TestCase):
     def test_open_shell_gates_include_missing_spin_and_irc_direction_lines(self):
         self.species['multiplicity'] = 3
         for kind in ('minimum','constrained','single_point','scan','stability'):
-            gate = self.gate(kind, b'Error termination\n')
+            gate = self.gate(kind, (ENERGY+'Error termination\n').encode())
             self.assertEqual(gate['disposition'], 'ERROR')
             self.assertIn('spin_not_reported', gate['reasons'])
-        directions = dict(forward=b'<S**2>= 2.02 S= 1.0\n', reverse=b'Error termination\n')
+            # Spin rule, revision 2: a step that stopped before any SCF result is judged by its termination.
+            self.assertNotIn('spin_not_reported', self.gate(kind, b'Error termination\n')['reasons'])
+        directions = dict(forward=b'<S**2>= 2.02 S= 1.0\n', reverse=(ENERGY+'Error termination\n').encode())
         irc = self.gate('irc', self.optimization(), directions=directions)
         spin = [c for c in irc['checks'] if c['check'] == 'spin contamination']
         self.assertEqual([(c['ok'], c['value']['attempt'], c['value']['line']) for c in spin],

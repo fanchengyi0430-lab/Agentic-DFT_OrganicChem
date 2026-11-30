@@ -1,0 +1,74 @@
+{
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "awaiting computational-chemist review",
+  "id": "um062x-631gd-6311pgdp-gas-tight",
+  "status": "pilot",
+  "valid_classes": [
+    "open-shell main-group doublet"
+  ],
+  "opt_freq": {
+    "program": "Gaussian 16",
+    "functional": "M06-2X",
+    "basis": "6-31G(d)",
+    "electronic_state": "unrestricted doublet",
+    "convergence": "tight"
+  },
+  "single_point": {
+    "program": "Gaussian 16",
+    "functional": "M06-2X",
+    "basis": "6-311+G(d,p)",
+    "electronic_state": "unrestricted doublet",
+    "convergence": "tight"
+  },
+  "solvent": {
+    "phase": "gas",
+    "model": null,
+    "name": null
+  },
+  "dispersion": "no added empirical dispersion",
+  "grid": "ultrafine",
+  "thermochemistry": {
+    "model": "Gaussian native rigid-rotor harmonic-oscillator",
+    "frequency_scaling": "unscaled",
+    "temperature": "project setting",
+    "pressure_atm": "project setting",
+    "thermal_source": "each state's own opt/freq",
+    "low_frequency": "harmonic values are the protocol's free energies; a quasi-harmonic value is reported beside each for comparison and never in its place",
+    "symmetry": "Gaussian native",
+    "conformer": "one qualified conformer per state"
+  },
+  "citations": [
+    "Zhao and Truhlar, Theor. Chem. Acc. 120, 215–241 (2008)."
+  ],
+  "gate_rules": [
+    "minimum",
+    "constrained",
+    "transition_state",
+    "irc",
+    "single_point",
+    "scan",
+    "stability",
+    "spin"
+  ],
+  "limitations": [
+    "no solvent model",
+    "the quasi-harmonic value is a comparison, not the protocol's free energy",
+    "not validated here for barrier accuracy",
+    "doublets only; no other multiplicity has been run",
+    "spin contamination is checked against a limit and never projected out",
+    "not validated here for radical barriers"
+  ],
+  "origin": "new; the closed-shell tight entry with unrestricted routes, written for the radical ring-closure example. Not yet run.",
+  "routes": {
+    "min": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(Tight,CalcFC,MaxCycles=200) Freq=NoRaman Temperature={T} Pressure={P}",
+    "constrained": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100)",
+    "constrained_freq": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100) Freq=NoRaman Temperature={T} Pressure={P}",
+    "ts": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(TS,Tight,CalcFC,MaxCycles=160) Freq=NoRaman Temperature={T} Pressure={P}",
+    "irc": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) IRC=({fc},{direction},MaxPoints=80,StepSize=10) Geom=AllCheck Guess=Read",
+    "sp": "#p UM062X/6-311+G(d,p) Int=UltraFine SCF=(Tight,MaxCycle=256) SP",
+    "scan": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Opt=(ModRedundant,CalcFC,MaxCycles=100)",
+    "stability": "#p UM062X/6-31G(d) Int=UltraFine SCF=(Tight,MaxCycle=256) Stable Geom=AllCheck Guess=Read"
+  },
+  "stability": "required for every state that enters the energy table"
+}

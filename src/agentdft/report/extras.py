@@ -158,7 +158,7 @@ def build(ctrl, db, table, flags, entries):
             evidence = []
             for r in records:
                 for entry in entries:
-                    if entry['job'] not in r['jobs']:
+                    if entry['job'] not in r['jobs'] and entry['attempt']!=r['state']['evidence'].get('stability',{}).get('attempt'):
                         continue
                     a,j = entry['attempt'],entry['job']
                     path = ctrl.root/'runs'/a/'output.log'

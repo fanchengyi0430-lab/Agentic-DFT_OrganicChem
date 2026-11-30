@@ -264,6 +264,28 @@ def csv_rows(raw):
     return list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'), newline='')))
 
 
+def stability_result(ctrl, db, small_job, attempt):
+    jobs = {k for k,j in ctrl.jobs.items() if j['kind']=='stability' and j.get('parent')==small_job
+            and j['species']==ctrl.jobs[small_job]['species']}
+    if not jobs:
+        return dict(status='not planned')
+    result = dict(status='not yet tested')
+    for a in db.execute('''SELECT a.* FROM attempts a JOIN verdict_refs v ON a.id=v.attempt
+                           WHERE a.parent=? AND a.collected=1 ORDER BY a.rowid''',(attempt,)):
+        if a['task'] not in jobs:
+            continue
+        _, parent_hash = ctrl._verdict(db,attempt,GATES[ctrl.jobs[small_job]['kind']])
+        if a['parent_hash']!=parent_hash:
+            continue
+        checked, sha = ctrl._verdict(db,a['id'],'stability')
+        result = dict(status=checked['disposition'],job=a['task'],attempt=a['id'],verdict_sha256=sha)
+        if checked['disposition']=='PASS':
+            raw = ctrl.ledger.verified(db,ctrl.root/'runs'/a['id']/'output.log')
+            result['log_sha256'] = digest(raw)
+            break
+    return result
+
+
 def project_table(ctrl, db):
     plan = ctrl.plan
     config = plan.get('energy', {})
@@ -313,12 +335,28 @@ def project_table(ctrl, db):
                    status='unresolved', warnings=[], frequency_kind=ctrl.jobs.get(small_id, {}).get('kind'),
                    e=None, h=None, g=None, gq=None, evidence={}, small_job=small_id, sp_job=sp_id)
         small, large = sample(small_id, ('min','ts')), sample(sp_id, ('sp',))
-        if small and large:
+        needs_stability = 'stability' in ctrl.protocol
+        if needs_stability or spc.get('multiplicity',1)>1:
+            record = records.get(small_id,{})
+            stability = stability_result(ctrl,db,small_id,record.get('attempt'))
+            row['stability'] = stability
+            if spc.get('multiplicity',1)>1:
+                row['multiplicity'] = spc['multiplicity']
+                measurements = record.get('measurements',{})
+                for field in ('s2_before','s2_expected','s2_limit','largest_spin_densities','spin_location'):
+                    if field in measurements:
+                        row[field] = measurements[field]
+            if needs_stability and stability['status']!='PASS':
+                row['fill_from'] = ('wavefunction stability not yet tested' if stability['status']=='not yet tested'
+                                    else 'wavefunction stability test did not pass')
+        if small and large and (not needs_stability or stability['status']=='PASS'):
             if (large[2]['parent'],large[2]['parent_hash']) != (small[1]['attempt'],small[1]['verdict_sha256']):
                 raise ValueError('single point belongs to a different frequency attempt')
             row.update(state_energy(small[0], large[0], plan['temperature_k'], plan['pressure_atm'], rules,
                                     config.get('concentration_mol_l'), spc.get('expected_symmetry_number')))
             row.update(status='verified', evidence=dict(frequency=small[1], single_point=large[1]))
+            if needs_stability:
+                row['evidence']['stability'] = stability
             if 'followed_imaginary_cm1' in records[small_id]:
                 row['followed_imaginary_cm1'] = records[small_id]['followed_imaginary_cm1']
                 if not config:
@@ -458,14 +496,15 @@ def publish_table(controller, db, table):
     dest = controller.root/'results/energy-table.json'
     publish(dest, encoded(table))
     artifacts = {'results/energy-table.json': controller.ledger.artifact(db, dest, 'publication', archive=True)}
+    spin = ['s2_before'] if any(s.get('multiplicity',1)>1 for s in table['states']) else []
     for filename, rows, cols, decimals in (
-            ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,'warnings'], 9),
+            ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,*spin,'warnings'], 9),
             ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS]], 2)):
         stream = io.StringIO(newline='')
         writer = csv.writer(stream, lineterminator='\n')
         writer.writerow(cols)
         for row in rows:
-            values = [row[c] for c in cols]
+            values = [row.get(c) if c=='s2_before' else row[c] for c in cols]
             writer.writerow([format(v, f'.{decimals}f') if isinstance(v, float) else
                              json.dumps(v, sort_keys=True) if isinstance(v, list) else v for v in values])
         dest = controller.root/'results'/filename

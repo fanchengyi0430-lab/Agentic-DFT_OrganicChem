@@ -25,7 +25,7 @@ def read_back(mol, facts, folder, changes):
     picture.RemoveAllConformers()
     participating = {k for _,change in changes if 0 in (change['from_order'],change['to_order']) for k in change['maps']}
     for atom in picture.GetAtoms():
-        if atom.GetAtomicNum()==1 and atom.GetAtomMapNum() not in participating:
+        if atom.GetAtomicNum()==1 and not atom.GetNumRadicalElectrons() and atom.GetAtomMapNum() not in participating:
             atom.SetAtomMapNum(0)
     removal = Chem.RemoveHsParameters()
     removal.removeMapped = False
@@ -89,6 +89,9 @@ def markdown(records):
                   'Stereocentres: '+(', '.join(f"{c['map']} {c['assignment']}" for c in f['stereocentres']) or 'none'),
                   'Double-bond labels: '+(', '.join(f"{b['maps']} {b['label']}" for b in f['double_bonds']) or 'none'),
                   'Atom numbering: '+f['numbering']+'. Hydrogen numbering: '+f['hydrogen_numbering']+'.','']
+        for a in f['atoms']:
+            if a['map'] in f.get('radical_centres',[]):
+                lines.extend([f"Unpaired electron on {a['element']}{a['map']} (doublet).",''])
         lines += [f'- {item}' for item in f['changed_pairs']+f['bond_order_changes']+f['uncertainties']]
         lines += ['',f'[Atom records and source fingerprint]({key}/facts.json)','']
     return '\n'.join(lines)

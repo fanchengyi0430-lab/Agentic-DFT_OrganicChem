@@ -185,6 +185,24 @@ def step_history(lines, step, ladder, unresolved, decisions, displayed):
             displayed.add(decision['id'])
 
 
+def spin_summary(states):
+    radicals = [s for s in states if s.get('multiplicity',1)>1]
+    for multiplicity in sorted({s['multiplicity'] for s in radicals}):
+        group = [s for s in radicals if s['multiplicity']==multiplicity]
+        measured = [s for s in group if s.get('s2_before') is not None]
+        passed = sum(s['stability']['status']=='PASS' for s in group)
+        if measured:
+            values = [s['s2_before'] for s in measured]
+            yield (f"Open-shell states: the expectation value of S² before annihilation lies between {min(values):.3f} "
+                   f"and {max(values):.3f} (expected {measured[0]['s2_expected']:.3f}, limit {measured[0]['s2_limit']:.3f}); "
+                   f"the wavefunction stability test passed for {passed} of {len(group)} states.")
+        else:
+            yield f"Open-shell states: no spin expectation value is available. The wavefunction stability test passed for {passed} of {len(group)} states."
+    located = [s['spin_location'] for s in radicals if 'spin_location' in s]
+    if located:
+        yield f"The unpaired electron sits on the planned atom in {sum(r['passed'] for r in located)} of {len(located)} minima."
+
+
 def write_pathway(ctrl, db, history, entries, flags=()):
     table = project_table(ctrl, db)
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
@@ -216,10 +234,18 @@ def write_pathway(ctrl, db, history, entries, flags=()):
              'Review status — ' + review_line(table) + '.', '', '## States', '',
              '| State | Origin | Qualification | E (Eh) | H (Eh) | G harmonic (Eh) | G quasi-harmonic (Eh) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
              '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    spin_column = any(s.get('multiplicity',1)>1 for s in table['states'])
+    if spin_column:
+        lines[-2] += ' S² |'
+        lines[-1] += '---:|'
     for s in table['states']:
         lines.append('| ' + ' | '.join([_cell(name(s['id'])),_cell(s['origin']),s['status'],
                                         *[fmt(s[k], 9) for k in ('e','h','g','gq')],
                                         *[fmt(s['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
+        if spin_column:
+            lines[-1] += ' '+fmt(s.get('s2_before'),3)+' |'
+    for sentence in spin_summary(table['states']):
+        lines.extend(['',sentence])
     zero = conventions['reference_zero']
     if states[zero]['status'] == 'unresolved':
         lines += ['', f"The relative columns are blank because the reference zero ({name(zero)}) is unresolved."]
