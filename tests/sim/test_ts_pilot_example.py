@@ -1,4 +1,5 @@
 """The transition-state example must stay loadable: its plan, structures and energy lists."""
+import csv
 import hashlib
 import importlib.util
 import json
@@ -16,6 +17,7 @@ from agentdft.energy.pathway import project_table
 from agentdft.graph import GATES
 from agentdft.io import DATA, read_json
 from agentdft.project import initialize
+from agentdft.review import build_packet
 from agentdft.transport import helper
 from tests.support import ProjectCase
 
@@ -73,6 +75,12 @@ class TransitionStatePilotExample(ProjectCase):
 
     def test_structures_match_the_plan(self):
         species = {s['id']: s for s in self.plan['species']}
+        with (EXAMPLE/'states.csv').open(encoding='utf8', newline='') as stream:
+            for row in csv.DictReader(stream):
+                self.assertEqual(row['origin'], species[row['species']]['origin'], row['state'])
+        for s in species.values():
+            if s['origin'] == 'user-drawn':
+                self.assertNotIn('inferred_from_literature', s)
         atoms = species['ave']['atoms']
         self.assertTrue(all(s['atoms'] == atoms and (s['charge'], s['multiplicity']) == (0, 1) for s in species.values()))
         step, = self.plan['steps']
@@ -102,6 +110,45 @@ class TransitionStatePilotExample(ProjectCase):
             self.assertAlmostEqual(dist(xyz[i-1], xyz[j-1]), target, delta=1e-6)
         self.assertEqual(record['shape'], 'chair')
 
+    def test_plan_sources_and_review_brief(self):
+        folder = Path(self.command('review', 'packet', '--plan')['packet'])
+        manifest = read_json(folder/'manifest.json')
+        files = {f['path']:f for f in manifest['files'] if f['path'].startswith('plan/sources/')}
+        self.assertEqual(set(files), {'plan/sources/'+name for name in self.plan['structure_sources']})
+        with self.ctrl.ledger.transaction() as db:
+            for name in self.plan['structure_sources']:
+                path = 'plan/sources/'+name
+                data = (EXAMPLE/name).read_bytes()
+                sha = hashlib.sha256(data).hexdigest()
+                row = db.execute('SELECT role,retention,location FROM artifacts WHERE path=? AND sha256=?', (path, sha)).fetchone()
+                self.assertEqual(tuple(row), ('simulation-input','archived','archive/'+sha))
+                for copy in (self.root/path, self.root/row['location'], folder/path):
+                    self.assertEqual(copy.read_bytes(), data)
+                self.assertEqual(files[path], dict(path=path, size=len(data), sha256=sha))
+        brief = (folder/'REVIEW.md').read_text(encoding='utf8')
+        self.assertEqual(brief[brief.index('## Protocol'):brief.index('## Answer')], f"""## Protocol
+
+`m062x-631gd-6311pgdp-gas-tight`, revision 2. The lead's reason: {self.plan['protocol_reason']}
+
+## Reviewer checkpoints in this plan
+
+A job marked `reviewer_checkpoint` does not start until a reviewer's agreement has been recorded for it. `on_pass` names the jobs that a pass makes eligible; a marked job among them still waits for that agreement.
+
+- irc_f, irc_r wait for the review of ts
+- ave_irc_min, pent_irc_min wait for the review of irc_f, irc_r
+
+The final energy table has its own review, and the report shows its status.
+
+## What the user supplied
+
+The files under `plan/sources/` are what the user supplied and the tool's records of reading and preparing the structures. Compare the plan's species with them.
+
+""")
+        source = self.root/'plan/sources/readback/ave/facts.json'
+        source.write_bytes(b'x' * source.stat().st_size)
+        with self.assertRaisesRegex(ValueError, 'artifact fingerprint mismatch'):
+            build_packet(self.ctrl, 'plan')
+
     def test_drawing_reproduces_the_endpoint_readback(self):
         import runpy
         from agentdft.intake import survey
@@ -130,7 +177,7 @@ class TransitionStatePilotExample(ProjectCase):
         named = {s['id']: s for s in table['states']}
         self.assertEqual(named['ts']['name'], 'chair TS')
         self.assertTrue(all(s['status'] == 'unresolved' and s['g'] is None for s in table['states']))
-        self.assertEqual(named[table['conventions']['reference_zero']]['origin'], 'user-described')
+        self.assertEqual(named[table['conventions']['reference_zero']]['origin'], 'user-drawn')
         self.assertTrue(all(row['delta_g'] is None for row in table['differences']))
         self.assertEqual(table['steps'][0]['status'], 'unresolved')
         self.assertIsNone(table['paths'][0]['highest_span'])
@@ -215,6 +262,7 @@ class PilotRehearsal(ProjectCase):
         self.assertEqual([jobs[j] for j in ENDS], ['waiting for reviewer checkpoint']*2)
         packet = command('review', 'packet', '--job', ENDS[0], '--job', ENDS[1])['packet']
         contents = Path(packet)
+        self.assertFalse((contents/'plan/sources').exists())
         self.assertEqual({p.name for p in (contents/'jobs').iterdir()}, {'guess','ts',*directions})
         self.assertEqual({p.name for p in (contents/'jobs/ts').iterdir()}, {'1','2'})
         self.assertIn('the IRC before the end minima', (contents/'REVIEW.md').read_text(encoding='utf-8'))
@@ -252,7 +300,7 @@ class PilotRehearsal(ProjectCase):
         self.assertEqual([round(ref[k],2) for k in ('irc_barrier_kcal','reaction_kcal','irc_reaction_kcal')],
                          [31.87,-17.26,-17.64])
         for file, sha in [('differences.csv','554b9a94594bd663cc6938ed110c4f686850715aecac4ccd1deac429b5f58dc8'),
-                          ('state-energies.csv','0e52654f875886548ac616ac21917a5a676553b7594893b92cfd8ba521a870f3')]:
+                          ('state-energies.csv','b7f62051237b827272876950412ac59ac2357119f63c41a1072ec86f5f291ecb')]:
             self.assertEqual(hashlib.sha256((results/file).read_bytes()).hexdigest(),sha)
         # Apply the pre-annotation fingerprint algorithm to the same attempt IDs and evidence.
         legacy = json.loads((results/'energy-table.json').read_bytes())
@@ -263,6 +311,7 @@ class PilotRehearsal(ProjectCase):
         self.assertEqual(review_digest(table),old_digest)
         command('report')
         packet = Path(command('review','packet','--table')['packet'])
+        self.assertFalse((packet/'plan/sources').exists())
         self.assertEqual(read_json(packet/'manifest.json')['review_digest'],old_digest)
         review = command('review-table', '--answer', 'agree', '--reason-file',
                 reason('table-review.txt', 'AGREE\nThe qualified shapes and the connected endpoints support the reported differences.'))

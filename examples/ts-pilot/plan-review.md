@@ -32,3 +32,13 @@ No structure, bond list, atom number, method or check changed after the review.
 - The method entry is revision 1. Only its wording about the quasi-harmonic value changed.
 
 No species, structure, job, route or check changed. This was not reviewed again.
+
+## Review by the configured reviewer, 29 November 2026
+
+Before the first unattended run the plan packet went to the reviewer program configured on the computer (`dft review packet --plan`, `dft review run`). It answered DISAGREE:
+
+- The product was labelled `user-drawn` in one place and "from the literature" in two others, the drawing was not in the packet, and the plan did not say who made the three-dimensional starting shapes.
+- It read the transition state's `reviewer_checkpoint: false` as "the IRC starts without a review". The IRC jobs carry the flag and do wait; the packet did not say what the flag means.
+- It noted that the plan gave no reason for the method.
+
+What changed: the stale labels were removed; the plan now lists its structure sources (drawing, atom mapping, read-back, preparation records), which a project carries and the plan packet shows; each species says who made its starting shapes; the plan gives the reason for the protocol; the packet's brief lists which jobs wait for a reviewer. No species, structure, job, route, check or number changed.

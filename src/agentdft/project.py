@@ -20,6 +20,29 @@ def select_protocol(entry, *, repository_pilot):
     raise ValueError('protocol is ineligible for this project')
 
 
+def _structure_sources(plan, folder):
+    names = plan.get('structure_sources', [])
+    if not isinstance(names, list) or len(names) > 64:
+        raise ValueError('structure_sources must be a list of at most 64 paths')
+    files = {}
+    seen = set()
+    for name in names:
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|json|md|mol|svg|xyz)', name):
+            raise ValueError(f'invalid structure source path: {name!r}')
+        path = folder/name
+        if path in seen:
+            raise ValueError('repeated structure source: ' + name)
+        seen.add(path)
+        try:
+            source = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            raise ValueError('missing or unreadable structure source: ' + name) from None
+        if not source.is_relative_to(folder) or not source.is_file():
+            raise ValueError('structure source must be a regular file inside the plan folder: ' + name)
+        files['plan/sources/' + name] = source
+    return files
+
+
 def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file_bytes=None, archive_raw=True, plan_path=None, replay_dir=None):
     root = Path(root).resolve()
     if root.exists():
@@ -85,6 +108,7 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         for folder in ('inputs', 'plan', 'runs', 'gates', 'reviews', 'results', 'archive'):
             (stage / folder).mkdir(parents=True)
         files = {'plan/plan.json': source, 'plan/protocol.json': proto_file, 'plan/recovery.json': DATA / 'references/recovery.json'}
+        files.update(_structure_sources(plan, source.parent))
         files['plan/energy.json'] = DATA / 'references/energy.json'
         if 'energy' in plan:
             for field in ('states_file', 'differences_file'):

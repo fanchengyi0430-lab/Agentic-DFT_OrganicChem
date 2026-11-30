@@ -40,6 +40,12 @@ def _inside(path, root):
     return path
 
 
+def _irc_partner(jobs, key):
+    irc = jobs[key]
+    return irc.get('partner') or next(k for k,j in jobs.items() if j['kind'] == 'irc' and
+        j['parent'] == irc['parent'] and j['input']['direction'] != irc['input']['direction'])
+
+
 def _ancestors(ctrl, db, jobs):
     sources = set()
     for job in jobs:
@@ -52,12 +58,27 @@ def _ancestors(ctrl, db, jobs):
             sources.add(parent)
             ancestor = ctrl.jobs[parent]
             if ancestor['kind'] == 'irc':
-                partner = ancestor.get('partner') or next(k for k,j in ctrl.jobs.items()
-                    if j['kind'] == 'irc' and j['parent'] == ancestor['parent'] and
-                    j['input']['direction'] != ancestor['input']['direction'])
-                sources.add(partner)
+                sources.add(_irc_partner(ctrl.jobs, parent))
             parent = ancestor.get('parent')
     return [key for key in ctrl.jobs if key in sources]
+
+
+def _checkpoint_lines(jobs):
+    groups = {}
+    for key, job in jobs.items():
+        if job.get('reviewer_checkpoint'):
+            parent = job.get('parent')
+            parents = (parent,) if parent else ()
+            if parent and jobs[parent]['kind'] == 'irc':
+                pair = (parent, _irc_partner(jobs, parent))
+                parents = tuple(k for k in jobs if k in pair)
+            groups.setdefault(parents, []).append(key)
+    lines = []
+    for parents, children in groups.items():
+        verb = ' waits' if len(children) == 1 else ' wait'
+        review = 'the review of ' + ', '.join(parents) if parents else 'a reviewer'
+        lines.append('- ' + ', '.join(children) + verb + ' for ' + review)
+    return lines or ['No job in this plan waits for a reviewer.']
 
 
 def _brief(ctrl, checkpoint, jobs, role, files, table=None):
@@ -80,6 +101,19 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None):
         prefix = '- **' + marker if marker else 'A packet:'
         paragraph = next(s for s in role.splitlines() if s.startswith(prefix))
         lines.extend(['## ' + title, '', '> ' + paragraph.removeprefix('- '), ''])
+    if checkpoint == 'plan':
+        plan = ctrl.plan
+        reason = "The lead's reason: " + plan['protocol_reason'] if 'protocol_reason' in plan else 'The plan gives no reason for this choice.'
+        lines.extend(['## Protocol', '', f"`{plan['protocol_id']}`, revision {plan['protocol_revision']}. {reason}", '',
+                      '## Reviewer checkpoints in this plan', '',
+                      "A job marked `reviewer_checkpoint` does not start until a reviewer's agreement has been recorded for it. "
+                      '`on_pass` names the jobs that a pass makes eligible; a marked job among them still waits for that agreement.', '',
+                      *_checkpoint_lines(plan.get('jobs', ctrl.jobs)), '',
+                      'The final energy table has its own review, and the report shows its status.', ''])
+        if any(f['path'].startswith('plan/sources/') for f in files):
+            lines.extend(['## What the user supplied', '',
+                          "The files under `plan/sources/` are what the user supplied and the tool's records of reading and preparing the structures. "
+                          "Compare the plan's species with them.", ''])
     if jobs:
         lines.extend(['Agreement releases ' + ', '.join(jobs) + '.', ''])
     if table and table['steps']:
@@ -121,6 +155,11 @@ def build_packet(ctrl, checkpoint, jobs=()):
             names.extend(ctrl.plan['energy'][k] for k in ('states_file', 'differences_file'))
         for name in names:
             copy('plan/'+name, 'plan/'+name)
+        if checkpoint == 'plan':
+            source_paths = {'plan/sources/'+name for name in ctrl.plan.get('structure_sources', [])}
+            source_paths.update(path for path, in db.execute("SELECT DISTINCT path FROM artifacts WHERE path GLOB 'plan/sources/*'"))
+            for path in sorted(source_paths):
+                copy(path, path)
         for row in db.execute("""SELECT DISTINCT path FROM artifacts WHERE role IN ('simulation-input','pilot-input')
                                  AND path GLOB 'plan/rules/*.json' ORDER BY path"""):
             copy(row[0], row[0])

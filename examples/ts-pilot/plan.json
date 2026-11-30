@@ -5,6 +5,7 @@
   "pilot": "claisen",
   "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
   "protocol_revision": 2,
+  "protocol_reason": "Allyl vinyl ether, the chair transition state and 4-pentenal are neutral, closed-shell, main-group species of 14 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is a level in common use for barriers of pericyclic reactions of organic molecules, and it is the level whose job inputs and checks this tool was built and tested with. The entry is a pilot entry: its accuracy for this barrier has not been validated here, and the report states the level beside every number.",
   "temperature_k": 298.15,
   "pressure_atm": 1,
   "cap_core_hours": 100,
@@ -24,7 +25,7 @@
       "role": "reactant",
       "origin": "user-drawn",
       "contributor": "user",
-      "source": "Drawn in claisen.cdxml, fragment 10. The drawing stands in for the one a chemist would bring.",
+      "source": "Drawn in claisen.cdxml, fragment 10. The drawing stands in for the one a chemist would bring. The three-dimensional starting shapes ave_c1.xyz and ave_c2.xyz are the lead agent's: force-field (MMFF94) shapes made with dft structures prepare and recorded in prepared/ave/preparation.json. They are starting points, not results.",
       "charge": 0,
       "multiplicity": 1,
       "atoms": [
@@ -107,7 +108,7 @@
       "role": "transition state",
       "origin": "literature",
       "contributor": "agent",
-      "source": "Chair-like [3,3] transition structure: Vance, Rondan, Houk, Jensen, Borden, Komornicki and Wimmer, J. Am. Chem. Soc. 1988, 110, 2314. The starting distances are the agent's.",
+      "source": "Chair-like [3,3] transition structure: Vance, Rondan, Houk, Jensen, Borden, Komornicki and Wimmer, J. Am. Chem. Soc. 1988, 110, 2314. The starting geometry ts_guess.xyz, with its two held distances, is the lead agent's: made by build_ts_guess.py and recorded in ts_guess.json.",
       "charge": 0,
       "multiplicity": 1,
       "atoms": [
@@ -190,7 +191,7 @@
       "role": "product",
       "origin": "user-drawn",
       "contributor": "user",
-      "source": "Drawn in claisen.cdxml, fragment 40. The drawing stands in for the one a chemist would bring.",
+      "source": "Drawn in claisen.cdxml, fragment 40. The drawing stands in for the one a chemist would bring. The three-dimensional starting shapes pent_c1.xyz, pent_c2.xyz and pent_c3.xyz are the lead agent's: force-field (MMFF94) shapes made with dft structures prepare and recorded in prepared/pent/preparation.json. They are starting points, not results.",
       "charge": 0,
       "multiplicity": 1,
       "atoms": [
@@ -265,9 +266,20 @@
       ],
       "stereo": [],
       "linear": false,
-      "expected_symmetry_number": 1,
-      "inferred_from_literature": true
+      "expected_symmetry_number": 1
     }
+  ],
+  "structure_sources": [
+    "claisen.cdxml",
+    "structures.json",
+    "readback/readback.md",
+    "readback/ave/facts.json",
+    "readback/pent/facts.json",
+    "readback/ave/readback.svg",
+    "readback/pent/readback.svg",
+    "prepared/ave/preparation.json",
+    "prepared/pent/preparation.json",
+    "ts_guess.json"
   ],
   "states": [
     {

@@ -1,5 +1,7 @@
 import json
+import os
 import shutil
+from pathlib import Path
 from unittest.mock import patch
 
 from agentdft.codes.gaussian16.inputs import route_for
@@ -26,6 +28,37 @@ class PlanExecutionTests(ProjectCase):
             (folder / (name + '.log')).write_bytes(data)
         initialize(self.root, plan_path=path, replay_dir=folder)
         return Controller(self.root)
+
+    def test_invalid_structure_sources_refused_at_init(self):
+        folder = self.root.parent/'plan'
+        folder.mkdir()
+        (folder/'drawing.mol').touch()
+        (folder/'directory.json').mkdir()
+        (self.root.parent/'outside.json').touch()
+        if os.name == 'nt':
+            from _winapi import CreateJunction
+            CreateJunction(str(self.root.parent), str(folder/'linked'))
+        else:
+            (folder/'linked').symlink_to(self.root.parent, target_is_directory=True)
+        plan = self.plan()
+        for names, error in [(['absent.xyz'], 'missing'), (['drawing.mol']*2, 'repeated'),
+                             (['one/two/three/a.md'], 'invalid'), (['a.log'], 'invalid'), (['../outside.json'], 'invalid'),
+                             (['linked/outside.json'], 'inside the plan folder'), (['directory.json'], 'regular file'),
+                             ([1], 'invalid'), ('drawing.mol', 'must be a list'), (['a.md']*65, 'at most 64')]:
+            with self.subTest(names=names):
+                path = folder/'plan.json'
+                path.write_text(json.dumps(dict(plan, structure_sources=names)), encoding='utf8')
+                with self.assertRaisesRegex(ValueError, error):
+                    initialize(self.root, plan_path=path)
+                self.assertFalse(self.root.exists())
+
+    def test_plan_brief_without_checkpoints_reason_or_sources(self):
+        self.start()
+        folder = Path(self.command('review', 'packet', '--plan')['packet'])
+        brief = (folder/'REVIEW.md').read_text(encoding='utf8')
+        self.assertIn('The plan gives no reason for this choice.', brief)
+        self.assertIn('\n\nNo job in this plan waits for a reviewer.\n\n', brief)
+        self.assertNotIn('## What the user supplied', brief)
 
     def test_mismatched_revision_and_absent_stability_route_refused(self):
         plan = self.plan()
