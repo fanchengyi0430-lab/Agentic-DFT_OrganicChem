@@ -90,6 +90,8 @@ class PathwayTests(PathwayCase):
         jobs['b'].update(parent='left', input=dict(type='irc_end',side='product'))
         for job,attempt,values in [('a',1,b'-80 -20 30'),('a',2,b'-50 20 30'),('b',1,b'-120 20 30')]:
             logs[f'{job}.{attempt}'] = logs[job].replace(b'Frequencies -- 120 20 30', b'Frequencies -- '+values)
+        opt, freq = logs['b.1'].split(f.NORMAL.encode(), 1)  # the saddle point at the path's end also misses the recheck
+        logs['b.1'] = opt + f.NORMAL.encode() + freq.replace(b'0.000060 YES', b'0.000060 NO')
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmade-up\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
         reason, recipe = (self.root.parent/name for name in ('reason.txt','recovery.json'))
         recipe.write_text('{"recipe": "follow_imaginary"}')
@@ -110,7 +112,7 @@ class PathwayTests(PathwayCase):
         def check(attempt):
             return read_json(self.root/'gates'/(attempt+'.json'))
         first = check(held)
-        self.assertEqual((first['disposition'],first['reasons']), ('HOLD',['imaginary_frequency']))
+        self.assertEqual((first['disposition'],sorted(first['reasons'])), ('HOLD',['freq_recheck','imaginary_frequency']))
         self.assertEqual(first['measurements']['geometry_source']['attempt'], right['attempt'])
         decide(self.lead, held, 'Follow 120i at the product end of the reaction path.')
         self.assertTrue(self.lead('cluster','submit','--job','b')['request'])

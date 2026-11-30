@@ -124,7 +124,7 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | Gaussian 16 reader, geometry extraction and mode displacement | ported and tested offline with native logs and synthetic evidence |
 | Slurm renderer | job script guards, Gaussian 16 C.01 start-up, scratch creation and removal, and completion marker on one real Slurm site |
 | Minimum gate, revision 2 | ported and tested offline against recorded verdicts and the ethylene rehearsal. Passed thirteen real minima on one site, two of them optimised from IRC ends |
-| Site comparison, lead decisions and bounded retries | implemented, tested offline. Recovery table revision 3 adds a lead-selected repair for a minimum that ends at a saddle point (tested offline only) |
+| Site comparison, lead decisions and bounded retries | implemented, tested offline. Recovery table revisions 3 and 4 add a lead-selected repair for a minimum that ends at a saddle point (tested offline only) |
 | Single-point gate, revision 1 | ported and tested offline, including rotation and printed-coordinate differences. Passed fourteen real single points on one site, by coordinates and by parent checkpoint |
 | Constrained gate, revision 3, and same-minimum gate, revision 1 | ported and tested offline against recorded frozen-distance guesses and endpoint identities. The constrained gate passed the same real frozen-distance guess in two runs |
 | Stereo descriptors, revision 1, geometry windows and log consistency | tested offline with synthetic structures, fitted ring planes and native log evidence |

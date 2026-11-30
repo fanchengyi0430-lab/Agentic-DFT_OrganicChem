@@ -48,8 +48,9 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply('incomplete',resources=dict(limit_minutes=21))
 
-    def follow(self, *, kind='min', disposition='HOLD', reasons=None, bonds=True, history=(), **extra):
-        checks = [dict(check='imaginary frequencies',ok=False,value=[-120]),
+    def follow(self, *, kind='min', disposition='HOLD', reasons=None, bonds=True, history=(), recheck=True, imaginary=True, **extra):
+        checks = [dict(check='imaginary frequencies',ok=not imaginary,value=[-120] if imaginary else []),
+                  dict(check='frequency geometry convergence',ok=recheck),
                   dict(check='intended bonds and nonbonded contacts',ok=bonds)]
         verdict = dict(disposition=disposition, reasons=['imaginary_frequency'] if reasons is None else reasons, checks=checks)
         route = '# HF/test Opt=Tight Freq'
@@ -67,13 +68,26 @@ class RecoveryTests(unittest.TestCase):
                 self.assertAlmostEqual(measured, expected)
 
     def test_follow_imaginary_refusals(self):
-        refused = '^follow_imaginary requires a minimum held only for an imaginary frequency$'
+        refused = '^follow_imaginary requires a minimum held for an imaginary frequency with every other check passed '
         for case in [dict(kind='ts'), dict(reasons=['imaginary_frequency','connectivity_mismatch']),
                      dict(bonds=False), dict(disposition='RETRY'), dict(resources={}), dict(step=1), dict(source_attempt='old')]:
             with self.subTest(case=case), self.assertRaisesRegex(ValueError, refused):
                 self.follow(**case)
         with self.assertRaisesRegex(ValueError, '^follow_imaginary already used twice for this job$'):
             self.follow(history=['follow_imaginary']*2)
+        missed = dict(reasons=['freq_recheck','imaginary_frequency'], recheck=False)
+        self.assertEqual(self.follow(**missed)[0], '# HF/test Opt=Tight Freq')
+        for case in [dict(reasons=['freq_recheck'], recheck=False, imaginary=False), dict(missed, bonds=False),
+                     dict(reasons=['freq_recheck','imaginary_frequency','connectivity_mismatch'], recheck=False),
+                     dict(missed, recheck=True, imaginary=False)]:
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, refused):
+                self.follow(**case)
+        recipe = self.table['recipes']['follow_imaginary']
+        tolerated = {key: recipe.pop(key) for key in ('tolerated_reasons','tolerated_checks')}
+        with self.assertRaisesRegex(ValueError, refused):
+            self.follow(**missed)
+        self.assertEqual(self.follow()[0], '# HF/test Opt=Tight Freq')
+        recipe.update(tolerated)
         self.table['recipes']['follow_imaginary']['lead_selected'] = False
         with self.assertRaisesRegex(ValueError, refused):
             self.follow()

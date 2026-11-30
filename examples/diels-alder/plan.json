@@ -1036,7 +1036,7 @@
       "on_pass": [
         "cplx_irc_sp"
       ],
-      "max_attempts": 5,
+      "max_attempts": 8,
       "reviewer_checkpoint": true,
       "resources": {
         "nodes": 1,

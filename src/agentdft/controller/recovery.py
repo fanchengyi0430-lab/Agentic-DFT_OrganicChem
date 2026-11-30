@@ -87,10 +87,14 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
     if code == 'follow_imaginary':
         if table['revision'] < 3 or not recipe:
             raise ValueError('follow_imaginary requires recovery table revision 3')
+        failed = {c['check'] for c in verdict.get('checks', []) if not c['ok']}
         if not (decision == {'recipe': code} and recipe.get('lead_selected') and job['kind'] in recipe.get('kinds', [])
-                and verdict['disposition'] == 'HOLD' and verdict['reasons'] == recipe.get('after_hold_reasons') == ['imaginary_frequency']
-                and [c['check'] for c in verdict.get('checks', []) if not c['ok']] == ['imaginary frequencies']):
-            raise ValueError('follow_imaginary requires a minimum held only for an imaginary frequency')
+                and verdict['disposition'] == 'HOLD' and recipe.get('after_hold_reasons') == ['imaginary_frequency']
+                and 'imaginary_frequency' in verdict['reasons'] and 'imaginary frequencies' in failed
+                and set(verdict['reasons']) <= {'imaginary_frequency', *recipe.get('tolerated_reasons', [])}
+                and failed <= {'imaginary frequencies', *recipe.get('tolerated_checks', [])}):
+            raise ValueError('follow_imaginary requires a minimum held for an imaginary frequency with every other check passed '
+                             '(a missed convergence recheck is tolerated from recovery table revision 4)')
         if history.count(code) >= recipe['max_uses']:
             raise ValueError('follow_imaginary already used twice for this job')
     elif verdict['disposition'] == 'HOLD':

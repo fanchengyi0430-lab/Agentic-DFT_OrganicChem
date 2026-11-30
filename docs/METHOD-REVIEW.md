@@ -139,7 +139,7 @@ File: `references/recovery.json`. A job gets at most three attempts unless the p
 | SCF did not converge | `SCF=(Tight,XQC,MaxCycle=512)` |
 | Convergence lost at the frequency geometry | restart from the last geometry |
 | Small imaginary mode | displace 0.1 Å along the mode |
-| A minimum that ends at a saddle point (imaginary mode of 50 cm⁻¹ or more, bonds as intended) | after a look by the lead agent: move the atoms 0.25 Å along the mode and optimise again, at most twice per job |
+| A minimum that ends at a saddle point (imaginary mode of 50 cm⁻¹ or more, bonds as intended; a missed convergence recheck at that point is tolerated) | after a look by the lead agent: move the atoms 0.25 Å along the mode and optimise again, at most twice per job |
 | Oscillating optimization | restart from the lowest-energy step with `RecalcFC=20` |
 | Transition-state search stopped for the wrong number of negative eigenvalues | restart from a step the agent names with `MaxStep=10`, then with `NoEigenTest` and `MaxStep=10` |
 | Reaction path stopped early | one direction per job, then `StepSize=5` and 40 points |

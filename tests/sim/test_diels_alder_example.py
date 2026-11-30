@@ -40,7 +40,7 @@ class DielsAlderExample(ProjectCase):
         self.assertEqual(first,['but_c1','eth','chx_c1','guess'])
         self.assertEqual(len(self.ctrl.jobs),15)
         self.assertEqual({k:j['max_attempts'] for k,j in self.ctrl.jobs.items() if j['max_attempts'] != 3},
-                         dict(cplx_irc_min=5,chx_irc_min=5))
+                         dict(cplx_irc_min=8,chx_irc_min=5))
         self.assertEqual(self.plan['steps'][0]['guides'][2],
                          'Both ends of the reaction path keep the mirror plane of the transition state and are expected to '
                          'optimise first to saddle points for other motions (a boat-shaped cyclohexene; a planar s-cis '
