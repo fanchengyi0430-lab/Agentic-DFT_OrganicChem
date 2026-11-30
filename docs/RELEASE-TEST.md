@@ -1,6 +1,6 @@
 # Release test
 
-**Revision 2** (29 November 2026: both reactions of release 1 are named; the rehearsal covers every checkpoint, the plan review included; the pass condition counts the job checkpoints of the plan; an updated clone and a commit that differs between the two reactions are recorded as deviations). Written by Claude. Part 1 of release 1 was carried out on 29 November 2026: [record](releases/2026-11-29-release-1.md).
+**Revision 3** (29 November 2026: both reactions of release 1 are named; the rehearsal covers every checkpoint, the plan review included; the pass condition counts the job checkpoints of the plan; an updated clone and a commit that differs between the two reactions are recorded as deviations; 30 November 2026: watcher installation and removal). Written by Claude. Part 1 of release 1 was carried out on 29 November 2026: [record](releases/2026-11-29-release-1.md).
 
 A release is done when the textbook reactions of its class run on the example site from a fresh clone, from a ChemDraw drawing to the report and energy diagram, with no manual help after the plan is approved (specification R-31, §16, §17). For release 1 the reactions are the Claisen rearrangement in [`examples/ts-pilot/`](../examples/ts-pilot/README.md) and, after it has passed, the Diels–Alder reaction of butadiene with ethylene in [`examples/diels-alder/`](../examples/diels-alder/README.md). Each runs by this procedure as its own project with its own approval. This page is the procedure and the pass conditions. Commands are shown for Windows; `dft.cmd` is the launcher in the clone, and `EXAMPLE` stands for the example's folder and `DRAWING` for its drawing.
 
@@ -29,10 +29,7 @@ After the user's approval line is recorded, the run fails the test if anyone edi
 ## Start
 
 9. **Sign-in.** The user runs `dft.cmd session open --site SITE` in their own terminal and leaves it open. Then `dft.cmd cluster preflight --site SITE`.
-10. **Watcher.** Generate the definition with the user's choice of running limit:
-    `dft.cmd watch definitions --project PROJECT --output FOLDER --executable CLONE\.venv\Scripts\python.exe --prefix=-B --prefix CLONE\dft --wake --max-running N`.
-    The user registers it: `schtasks /Create /TN agentdft-watch-NAME /XML FOLDER\watch-task.xml`. It ticks every minute from registration (`PROJECT\watch\tick.log`).
-    On Apple silicon, generate the definition with `./dft watch definitions --project PROJECT --output FOLDER --executable /absolute/checkout/dft --wake --max-running N`. From FOLDER, register it with `launchctl bootstrap gui/$(id -u) watch-agent.plist` (not yet run on a Mac).
+10. **Watcher.** Run `dft watch install --project PROJECT --wake --max-running N` with the user's choice of running limit. On Windows use `dft.cmd`, and on Apple silicon use `./dft`. The watcher ticks every minute and records the result in `PROJECT/watch/tick.log`. If registration fails, run the exact command printed in the user's terminal. Its Windows form is `schtasks /Create /TN TASK /XML "PROJECT\watch\watch-task.xml"`. On macOS it is `launchctl bootstrap gui/UID "PLIST"`. The tool fills in the project-specific task name, UID and paths.
 11. **First jobs.** In the attended session, submit the ready jobs up to the running limit with `dft.cmd cluster submit --project PROJECT --job JOB`. Then close the chat. From here the watcher and the woken lead carry the run.
 
 ## While it runs
@@ -57,4 +54,4 @@ Both reactions of a release should run at one commit. If they ran at different c
 
 ## Afterwards
 
-The user removes the scheduled task (`schtasks /Delete /TN agentdft-watch-NAME /F`) and closes the sign-in. On macOS, run `launchctl bootout gui/$(id -u) watch-agent.plist` from FOLDER (not yet run on a Mac). The project folder is kept as evidence.
+The user runs `dft watch uninstall --project PROJECT` and closes the sign-in. If removal fails, use the printed fallback in the user's terminal. Its Windows form is `schtasks /Delete /TN TASK /F`. On macOS the tool prints `launchctl bootout gui/UID/TASK` with the command to remove the copied property list. The project folder is kept as evidence.

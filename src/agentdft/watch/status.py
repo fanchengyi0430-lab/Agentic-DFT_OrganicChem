@@ -1,0 +1,124 @@
+"""Read tick history and publish reviewed results during an idle lead lease."""
+from datetime import datetime, timezone
+import json
+import sys
+
+from ..energy.diagram import review_digest
+from ..energy.pathway import project_table, review_line
+from ..io import digest, read_json
+from .registration import command_line
+
+
+def removal(ctrl, platform=None):
+    path = command_line([str(ctrl.root)],platform or sys.platform)
+    return 'This project is finished. Remove the watcher with: dft watch uninstall --project '+path
+
+
+def _published(ctrl, db, table):
+    report = ctrl.root/'results/report.md'
+    if not report.is_file():
+        return False
+    fingerprint = review_digest(table)
+    data = report.read_bytes()
+    report_hash = digest(data)
+    artifact = db.execute("SELECT id FROM artifacts WHERE path='results/report.md' AND role='publication' AND sha256=?",
+                          (report_hash,)).fetchone()
+    if not artifact:
+        return False
+    receipt = ctrl.root/'watch/report.json'
+    try:
+        if receipt.is_file():
+            return read_json(receipt)==dict(table=fingerprint,review=table['review'],report=report_hash)
+        # Older reports lack a receipt. Recover their archived table from the publication sequence.
+        row = db.execute("SELECT location FROM artifacts WHERE path='results/energy-table.json' AND id<? ORDER BY id DESC LIMIT 1",
+                         (artifact[0],)).fetchone()
+        if not row or review_line(table).encode() not in data:
+            return False
+        archived = read_json(ctrl.root/row[0])
+        if ctrl.plan.get('pilot')=='ethylene' and 'mode' in archived:
+            evidence = archived['states'][0]['evidence']
+            current = table['states'][0]['evidence']
+            return all(current.get(k,{}).get('verdict_sha256')==evidence[v]['verdict_sha256']
+                       for k,v in [('frequency','minimum'),('single_point','single_point')])
+        return review_digest(archived)==fingerprint
+    except (OSError,ValueError,KeyError,IndexError):
+        return False
+
+
+def _settled(ctrl,db):
+    if db.execute('SELECT 1 FROM attempts WHERE spent IS NULL OR collected=0').fetchone():
+        return False
+    from ..controller.questions import questions
+    from ..graph import dependents, readiness
+    from ..search import allowances, closures
+    records = ctrl._records(db)
+    ladders = allowances(ctrl,db)
+    closed, _ = closures(ctrl,ladders,questions(ctrl,db))
+    settled = set(closed)
+    for key,job in ctrl.jobs.items():
+        state = readiness(ctrl.jobs,key,records,set(),0,0)
+        if state=='passed':
+            settled.add(key)
+        elif state in ('closed','skipped') or ('rung' in job and ladders[job['step']][job['rung']-1]['state'] in ('left','not needed')):
+            settled.update(dependents(ctrl.jobs,[key]))
+    return settled==ctrl.jobs.keys()
+
+
+def publication(ctrl, db, tick_result=None):
+    if 'energy' not in ctrl.plan and ctrl.plan.get('pilot')!='ethylene':
+        return False
+    reviewed = db.execute("SELECT 1 FROM decisions WHERE actor='reviewer' AND question='Energy table' LIMIT 1").fetchone()
+    if not reviewed and not (ctrl.root/'results/report.md').is_file():
+        return False
+    table = project_table(ctrl,db)
+    current = _published(ctrl,db,table)
+    if tick_result is not None and not current and table['review'].startswith('energy table reviewed by a fresh reviewer:'):
+        active = db.execute('SELECT 1 FROM events WHERE launched=1 AND acknowledged=0 AND expires>?',(ctrl.transport.now,)).fetchone()
+        if not active:
+            from ..report import write, project_diagram
+            project_diagram(ctrl,None,db=db,table=table)
+            write(ctrl,db=db)
+            tick_result['published'] = dict(table_sha256=review_digest(table),review=table['review'])
+            current = True
+    return current and _settled(ctrl,db)
+
+
+def tick_completion(ctrl,result):
+    with ctrl.ledger.transaction() as db:
+        if publication(ctrl,db,result) and not db.execute("SELECT 1 FROM events WHERE state='finished'").fetchone():
+            result['notice'] = removal(ctrl)
+            db.execute("INSERT INTO events(state) VALUES('finished')")
+
+
+def history(root):
+    last = observed = None
+    path = root/'watch/tick.log'
+    if path.is_file():
+        with path.open(encoding='utf8') as stream:
+            for line in stream:
+                if not line.endswith('\n'):
+                    continue
+                last = json.loads(line)
+                if last.get('last_observation') is not None:
+                    observed = last['last_observation']
+                elif 'last_observation' not in last and last.get('observations') and not last.get('error'):
+                    observed = dict(time=last['time'],result={'observations':last['observations']})
+    return last,observed
+
+
+def status(ctrl, registration, *, platform=None):
+    last, observed = history(ctrl.root)
+    with ctrl.ledger.reading() as db:
+        running = db.execute("SELECT count(*) FROM attempts WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED')").fetchone()[0]
+        waiting = db.execute("SELECT count(*) FROM requests WHERE state IN ('pending','launched')").fetchone()[0]
+        finished = publication(ctrl,db)
+    advice = None
+    if registration['registered'] is True:
+        if finished:
+            advice = removal(ctrl,platform)
+        elif last and (datetime.now(timezone.utc)-datetime.fromisoformat(last['time'])).total_seconds()>180:
+            advice = f"The watcher is registered but has not run since {last['time']}. The computer may have been asleep or the user signed out."
+    elif registration['registered'] is False and not finished:
+        advice = 'The watcher is not registered; nothing will be collected or submitted until it is, or until an attended session runs dft resume.'
+    return dict(**registration,last_tick=last,last_successful_observation=observed,jobs_running=running,
+                requests_waiting=waiting,finished=finished,advice=advice)

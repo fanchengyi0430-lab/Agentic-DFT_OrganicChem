@@ -11,6 +11,7 @@ from ..controller import Controller, TERMINAL, WATCHER_ONLY
 from ..io import DATA, encoded, publish
 from ..ledger.locking import writer
 from .requests import launch_reviews, submissions
+from .status import history, removal, tick_completion
 
 LEASE_SECONDS = 120
 
@@ -30,7 +31,8 @@ def queued(ctrl):
                 e.question,e.state AS event_kind,e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
                 LEFT JOIN verdict_refs v ON v.attempt=a.id LEFT JOIN comparison_refs c ON c.attempt=a.id
                 LEFT JOIN requests r ON r.id=e.request WHERE e.acknowledged=0 ORDER BY e.id""")
-        return [_question_event(r) if r['question'] else _request_event(r) if r['request'] else
+        return [dict(event_id=r['event_id'],notice=removal(ctrl)) if r['event_kind']=='finished' else
+                _question_event(r) if r['question'] else _request_event(r) if r['request'] else
                 {k:r[k] for k in ('event_id','attempt','state','collected','disposition','comparison')}
                 for r in rows]
 
@@ -73,6 +75,7 @@ def _packet(ctrl, launching):
         ids = [r['event_id'] for r in rows]
         requests = [_request_event(r) for r in rows if r['request']]
         questions = [_question_event(r) for r in rows if r['question']]
+        notices = [dict(event_id=r['event_id'],message=removal(ctrl)) for r in rows if r['event_kind']=='finished']
         rows = [r for r in rows if r['attempt']]
         packet = dict(schema=1, project_id=ctrl.project, event_ids=ids, sequence=max(ids),
                       attempt_ids=[r['attempt'] for r in rows], scheduler_states=[r['state'] for r in rows],
@@ -83,7 +86,9 @@ def _packet(ctrl, launching):
                                       (r['comparison'] == 'HOLD' and not r['decision'])],
                       budget_remaining=ctrl.ledger.budget(db)['remaining'], resume_command=['dft', 'resume', '--project', '.'],
                       claim_token=token)
-        if requests or questions:
+        if notices:
+            packet['notices'] = notices
+        if requests or questions or notices:
             packet['job_event_ids'] = [r['event_id'] for r in rows]
         if requests:
             packet['request_events'] = requests
@@ -110,7 +115,7 @@ def acknowledge(ctrl, ids, token, handoff):
                 continue
             if row['expires'] <= ctrl.transport.now:
                 raise ValueError('expired event claim')
-            scope = f"question-{i}" if row['question'] else row['attempt'] or f"request-{row['request']}"
+            scope = f"question-{i}" if row['question'] else row['attempt'] or (f"request-{row['request']}" if row['request'] else ctrl.project)
             ctrl.ledger.decision(db, 'lead', 'Accept event handoff', [i, scope], 'acknowledge',
                                  handoff, scope, 'resume from this handoff')
             if row['updated']:
@@ -126,12 +131,20 @@ def _log(root, result):
     line = dict(time=datetime.now(timezone.utc).isoformat(), busy=result['busy'], observations=len(result['observations']),
                 submissions=len(result['advanced']), review_launches=len(result['review_launches']), wake=result.get('wake', 'none'))
     error = result.get('error') or next((o['escalation'] for o in result['observations'] if 'escalation' in o), None)
+    observed = next((o for o in reversed(result['observations']) if not o.get('escalation') and
+                     o.get('state')!='ACCESS_REQUIRED' and 'deferred' not in o),None)
+    if result['observations']:
+        line['last_observation'] = dict(time=line['time'],result=observed) if observed else None
+    line.update({k:result[k] for k in ('notice','published') if k in result})
     if error:
         line['error'] = str(error)[:4000]
     data = (json.dumps(line)+'\n').encode()
     path = folder/'tick.log'
     with writer(folder, wait=True, filename='.log.lock'):
         if path.exists() and path.stat().st_size + len(data) >= 1_000_000:
+            if not observed and (prior := history(root)[1]):
+                line['last_observation'] = prior
+                data = (json.dumps(line)+'\n').encode()
             with path.open('rb') as stream:
                 stream.seek(-500_000, 2)
                 stream.readline()
@@ -247,6 +260,8 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                     advanced.append(submission)
     if access_failed() and not ids and not needs_access:
         publish(probe, encoded(ctrl.transport.now))
+    if not inbox:
+        tick_completion(ctrl,result)
     result.update(events=queued(ctrl), budget=ctrl.budget())
     with ctrl.ledger.transaction() as db:
         result.update(ctrl.access_notice(db))

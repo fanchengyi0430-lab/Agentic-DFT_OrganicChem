@@ -1,4 +1,5 @@
 """Job dependencies and readiness, evaluated from the approved plan and ledger evidence."""
+from contextlib import contextmanager
 import re
 from pathlib import Path
 
@@ -14,7 +15,7 @@ def pilot_jobs(plan):
                                  input=dict(type='parent'), on_pass=[], watch_submit=False)}
 
 
-def _check_competitions(plan, steps):
+def _check_competitions(plan, steps, reject):
     from ..energy.pathway import inventory
     species = {s['id']:s for s in plan['species']}
     states = {}
@@ -23,26 +24,42 @@ def _check_competitions(plan, steps):
         for term in [*state['terms'], *state.get('spectators', [])]:
             s = species.get(term['species_id'])
             if s is None:
-                raise ValueError('unknown species in ' + state['id'])
+                reject(state['id'],'unknown species in ' + state['id'])
+                continue
             atoms.extend(s['atoms'] * term['coefficient'])
             charge += s['charge'] * term['coefficient']
         states[state['id']] = dict(atoms=atoms, charge=charge)
-    for competition in plan['energy']['competitions']:
+    for i,competition in enumerate(plan['energy']['competitions']):
+        place = '/energy/competitions/'+str(i)
         reference, branches = competition['reference'], competition['branches']
         common = inventory(states, reference)
         if common is None:
-            raise ValueError('unknown competition reference: ' + reference)
+            reject(place, 'unknown competition reference: ' + reference)
         if len(branches) < 2 or any(len({b[k] for b in branches}) != len(branches) for k in ('label','ts','step')):
-            raise ValueError('a competition needs at least two distinct labelled branches')
+            reject(place, 'a competition needs at least two distinct labelled branches')
         for b in branches:
             step = steps.get(b['step'])
             if not step or step.get('reactant') != reference or step.get('ts') != b['ts']:
-                raise ValueError('competition branch disagrees with its step: ' + b['label'])
+                reject(place, 'competition branch disagrees with its step: ' + b['label'])
             if inventory(states, b['ts']) != common:
-                raise ValueError('unknown or unbalanced competition transition state: ' + b['ts'])
+                reject(place, 'unknown or unbalanced competition transition state: ' + b['ts'])
 
 
-def compile_graph(plan):
+def compile_graph(plan, error=None):
+    def reject(place, message):
+        if error is None:
+            raise ValueError(message)
+        error(place,message)
+
+    @contextmanager
+    def at(place):
+        try:
+            yield
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            if error is None:
+                raise
+            error(place, str(exc))
+
     jobs = plan.get('jobs')
     if jobs is None and plan.get('pilot') == 'ethylene':
         jobs = pilot_jobs(plan)
@@ -53,88 +70,96 @@ def compile_graph(plan):
     tracked = {job.get('step') for job in jobs.values() if 'rung' in job}
     competitions = plan.get('energy', {}).get('competitions')
     if (tracked or competitions) and len(steps) != len(plan.get('steps', [])):
-        raise ValueError('duplicate elementary step')
+        reject('/steps','duplicate elementary step')
     if competitions:
-        _check_competitions(plan, steps)
-    deps = {}
+        with at('/energy/competitions'):
+            _check_competitions(plan, steps, reject)
+    deps = {key:set() for key in jobs}
     for key, job in jobs.items():
-        if not ID.fullmatch(key) or job['kind'] not in GATES or job['species'] not in species:
-            raise ValueError('invalid job id, kind or species')
-        for flag in ('watch_submit', 'reviewer_checkpoint', 'preauthorized_endpoint'):
-            if flag in job and type(job[flag]) != bool:
-                raise ValueError('job permission flags must be booleans')
-        successors = job.get('on_pass', [])
-        if not isinstance(successors, list) or any(not isinstance(k, str) for k in successors):
-            raise ValueError('successors must be a list of job IDs')
-        if 'force_constants' in job['input'] and type(job['input']['force_constants']) != bool:
-            raise ValueError('checkpoint force_constants must be a boolean')
-        if 'step' in job and job['step'] not in steps:
-            raise ValueError('unknown elementary step')
-        if 'rung' in job or (job.get('step') in tracked and job['kind'] in ('constrained','constrained_freq','scan','ts')):
-            rungs = steps.get(job.get('step'), {}).get('rungs', [])
-            number = job.get('rung')
-            if type(number) != int or not 1 <= number <= len(rungs):
-                raise ValueError('each search job of a tracked step needs a rung in its planned range')
-            if any(type(r.get(k)) != int or r[k] < 1 for r in rungs for k in ('attempt_limit','core_seconds')):
-                raise ValueError('each search rung needs positive integer attempt and core-second allowances')
-        parent = job.get('parent')
-        source = job['input']['type']
-        if source not in ('file', 'parent', 'checkpoint', 'irc_end', 'scan_point'):
-            raise ValueError('unknown geometry source')
-        if source == 'file':
-            filename = job['input']['file']
-            if not ID.fullmatch(Path(filename).stem) or not re.fullmatch(r'[\w.-]+\.xyz', filename, re.ASCII):
-                raise ValueError('expected a local XYZ filename')
-        elif parent not in jobs:
-            raise ValueError('input requires a parent job')
-        if job['kind'] == 'sp' and not parent:
-            raise ValueError('single point needs its reference geometry parent')
-        if source == 'checkpoint' and job['kind'] not in ('irc','sp','stability'):
-            raise ValueError('checkpoint source requires IRC, stability or single point')
-        if job['kind'] == 'stability' and (source != 'checkpoint' or jobs[parent]['kind'] not in ('min','ts')):
-            raise ValueError('stability requires a minimum or TS checkpoint')
-        if job['kind'] == 'irc' and (source != 'checkpoint' or jobs[parent]['kind'] != 'ts'
-                                     or job['input'].get('direction') not in ('Forward','Reverse')):
-            raise ValueError('IRC needs a TS checkpoint and a direction')
-        if job['kind'] == 'ts' and jobs.get(parent, {}).get('kind') == 'scan' and source != 'scan_point':
-            raise ValueError('a scan successor requires a lead-selected point')
-        if source == 'scan_point' and (job['kind'] != 'ts' or jobs[parent]['kind'] != 'scan'):
-            raise ValueError('a selected scan point supplies a transition-state search')
-        if job['kind'] == 'scan':
-            from ..codes.gaussian16.scan import scan_line
-            scan_line(job['scan'], len(next(s['atoms'] for s in plan['species'] if s['id'] == job['species'])))
-        if source == 'irc_end' and (jobs[parent]['kind'] != 'irc' or job['input'].get('side') not in ('reactant','product')):
-            raise ValueError('endpoint needs a qualified IRC side')
-        if job.get('preauthorized_endpoint') and (source != 'irc_end' or job['kind'] != 'min'):
-            raise ValueError('endpoint authorization applies to an endpoint minimum')
-        limit = job.get('max_attempts', 3)
-        if type(limit) != int or limit < 1:
-            raise ValueError('invalid attempt limit')
-        deps[key] = set([parent] if parent else [])
-        if 'same_as' in job:
-            reference = job['same_as']
-            if job['kind'] != 'min' or jobs.get(reference, {}).get('kind') != 'min':
-                raise ValueError('endpoint identity requires two minimum jobs')
-            deps[key].add(reference)
-        condition = job.get('run_if')
-        if condition:
-            if set(condition) != {'job','key','equals'}:
-                raise ValueError('invalid run-if condition')
-            deps[key].add(condition['job'])
+        with at(key):
+            if not ID.fullmatch(key) or job['kind'] not in GATES or job['species'] not in species:
+                reject(key, 'invalid job id, kind or species')
+            for flag in ('watch_submit', 'reviewer_checkpoint', 'preauthorized_endpoint'):
+                if flag in job and type(job[flag]) != bool:
+                    reject(key, 'job permission flags must be booleans')
+            successors = job.get('on_pass', [])
+            if not isinstance(successors, list) or any(not isinstance(k, str) for k in successors):
+                reject(key, 'successors must be a list of job IDs')
+            if 'force_constants' in job['input'] and type(job['input']['force_constants']) != bool:
+                reject(key, 'checkpoint force_constants must be a boolean')
+            if 'step' in job and job['step'] not in steps:
+                reject(key, 'unknown elementary step')
+            if 'rung' in job or (job.get('step') in tracked and job['kind'] in ('constrained','constrained_freq','scan','ts')):
+                rungs = steps.get(job.get('step'), {}).get('rungs', [])
+                number = job.get('rung')
+                if type(number) != int or not 1 <= number <= len(rungs):
+                    reject(key, 'each search job of a tracked step needs a rung in its planned range')
+                if any(type(r.get(k)) != int or r[k] < 1 for r in rungs for k in ('attempt_limit','core_seconds')):
+                    reject(key, 'each search rung needs positive integer attempt and core-second allowances')
+            parent = job.get('parent')
+            source = job['input']['type']
+            if source not in ('file', 'parent', 'checkpoint', 'irc_end', 'scan_point'):
+                reject(key, 'unknown geometry source')
+            if source == 'file':
+                filename = job['input']['file']
+                if not ID.fullmatch(Path(filename).stem) or not re.fullmatch(r'[\w.-]+\.xyz', filename, re.ASCII):
+                    reject(key, 'expected a local XYZ filename')
+            elif parent not in jobs:
+                reject(key, 'input requires a parent job')
+            if job['kind'] == 'sp' and not parent:
+                reject(key, 'single point needs its reference geometry parent')
+            if source == 'checkpoint' and job['kind'] not in ('irc','sp','stability'):
+                reject(key, 'checkpoint source requires IRC, stability or single point')
+            if job['kind'] == 'stability' and (source != 'checkpoint' or jobs.get(parent,{}).get('kind') not in ('min','ts')):
+                reject(key, 'stability requires a minimum or TS checkpoint')
+            if job['kind'] == 'irc' and (source != 'checkpoint' or jobs.get(parent,{}).get('kind') != 'ts'
+                                         or job['input'].get('direction') not in ('Forward','Reverse')):
+                reject(key, 'IRC needs a TS checkpoint and a direction')
+            if job['kind'] == 'ts' and jobs.get(parent, {}).get('kind') == 'scan' and source != 'scan_point':
+                reject(key, 'a scan successor requires a lead-selected point')
+            if source == 'scan_point' and (job['kind'] != 'ts' or jobs.get(parent,{}).get('kind') != 'scan'):
+                reject(key, 'a selected scan point supplies a transition-state search')
+            if job['kind'] == 'scan' and job['species'] in species:
+                from ..codes.gaussian16.scan import scan_line
+                scan_line(job['scan'], len(next(s['atoms'] for s in plan['species'] if s['id'] == job['species'])))
+            if source == 'irc_end' and (jobs.get(parent,{}).get('kind') != 'irc' or job['input'].get('side') not in ('reactant','product')):
+                reject(key, 'endpoint needs a qualified IRC side')
+            if job.get('preauthorized_endpoint') and (source != 'irc_end' or job['kind'] != 'min'):
+                reject(key, 'endpoint authorization applies to an endpoint minimum')
+            limit = job.get('max_attempts', 3)
+            if type(limit) != int or limit < 1:
+                reject(key, 'invalid attempt limit')
+            deps[key] = set([parent] if parent else [])
+            if 'same_as' in job:
+                reference = job['same_as']
+                if job['kind'] != 'min' or jobs.get(reference, {}).get('kind') != 'min':
+                    reject(key, 'endpoint identity requires two minimum jobs')
+                deps[key].add(reference)
+            condition = job.get('run_if')
+            if condition:
+                if set(condition) != {'job','key','equals'}:
+                    reject(key, 'invalid run-if condition')
+                elif condition['job'] not in jobs:
+                    reject(key, 'unknown run-if job')
+                else:
+                    deps[key].add(condition['job'])
     for key, job in jobs.items():
-        if job['kind'] == 'irc':
-            partners = [k for k,j in jobs.items() if j['kind'] == 'irc' and j['parent'] == job['parent']
-                        and j['input']['direction'] != job['input']['direction']]
-            if 'partner' in job:
-                if job['partner'] not in partners or jobs[job['partner']].get('partner',key) != key:
-                    raise ValueError('invalid IRC partner')
-            elif len(partners) != 1 or jobs[partners[0]].get('partner', key) != key:
-                raise ValueError('specify a matching opposite IRC job')
+        with at(key):
+            if job['kind'] == 'irc':
+                partners = [k for k,j in jobs.items() if j['kind'] == 'irc' and j['parent'] == job['parent']
+                            and j['input']['direction'] != job['input']['direction']]
+                if 'partner' in job:
+                    if job['partner'] not in partners or jobs[job['partner']].get('partner',key) != key:
+                        reject(key, 'invalid IRC partner')
+                elif len(partners) != 1 or jobs[partners[0]].get('partner', key) != key:
+                    reject(key, 'specify a matching opposite IRC job')
     for key, job in jobs.items():
-        for child in job.get('on_pass', []):
-            if child not in jobs:
-                raise ValueError('unknown successor')
-            deps[child].add(key)
+        with at(key):
+            for child in job.get('on_pass', []):
+                if child not in jobs:
+                    reject(key, 'unknown successor')
+                else:
+                    deps[child].add(key)
     pending = set(jobs)
     ordered = {}
     while pending:

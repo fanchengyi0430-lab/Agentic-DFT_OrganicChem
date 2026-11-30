@@ -6,41 +6,27 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .io import DATA, EXAMPLE, SIM_SITE, digest, encoded, publish, read_json
-from .graph import GATES, ID, compile_graph
+from .io import DATA, EXAMPLE, SIM_SITE, digest, encoded, publish
+from .graph import GATES
+from .plan_check import inspect_plan, select_protocol
 from .ledger import Ledger
-from .site import allocation, load
+from .site import load
 from .site.onboarding import binding, cache_policy, named, private_dir, settings
 from .notices import ARCHIVE_OFF
 
 
-def select_protocol(entry, *, repository_pilot):
-    if entry['status'] == 'vetted' or (entry['status'] == 'pilot' and repository_pilot):
-        return entry
-    raise ValueError('protocol is ineligible for this project')
-
-
-def _structure_sources(plan, folder):
-    names = plan.get('structure_sources', [])
-    if not isinstance(names, list) or len(names) > 64:
-        raise ValueError('structure_sources must be a list of at most 64 paths')
-    files = {}
-    seen = set()
-    for name in names:
-        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|json|md|mol|svg|xyz)', name):
-            raise ValueError(f'invalid structure source path: {name!r}')
-        path = folder/name
-        if path in seen:
-            raise ValueError('repeated structure source: ' + name)
-        seen.add(path)
-        try:
-            source = path.resolve(strict=True)
-        except (OSError, RuntimeError):
-            raise ValueError('missing or unreadable structure source: ' + name) from None
-        if not source.is_relative_to(folder) or not source.is_file():
-            raise ValueError('structure source must be a regular file inside the plan folder: ' + name)
-        files['plan/sources/' + name] = source
-    return files
+def check_plan(source, selected_site=None):
+    site = name = None
+    try:
+        if selected_site:
+            if Path(selected_site).is_file():
+                site = load(selected_site)
+            else:
+                name = selected_site
+                site = named(name)
+    except (OSError,KeyError,ValueError) as exc:
+        return inspect_plan(source,site_error=str(exc))[0]
+    return inspect_plan(source,site,name,reference_root=DATA,default_pilot=Path(source).resolve()==EXAMPLE/'plan.json')[0]
 
 
 def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file_bytes=None, archive_raw=True, plan_path=None, replay_dir=None):
@@ -49,8 +35,6 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         raise ValueError('project destination must be new')
     live = site_name is not None
     site = named(site_name) if live else load(site_path)
-    if not live and site['login_mode'] != 'simulated':
-        raise ValueError('onboard the live site first and select its alias')
     if live:
         if root.is_relative_to(settings()) or settings().is_relative_to(root):
             raise ValueError('settings and project must be separate')
@@ -59,26 +43,14 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         if cap is not None:
             raise ValueError('live pilot cap requires plan approval')
     source = Path(plan_path).resolve() if plan_path else EXAMPLE / 'plan.json'
-    plan = read_json(source)
-    jobs = compile_graph(plan)
-    if 'site' in plan and (not live or plan['site'] != dict(id=site_name, policy_sha256=binding(site))):
-        raise ValueError('site selection differs from the supplied plan')
-    if not ID.fullmatch(plan['protocol_id']):
-        raise ValueError('invalid protocol identifier')
-    if plan_path and plan.get('pilot') == 'ethylene':
-        raise ValueError('the site comparison uses the repository ethylene plan')
+    checked, plan, jobs, inputs = inspect_plan(source,site,site_name,reference_root=DATA,default_pilot=source==EXAMPLE/'plan.json')
+    if checked['errors']:
+        raise ValueError('\n'.join(e['place'] + ': ' + e['message'] for e in checked['errors']))
     if live and replay_dir:
         raise ValueError('replay logs require simulated transport')
-    for job in jobs.values():
-        resources = job.get('resources', plan['resources'])
-        ceiling = job.get('resource_ceiling', resources)
-        allocation(site, resources)
-        if set(ceiling) != set(resources) or any(type(ceiling[k]) != int or ceiling[k] < v for k,v in resources.items()):
-            raise ValueError('a resource ceiling must cover the planned request')
     if live:
-        first_pass = sum(c*s for c,s in (allocation(site,j.get('resources',plan['resources'])) for j in jobs.values()))
-        plan['estimated_core_hours'] = first_pass / 3600
-        if not plan_path:
+        plan['estimated_core_hours'] = checked['estimate_core_hours']
+        if source==EXAMPLE/'plan.json':
             plan['question'] = 'Does ethylene qualify as a minimum on the approved site?'
         plan['site'] = dict(id=site_name, policy_sha256=binding(site))
     if live or large_file_bytes is not None or not archive_raw:
@@ -87,16 +59,6 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         if type(threshold) != int or threshold < 1:
             raise ValueError('large-file threshold must be positive')
         plan['outputs']['large_file_bytes'] = threshold
-        if live and not plan_path and first_pass > plan['cap_core_hours'] * 3600:
-            raise ValueError('projected pilot reservations exceed 4 core-hours')
-    proto_file = DATA / 'references/protocols' / (plan['protocol_id'] + '.json')
-    protocol = select_protocol(read_json(proto_file), repository_pilot=bool(plan.get('pilot')))
-    if plan['protocol_revision'] != protocol['revision']:
-        raise ValueError('protocol revision mismatch')
-    if any(s['multiplicity'] > 1 for s in plan['species']) and protocol['valid_classes'] == ['closed-shell main-group']:
-        raise ValueError('protocol only admits closed-shell species')
-    if any(j['kind'] == 'stability' for j in jobs.values()) and not protocol.get('routes', {}).get('stability'):
-        raise ValueError('protocol has no stability route')
     seconds = plan['cap_core_hours'] * 3600 if cap is None else cap
     if int(seconds) != seconds or not 0 <= seconds <= plan['cap_core_hours'] * 3600:
         raise ValueError('simulation cap must be within the pilot envelope')
@@ -107,23 +69,12 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
             private_dir(stage, system_admins=True)
         for folder in ('inputs', 'plan', 'runs', 'gates', 'reviews', 'results', 'archive'):
             (stage / folder).mkdir(parents=True)
-        files = {'plan/plan.json': source, 'plan/protocol.json': proto_file, 'plan/recovery.json': DATA / 'references/recovery.json'}
-        files.update(_structure_sources(plan, source.parent))
-        files['plan/energy.json'] = DATA / 'references/energy.json'
-        for name in ('si.json','plain-language.json'):
+        files = dict(inputs)
+        files['plan/recovery.json'] = DATA/'references/recovery.json'
+        for name in ('energy.json','si.json','plain-language.json'):
             files['plan/'+name] = DATA/'references'/name
-        if 'energy' in plan:
-            for field in ('states_file', 'differences_file'):
-                name = plan['energy'][field]
-                if not re.fullmatch(r'[A-Za-z0-9_-]+\.csv', name) or 'plan/' + name in files:
-                    raise ValueError('energy files require distinct local CSV names')
-                files['plan/' + name] = source.parent / name
         if any(j['kind'].startswith('constrained') for j in jobs.values()):
             files['plan/geometry-preparation.json'] = DATA / 'references/geometry-preparation.json'
-        for job in jobs.values():
-            if job['input']['type'] == 'file':
-                name = job['input']['file']
-                files['inputs/' + name] = source.parent / name
         if plan.get('pilot') == 'ethylene':
             files.update({'plan/pilot.json': DATA / 'references/pilots/ethylene.json',
                           'plan/expected.json': EXAMPLE / 'expected.json'})
@@ -144,7 +95,7 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
                     publish(stage / name, encoded(plan))
                     ledger.artifact(db, stage / name, 'pilot-plan', archive=True)
                     continue
-                publish(stage / name, source.read_bytes())
+                publish(stage / name, source if isinstance(source,bytes) else source.read_bytes())
                 ledger.artifact(db, stage / name, 'pilot-input' if live else 'simulation-input', archive=True)
             if not live:
                 cache_policy(ledger, db, site, digest((stage/'.sim/site.toml').read_bytes()))

@@ -17,7 +17,7 @@ from ..schedulers.slurm import render as slurm
 from ..site import allocation, load
 from ..site.onboarding import cache_policy, mark_passed, matches_binding, named
 from ..transport.ssh import AccessError, SshTransport
-from ..transport.helper import bill_seconds
+from ..transport.helper import bill_seconds, file_hash
 from ..ledger.locking import writer
 import time
 from ..transport.simulated import FAULTS, SimulatedTransport, checkpoint_bytes, clock
@@ -43,16 +43,18 @@ class LocalTransport:
 
 
 class Controller:
-    def __init__(self, root):
+    def __init__(self, root, *, readonly=False):
         self.ledger = Ledger(root)
         self.root = self.ledger.root
-        with self.ledger.transaction() as db:
+        with (self.ledger.reading() if readonly else self.ledger.transaction()) as db:
             self.project = db.execute('SELECT id FROM project').fetchone()[0]
             self.plan = json.loads(self.ledger.verified(db, self.root / 'plan/plan.json'))
             self.protocol = json.loads(self.ledger.verified(db, self.root / 'plan/protocol.json'))
             self.jobs = compile_graph(self.plan)
             self.live = 'site' in self.plan
             self.unattended = unattended()
+            if readonly:
+                return
             if self.unattended:
                 self.site = json.loads(self.ledger.verified(db, self.root/'watch/site-policy.json'))
                 ref = self.plan.get('site')
@@ -744,65 +746,81 @@ class Controller:
             done = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (attempt,)).fetchone()
             if done:
                 return dict(result, verdict=done[0])
-            evidence_path = output if state == 'COMPLETED' or output.exists() else output.with_name('inventory.json')
-            raw = self.ledger.verified(db, evidence_path)
-            rendered = self.ledger.verified(db, output.with_name('input.gjf'))
-            parent_raw = None
-            if row['parent']:
-                parent_job = self.jobs[row['task']]['parent']
-                gate, parent_hash = self._verdict(db, row['parent'], GATES[self.jobs[parent_job]['kind']])
-                if gate['disposition'] != 'PASS' or row['parent_hash'] != parent_hash:
-                    raise ValueError('qualified parent changed')
-                parent_raw = self.ledger.verified(db, self.root / 'runs' / row['parent'] / 'output.log')
-            kind = identity['task']
-            job = self.jobs[row['task']]
-            if state == 'COMPLETED' or (state == 'FAILED' and output.is_file()):
-                rules = self.root / 'plan/rules'
-                dependencies = ('covalent_radii', 'stereo') if kind == 'minimum' else (('stereo',) if kind in ('transition_state','constrained') else ())
-                if kind == 'stability':
-                    self.ledger.verified(db, self.root / 'plan/recovery.json')
-                if kind == 'scan':
-                    dependencies = ('minimum', 'covalent_radii')
-                if next(s['multiplicity'] for s in self.plan['species'] if s['id'] == job['species']) > 1:
-                    self.ledger.verified(db, rules / 'spin.json')
-                for name in (kind, 'log_consistency', *dependencies):
-                    path = rules / (name + '.json')
-                    if path.is_file():
-                        self.ledger.verified(db, path)
-                options = dict(input_bytes=rendered, parent_raw=parent_raw, parent_attempt=row['parent'],
-                               roles=job_roles(job,self.plan,row['task']), gate_dir=rules)
-                if kind == 'irc':
-                    checked = self._irc_verdict(db, row, raw, parent_raw, options)
-                    if checked is None:
-                        return dict(result, qualification='waiting for the other IRC direction')
-                else:
-                    checked = evaluate(kind, raw, self.plan, self.protocol, **options)
-                if checked['disposition'] == 'PASS' and job.get('same_as'):
-                    self._reference_identity(db, row['task'], raw, checked, rules)
-            else:
-                checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
-                               checks=[dict(check='scheduler state', ok=False, value=state, limit='COMPLETED')])
-            origin = None
-            if job['input']['type'] == 'irc_end':
-                origin, _ = self._irc_endpoint(db, gate, job['input']['side'])
-            if job['kind'] == 'min':
-                attempts = self._attempts(db, row['task'])
-                if len(attempts) > 1:
-                    previous = attempts[-2]['id']
-                    lead = self._lead(db, previous, kind)
-                    action = _recovery_choice(json.loads(lead['evidence'])) if lead else {}
-                    if action.get('recipe') == 'follow_imaginary':
-                        origin = dict(attempt=previous, job=row['task'], recipe=action['recipe'])
-                    elif action.get('recipe') in ('resubmit','memory','disk'):
-                        prior, _ = self._verdict(db, previous, kind)
-                        source = prior['measurements'].get('geometry_source', {})
-                        if source.get('recipe') == 'follow_imaginary':
-                            origin = source
-            disposition = self._record_verdict(db, row, checked, evidence_path, raw, origin)
+            peers = []
+            computed = self._evaluate_attempt(db,row,self.root/'plan/rules',peers)
+            if computed is None:
+                return dict(result, qualification='waiting for the other IRC direction')
+            for peer, checked, path, raw in peers:
+                self._record_verdict(db,peer,self._scheduler_verdict(peer,checked,path),path,raw)
+            disposition = self._record_verdict(db,row,*computed)
             self._account(db, row, status)
         return dict(result, verdict=disposition)
 
-    def _record_verdict(self, db, row, checked, evidence_path, raw, origin=None):
+    def _evaluate_attempt(self, db, row, rules, peers, directions=None):
+        attempt, state = row['id'], row['state']
+        output = self.root/'runs'/attempt/'output.log'
+        evidence_path = output if state == 'COMPLETED' or output.exists() else output.with_name('inventory.json')
+        raw = self.ledger.verified(db, evidence_path)
+        rendered = self.ledger.verified(db, output.with_name('input.gjf'))
+        parent_raw = None
+        if row['parent']:
+            parent_job = self.jobs[row['task']]['parent']
+            gate, parent_hash = self._verdict(db, row['parent'], GATES[self.jobs[parent_job]['kind']])
+            if gate['disposition'] != 'PASS' or row['parent_hash'] != parent_hash:
+                raise ValueError('qualified parent changed')
+            parent_raw = self.ledger.verified(db, self.root / 'runs' / row['parent'] / 'output.log')
+        kind = GATES[self.jobs[row['task']]['kind']]
+        job = self.jobs[row['task']]
+        if state == 'COMPLETED' or (state == 'FAILED' and output.is_file()):
+            dependencies = ('covalent_radii', 'stereo') if kind == 'minimum' else (('stereo',) if kind in ('transition_state','constrained') else ())
+            pinned = rules == self.root/'plan/rules'
+            if pinned and kind == 'stability':
+                self.ledger.verified(db, self.root / 'plan/recovery.json')
+            if kind == 'scan':
+                dependencies = ('minimum', 'covalent_radii')
+            if pinned and next(s['multiplicity'] for s in self.plan['species'] if s['id'] == job['species']) > 1:
+                self.ledger.verified(db, rules / 'spin.json')
+            for name in (kind, 'log_consistency', *dependencies):
+                path = rules / (name + '.json')
+                if pinned and (path.exists() or db.execute('SELECT 1 FROM artifacts WHERE path=?',('plan/rules/'+path.name,)).fetchone()):
+                    self.ledger.verified(db, path)
+            options = dict(input_bytes=rendered, parent_raw=parent_raw, parent_attempt=row['parent'],
+                           roles=job_roles(job,self.plan,row['task']), gate_dir=rules)
+            if kind == 'irc':
+                checked = self._irc_verdict(db, row, raw, parent_raw, options, peers, directions)
+                if checked is None:
+                    return None
+            else:
+                checked = evaluate(kind, raw, self.plan, self.protocol, **options)
+            if checked['disposition'] == 'PASS' and job.get('same_as'):
+                self._reference_identity(db, row['task'], raw, checked, rules)
+        else:
+            checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
+                           checks=[dict(check='scheduler state', ok=False, value=state, limit='COMPLETED')])
+        origin = None
+        if job['input']['type'] == 'irc_end':
+            origin, _ = self._irc_endpoint(db, gate, job['input']['side'])
+        if job['kind'] == 'min':
+            prior_row = db.execute('SELECT id FROM attempts WHERE task=? AND rowid<(SELECT rowid FROM attempts WHERE id=?) '
+                                   'ORDER BY rowid DESC LIMIT 1',(row['task'],attempt)).fetchone()
+            if prior_row:
+                previous = prior_row['id']
+                lead = self._lead(db, previous, kind)
+                action = _recovery_choice(json.loads(lead['evidence'])) if lead else {}
+                if action.get('recipe') == 'follow_imaginary':
+                    origin = dict(attempt=previous, job=row['task'], recipe=action['recipe'])
+                elif action.get('recipe') in ('resubmit','memory','disk'):
+                    prior, _ = self._verdict(db, previous, kind)
+                    source = prior['measurements'].get('geometry_source', {})
+                    if source.get('recipe') == 'follow_imaginary':
+                        origin = source
+        checked = self._scheduler_verdict(row,checked,evidence_path)
+        if origin:
+            checked['measurements'].update(parent_attempt=row['parent'], geometry_source=origin)
+        return checked,evidence_path,raw
+
+    @staticmethod
+    def _scheduler_verdict(row, checked, evidence_path):
         attempt, state, kind = row['id'], row['state'], checked['gate']
         if (state == 'FAILED' and evidence_path.name == 'output.log' and checked['disposition'] != 'RETRY'
                 and not (kind == 'irc' and checked['disposition'] == 'PASS')):
@@ -814,8 +832,10 @@ class Controller:
             else:
                 checked = dict(verdict(kind, 'HOLD', list(dict.fromkeys(reasons)), revision=checked['revision']),
                                checks=checked['checks'])
-        if origin:
-            checked['measurements'].update(parent_attempt=row['parent'], geometry_source=origin)
+        return checked
+
+    def _record_verdict(self, db, row, checked, evidence_path, raw):
+        attempt, state, kind = row['id'], row['state'], checked['gate']
         path = self.root / 'gates' / (attempt + '.json')
         publish(path, encoded(checked))
         ref = self.ledger.artifact(db, path, 'verdict', attempt)
@@ -853,7 +873,8 @@ class Controller:
         roles.update(parent_species_id=ref_species['id'],
                      parent_bonds=ref_roles.get('intended_bonds', ref_species['bonds']),
                      parent_stereo_descriptors=ref_roles.get('stereo_descriptors', []))
-        self.ledger.verified(db, rules / 'same_minimum.json')
+        if rules == self.root/'plan/rules':
+            self.ledger.verified(db, rules / 'same_minimum.json')
         result = evaluate('same_minimum', raw, self.plan, self.protocol, roles=roles,
                           parent_raw=self.ledger.verified(db, self.root / 'runs'/attempt/'output.log'),
                           parent_attempt=attempt, gate_dir=rules)
@@ -861,7 +882,7 @@ class Controller:
         if 'outcome' in result['measurements']:
             checked['measurements']['same_as_reference'] = result['measurements']['outcome'] == 'SAME'
 
-    def _irc_verdict(self, db, row, raw, parent_raw, options):
+    def _irc_verdict(self, db, row, raw, parent_raw, options, peers, directions):
         job = self.jobs[row['task']]
         def check(directions):
             return evaluate('irc', parent_raw, self.plan, self.protocol, directions=directions, **options)
@@ -880,8 +901,12 @@ class Controller:
             return own
         if own['disposition'] != 'HOLD' or own['reasons'] != ['irc_direction'] or len(sides) != 1:
             return own
+        if directions and len(directions)==1:
+            return own
         peer = job.get('partner')
         for other in db.execute("SELECT * FROM attempts WHERE parent=? AND collected=1 ORDER BY rowid DESC", (row['parent'],)):
+            if directions and other['id'] not in directions:
+                continue
             candidate = self.jobs[other['task']]
             if candidate['kind'] != 'irc' or candidate['input']['direction'] == job['input']['direction']:
                 continue
@@ -893,8 +918,10 @@ class Controller:
             peer_raw = self.ledger.verified(db, peer_path)
             other_gate = check({other['id']:peer_raw})
             if len(other_gate['measurements'].get('sides', [])) == 1 and other_gate['reasons'] == ['irc_direction']:
-                directions = {row['id']:raw, other['id']:peer_raw}
-                pair = check(directions)
+                pair_logs = {row['id']:raw, other['id']:peer_raw}
+                if directions:
+                    pair_logs = {key:pair_logs[key] for key in directions}
+                pair = check(pair_logs)
                 if not db.execute('SELECT 1 FROM verdict_refs WHERE attempt=?', (other['id'],)).fetchone():
                     if other['parent_hash'] != row['parent_hash']:
                         raise ValueError('qualified parent changed')
@@ -902,11 +929,53 @@ class Controller:
                     peer_roles = job_roles(candidate, self.plan, other['task'])
                     peer_check = pair
                     if peer_roles != options['roles']:
-                        peer_check = evaluate('irc', parent_raw, self.plan, self.protocol, directions=directions,
+                        peer_check = evaluate('irc', parent_raw, self.plan, self.protocol, directions=pair_logs,
                                               **dict(options, roles=peer_roles, input_bytes=peer_input))
-                    self._record_verdict(db, other, peer_check, peer_path, peer_raw)
+                    peers.append((other, peer_check, peer_path, peer_raw))
                 return pair
         return None
+
+    def check_gate(self, attempt, rules):
+        with self.ledger.reading() as db:
+            row = db.execute('SELECT * FROM attempts WHERE id=?',(attempt,)).fetchone()
+            if not row or not row['collected']:
+                raise ValueError('attempt is not collected')
+            try:
+                for artifact in db.execute('SELECT path,sha256 FROM artifacts WHERE attempt=?',(attempt,)):
+                    if file_hash(self.root/artifact['path']) != artifact['sha256']:
+                        raise ValueError('artifact fingerprint mismatch: '+artifact['path'])
+                recorded = None
+                if db.execute('SELECT 1 FROM verdict_refs WHERE attempt=?',(attempt,)).fetchone():
+                    recorded, _ = self._verdict(db,attempt,GATES[self.jobs[row['task']]['kind']])
+                folder = DATA/'references/gates' if rules=='current' else self.root/'plan/rules'
+                directions = recorded['locations'].get('directions') if recorded else None
+                computed = self._evaluate_attempt(db,row,folder,[],directions)
+            except (OSError,ValueError) as exc:
+                if isinstance(exc,OSError) or 'fingerprint mismatch' in str(exc):
+                    raise ValueError('the collected files changed since collection: '+str(exc)) from None
+                raise
+        if computed is None:
+            checked = dict(disposition=None,reasons=['waiting for the other IRC direction'],checks=[])
+        else:
+            checked = computed[0]
+        def checks(gate):
+            indexed = {}
+            counts = {}
+            for c in gate['checks']:
+                key = c['check']
+                counts[key] = counts.get(key,0)+1
+                indexed[key,counts[key]] = c
+            return indexed
+        before, after = checks(recorded or {'checks':[]}), checks(checked)
+        differences = []
+        for k in dict.fromkeys([*before,*after]):
+            if k not in before or k not in after or before[k]['ok']!=after[k]['ok']:
+                differences.append(dict(check=k[0],occurrence=k[1],recorded=before.get(k),computed=after.get(k)))
+        flags_match = before.keys()==after.keys() and all(c['ok']==after[k]['ok'] for k,c in before.items())
+        summary = {k:recorded[k] for k in ('disposition','reasons')} if recorded else None
+        return dict(rules=rules,disposition=checked['disposition'],reasons=checked['reasons'],checks=checked['checks'],
+                    recorded=summary,same=bool(recorded and flags_match and all(checked[k]==v for k,v in summary.items())),
+                    differences=differences)
 
     def before_transfer(self, attempt, items):
         message = large_files(items, self.plan['outputs'], self.root / 'runs' / attempt)

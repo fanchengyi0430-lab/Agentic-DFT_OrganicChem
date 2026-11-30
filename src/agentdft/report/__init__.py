@@ -1,8 +1,10 @@
 """Publish the qualified ethylene state with its evidence and cost."""
+from contextlib import nullcontext
 from ..energy import assemble
+from ..energy.diagram import review_digest
 from ..energy.pathway import project_table, review_line
 from ..gates import gaussian_diagnostics
-from ..io import encoded, publish
+from ..io import digest, encoded, publish
 from ..controller.questions import questions, when
 
 
@@ -61,10 +63,16 @@ def verdict_history(controller, db):
     return lines, entries
 
 
-def write(controller, flags=()):
+def bind_report(controller, table):
+    path = controller.root/'results/report.md'
+    receipt = dict(table=review_digest(table),review=table['review'],report=digest(path.read_bytes()))
+    publish(controller.root/'watch/report.json',encoded(receipt))
+
+
+def write(controller, flags=(), *, db=None):
     from .extras import build, publish_extras, requested
     flags = requested(controller,flags)
-    with controller.ledger.transaction() as db:
+    with (controller.ledger.transaction() if db is None else nullcontext(db)) as db:
         from .pathway import imaginary_note, reviewer_checkpoints
         history, entries = verdict_history(controller, db)
         if 'energy' in controller.plan:
@@ -89,22 +97,23 @@ def write(controller, flags=()):
             publish(path,'\n'.join(lines).encode())
             controller.ledger.artifact(db,path,'publication',archive=True)
             return {'report':'results/report.md'}
-        if not entries and not flags and not asked:
+        pilot = controller.plan.get('pilot')=='ethylene'
+        current = project_table(controller,db) if flags or pilot else None
+        if not entries and not flags and not asked and not (current and current['review'].startswith('energy table reviewed')):
             raise ValueError('no recorded verdicts to report')
-        extras, current = {}, None
-        if flags:
-            current = project_table(controller,db)
-            extras = build(controller,db,current,flags,entries)
+        extras = build(controller,db,current,flags,entries) if flags else {}
         qualified = {e['verdict'] for e in entries if e['disposition'] == 'PASS'}
         if not {'minimum', 'single_point'} <= qualified:
             path = controller.root / 'results/report.md'
             lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '']
-            if controller.plan.get('pilot') == 'ethylene':
-                lines.extend(['**Review status** — ' + review_line(current or project_table(controller, db)) + '.', ''])
+            if pilot:
+                lines.extend(['**Review status** — ' + review_line(current) + '.', ''])
             lines.extend([*history, *reviewer_checkpoints(db), ''])
             question_section(lines,asked)
             publish(path, '\n'.join(lines).encode())
             controller.ledger.artifact(db, path, 'publication', archive=True)
+            if current:
+                bind_report(controller,current)
             return {'report': 'results/report.md', **publish_extras(controller,db,extras)}
         table = assemble(controller, db, current)
         table['verdict_history'] = entries
@@ -150,14 +159,16 @@ def write(controller, flags=()):
             path = controller.root / 'results' / name
             publish(path, data)
             controller.ledger.artifact(db, path, 'publication', archive=True)
+        if current:
+            bind_report(controller,current)
         return {'report': 'results/report.md', 'table': 'results/energy-table.json', **publish_extras(controller,db,extras)}
 
 
-def project_diagram(controller, output):
+def project_diagram(controller, output, *, db=None, table=None):
     from ..energy.diagram import render
     from .extras import build, publish_extras, requested
-    with controller.ledger.transaction() as db:
-        table = project_table(controller,db)
+    with (controller.ledger.transaction() if db is None else nullcontext(db)) as db:
+        table = table or project_table(controller,db)
         flags = requested(controller)
         entries = verdict_history(controller,db)[1] if flags else []
         extras = build(controller,db,table,flags,entries)

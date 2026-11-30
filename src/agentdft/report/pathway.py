@@ -7,7 +7,7 @@ from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
 from ..search import allowances, closures
-from . import decision_block, question_section
+from . import bind_report, decision_block, question_section
 
 
 def reviewer_checkpoints(db):
@@ -297,4 +297,5 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     question_section(lines,asked)
     publish(dest, ('\n'.join(lines)+'\n').encode())
     ctrl.ledger.artifact(db, dest, 'publication', archive=True)
+    bind_report(ctrl,table)
     return {'report':'results/report.md', 'table':'results/energy-table.json', **publish_extras(ctrl,db,extras)}

@@ -286,6 +286,23 @@ class PilotRehearsal(ProjectCase):
         resume(6000)
         self.assertEqual(ctrl.job_status()['jobs'], dict.fromkeys(JOBS, 'passed'))
 
+        def snapshot():
+            return {p.relative_to(self.root):hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in self.root.rglob('*') if p.is_file()}
+        before = snapshot()
+        for path in (self.root/'gates').glob('*.json'):
+            result = command('gate','check','--attempt',path.stem)
+            self.assertTrue(result['same'],(path.stem,result['differences']))
+        current = command('gate','check','--attempt',held,'--rules','current')
+        self.assertEqual((current['rules'],current['same']),('current',True))
+        self.assertEqual(snapshot(),before)
+        log = self.root/'runs'/held/'output.log'
+        data = log.read_bytes()
+        log.write_bytes(data+b'changed')
+        with self.assertRaisesRegex(ValueError,'the collected files changed since collection'):
+            ctrl.check_gate(held,'pinned')
+        log.write_bytes(data)
+
         command('energies')
         results = self.root/'results'
         self.assertEqual((results/'differences.csv').read_bytes(), DIFFERENCES.encode('ascii'))

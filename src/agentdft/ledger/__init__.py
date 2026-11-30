@@ -76,6 +76,16 @@ class Ledger:
         self.path = self.root / 'ledger.sqlite'
 
     @contextmanager
+    def reading(self):
+        db = sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute('BEGIN')
+            yield db
+        finally:
+            db.close()
+
+    @contextmanager
     def transaction(self, *, wait=True):
         if not self.path.is_file():
             raise FileNotFoundError('project ledger not found')

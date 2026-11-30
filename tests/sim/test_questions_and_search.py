@@ -358,6 +358,8 @@ class QuestionsAndSearch(PathwayCase):
         self.assess('The saddle passed. Check the connection next.')
         for job in ('a','asp','ssp','b','bsp'):
             self.finish(job)
+        with self.assertRaisesRegex(ValueError,'^this step is not unresolved: write the note without a LEAN line$'):
+            self.assess('LEAN: STOP\nThe connection is verified.')
         report = self.report()
         self.assertIn('Lead note (recorded before the step was connected)',report)
         self.assertNotIn('Lead assessment',report)

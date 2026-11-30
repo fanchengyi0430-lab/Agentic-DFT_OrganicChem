@@ -29,6 +29,21 @@ class PlanExecutionTests(ProjectCase):
         initialize(self.root, plan_path=path, replay_dir=folder)
         return Controller(self.root)
 
+    def test_current_gate_changes_are_reported_without_recording(self):
+        self.start()
+        attempt = self.finish('minimum')['attempt']
+        folder = self.root.parent/'checkout/references/gates'
+        folder.mkdir(parents=True)
+        (folder/'minimum.json').write_bytes(b'{"id":"minimum","revision":999}')
+        with patch('agentdft.controller.DATA',folder.parent.parent):
+            current = self.command('gate','check','--attempt',attempt,'--rules','current')
+            self.assertFalse(current['same'])
+            self.assertEqual((current['recorded']['disposition'],current['disposition']),('PASS','ERROR'))
+            changed = next(c for c in current['differences'] if c['check']=='rule revision')
+            self.assertIsNone(changed['recorded'])
+            self.assertFalse(changed['computed']['ok'])
+            self.assertTrue(self.command('gate','check','--attempt',attempt)['same'])
+
     def test_invalid_structure_sources_refused_at_init(self):
         folder = self.root.parent/'plan'
         folder.mkdir()

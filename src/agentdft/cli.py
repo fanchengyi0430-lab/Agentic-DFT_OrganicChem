@@ -8,7 +8,7 @@ import sys
 from .controller import Controller, WATCHER_ONLY
 from .io import SIM_SITE
 from .ledger import require_attended_review, unattended
-from .project import initialize, approve
+from .project import initialize, approve, check_plan
 from .site.onboarding import onboard, named
 from .transport.ssh import SshTransport
 from .report import write
@@ -16,6 +16,7 @@ from .site import load
 from .transport.simulated import FAULTS
 from .watch import acknowledge, tick
 from .watch.definitions import generate
+from .watch.registration import registration, RegistrationError
 
 
 class Parser(argparse.ArgumentParser):
@@ -52,6 +53,12 @@ def parser():
     setup.add_argument('--site', required=True)
     setup.add_argument('--file', required=True, type=Path)
     plan = commands.add_parser('plan').add_subparsers(dest='action', required=True)
+    check = plan.add_parser('check')
+    check.add_argument('--file',required=True,type=Path)
+    check.add_argument('--site')
+    gate = action(commands.add_parser('gate').add_subparsers(dest='action',required=True),'check')
+    gate.add_argument('--attempt',required=True)
+    gate.add_argument('--rules',choices=('pinned','current'),default='pinned')
     consent = action(plan, 'approve')
     consent.add_argument('--user-confirmation-file', required=True, type=Path)
     consent.add_argument('--cap-core-hours', type=float, required=True)
@@ -158,6 +165,12 @@ def parser():
     defs.add_argument('--output', type=Path, required=True)
     defs.add_argument('--executable', type=Path, required=True)
     defs.add_argument('--prefix', action='append', default=[])
+    install = action(watch,'install')
+    install.add_argument('--lease-seconds',type=int)
+    install.add_argument('--wake',action='store_true')
+    install.add_argument('--max-running',type=int)
+    action(watch,'uninstall')
+    action(watch,'status')
     for p in (defs, tick):
         p.add_argument('--max-running', type=int)
         delivery = p.add_mutually_exclusive_group()
@@ -175,10 +188,10 @@ def dispatch(a):
     if unattended():
         if (a.command, action) == ('escalation','answer'):
             raise ValueError("an unattended lead cannot record the user's answer")
-        if a.command == 'plan':
+        if (a.command,action) == ('plan','approve'):
             raise ValueError("Plan approval is the user's; an unattended lead cannot record it.")
         if (a.command in ('session','site','project','sim') or
-                (a.command == 'cluster' and action != 'submit') or (a.command == 'watch' and action == 'tick') or
+                (a.command == 'cluster' and action != 'submit') or (a.command == 'watch' and action in ('tick','install','uninstall')) or
                 (a.command == 'agent' and (action == 'wake' or (action == 'check' and a.trial))) or
                 (a.command == 'review' and action == 'run' and a.request is not None)):
             raise ValueError(WATCHER_ONLY)
@@ -213,6 +226,10 @@ def dispatch(a):
             return render(json.loads(a.table.read_bytes()), a.output)
         from .report import project_diagram
         return project_diagram(Controller(a.project),a.output)
+    if (a.command,action)==('plan','check'):
+        return check_plan(a.file,a.site)
+    if a.command == 'gate':
+        return Controller(a.project,readonly=True).check_gate(a.attempt,a.rules)
     if a.command == 'project':
         if a.site and not Path(a.site).is_file():
             return initialize(a.project, cap=a.cap_core_seconds, site_name=a.site,
@@ -225,7 +242,7 @@ def dispatch(a):
         return {'site': load(a.file)['id'], 'valid': True}
     if a.command == 'cluster' and a.action == 'preflight' and a.site:
         return SshTransport(named(a.site)).preflight()
-    ctrl = Controller(a.project)
+    ctrl = Controller(a.project,readonly=True) if a.command=='watch' and action in ('status','install','uninstall') else Controller(a.project)
     if a.command == 'escalation':
         from .controller import questions
         if action == 'open':
@@ -255,6 +272,8 @@ def dispatch(a):
                     if reason.splitlines()[0] not in ('LEAN: CONTINUE','LEAN: STOP'):
                         raise ValueError('the first line must be exactly LEAN: CONTINUE or LEAN: STOP')
                     question = 'Assess closed step'
+                elif reason.splitlines()[0].startswith('LEAN:'):
+                    raise ValueError('this step is not unresolved: write the note without a LEAN line')
                 elif 'energy' in ctrl.plan or ctrl.plan.get('pilot') == 'ethylene':
                     table = project_table(ctrl, db)
                     step, = [s for s in table['steps'] if s['id'] == a.step]
@@ -284,6 +303,13 @@ def dispatch(a):
     if a.command == 'resume':
         return tick(ctrl, inbox=True)
     if a.command == 'watch':
+        if action=='install':
+            return registration(ctrl,action,wake=a.wake,lease_seconds=a.lease_seconds,max_running=a.max_running)
+        if action=='uninstall':
+            return registration(ctrl,action)
+        if action=='status':
+            from .watch.status import status
+            return status(ctrl,registration(ctrl,action))
         if a.action == 'ack':
             return acknowledge(ctrl, a.event, a.token, a.handoff)
         if a.action == 'definitions':
@@ -319,6 +345,9 @@ def dispatch(a):
 def main(argv=None):
     try:
         result = dispatch(parser().parse_args(argv))
+        if isinstance(result,dict) and result.get('ok') is False and 'errors' in result:
+            print(json.dumps(dict(schema=1,ok=False,result=result)))
+            return 2
         if isinstance(result,str):  # The user copies confirmation lines directly from escalation show.
             print(result)
             return 0
@@ -328,6 +357,11 @@ def main(argv=None):
         response = dict(schema=1, ok=not escalations, result=result)
         if escalations:
             response['error'] = escalations[0]
+    except RegistrationError as exc:
+        print(json.dumps(dict(schema=1,ok=False,error=str(exc))))
+        print(('The watcher is still registered.' if exc.action=='uninstall' else 'The watcher is not registered.')+' Run this in your own terminal:')
+        print(exc.command)
+        return 3
     except (OSError, ValueError, KeyError, ImportError, sqlite3.Error, NotImplementedError) as exc:
         response = dict(schema=1, ok=False, error=str(exc))
     if sys.stdout is not None:
