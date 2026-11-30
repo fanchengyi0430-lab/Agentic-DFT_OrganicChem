@@ -16,6 +16,10 @@ def add_commands(commands):
         cmd = group.add_parser(action)
         cmd.add_argument('--request',type=Path,required=True)
         cmd.add_argument('--output',type=Path,required=True)
+    exact = group.add_parser('symmetrize')
+    exact.add_argument('--xyz',type=Path,required=True)
+    exact.add_argument('--output',type=Path,required=True)
+    exact.add_argument('--tolerance',type=float,default=0.005)
     screen_cmd = group.add_parser('screen')
     screen_cmd.add_argument('--seed',required=True,type=Path)
     coords = screen_cmd.add_mutually_exclusive_group(required=True)
@@ -41,6 +45,16 @@ def structure_set(request,directory):
 def execute(args):
     if args.action=='survey':
         return survey(args.cdxml)
+    if args.action=='symmetrize':
+        from ..conformers import read_xyz,write_xyz
+        from ..conformers.symmetry import make_exact
+        raw = args.xyz.read_bytes()
+        comment,elements,pos = read_xyz(raw)
+        exact,record = make_exact(elements,pos,args.tolerance)
+        if exact is None:
+            raise ValueError(record)
+        write_xyz(args.output,comment,elements,exact)
+        return dict(record,input_sha256=digest(raw),output_sha256=digest(args.output.read_bytes()))
     if args.action=='screen':
         from ..conformers.screen import read_fchk,read_log,screen
         z,xyz = read_fchk(args.fchk) if args.fchk else read_log(args.log)

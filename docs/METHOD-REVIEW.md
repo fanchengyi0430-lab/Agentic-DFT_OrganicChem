@@ -10,7 +10,7 @@ Read the six sections below. Each one says what the tool does, gives the values 
 
 The users are organic chemists without computational training. They draw a reaction, approve a plan and a spending cap, and get back an energy table, a reaction-coordinate diagram and a report. They cannot judge a route line or a convergence setting, so the menu and the checks have to be safe without their help. Please review with that reader in mind.
 
-The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`. The second release 1 example, `examples/diels-alder/`, is prepared for a first run.
+The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`. The second release 1 example, `examples/diels-alder/`, is prepared for a second run.
 
 ## 1. Protocol
 
@@ -63,7 +63,7 @@ Questions
 8. Should frequencies stay unscaled?
 9. Which value should be the headline free energy: harmonic, as now, or quasi-harmonic? Are the reference frequency and the moment of inertia the ones you would use? Should the enthalpy get a low-frequency treatment too?
 10. For a step with two separate reactants, should the tool keep the 1 atm ideal-gas convention by default and say so, or should a solution question default to 1 mol/L?
-11. Is it right to take Gaussian's printed symmetry number and only warn on a mismatch? A structure that is slightly off its true symmetry is given a symmetry number of 1.
+11. Is it right to take Gaussian's printed symmetry number and only warn on a mismatch? A structure that is slightly off its true symmetry is given a symmetry number of 1. This happened in the first Diels–Alder run: cyclohexene was given 1 where its half-chair has 2 (question 34).
 12. Is "lowest conformer per state" acceptable as the default? When should Boltzmann weighting be required?
 13. Two decimals in kcal/mol suggest more precision than the method has. Would you change the rounding or add a standing sentence about accuracy to every report? If so, what should it say?
 
@@ -183,6 +183,7 @@ Questions
 31. Is a summed Mulliken spin density of at least 0.5 on the planned centre a sensible test that a minimum is the planned radical?
 32. **Ion pairs without a solvent.** The ion-pair example runs in the gas phase because the menu has no solvent entry. (a) Which solvent entry should be added first for ion-pair chemistry, and with what rule for the low-frequency motions of a loosely held counterion? (b) Is the 6-31G(d) geometry level acceptable for halide ion pairs and their substitution transition states, or should such plans require diffuse functions in the geometry level (a new entry and a new level in the cluster program's allow-list)? (c) Free monatomic ions get ideal-gas translational terms computed by the tool, checked against the numbers a Gaussian frequency job prints for one atom. Is that acceptable in place of a frequency job?
 33. Under the doublet entry the wavefunction stability is tested at the geometry level only, with 6-31G(d). The 6-311+G(d,p) single point starts from that tested wavefunction (`Guess=Read` from the same checkpoint, which the single-point check now requires in the log) and is not tested again. Should the single-point wavefunction get its own stability test?
+34. **Starting geometries with symmetry.** Structure preparation makes a force-field starting geometry exactly symmetric when it is symmetric to within 0.005 Å and the symmetry includes a rotation axis. Two results of the first Diels–Alder run on the cluster are the reason. Gaussian's symmetry step stopped with "Logic error in ASyTop" on an ethylene geometry that was symmetric to 2 × 10⁻⁶ Å. And cyclohexene, started with its twofold axis off by 2 × 10⁻⁶ Å, was treated as C1 and given symmetry number 1, which lowers its free energy by RT ln 2 = 0.41 kcal/mol (question 11). Geometries whose only symmetry is one mirror plane or the inversion are left as the force field gives them: their symmetry number is 1 either way, and five of them have run without a failure. (a) Should those be made exact as well? (b) Is an exactly symmetric start acceptable as the default for a minimum search? It keeps the search in that symmetry and can end at a symmetric saddle point, which the frequency check then holds. (c) Would you rather change the route (Symmetry=Loose, or NoSymm with the symmetry number supplied by the plan) than the coordinates?
 
 ## How your answers are recorded
 

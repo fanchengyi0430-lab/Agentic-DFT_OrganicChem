@@ -108,6 +108,8 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
                                 'Predefined repository example', 'simulated jobs only', 'full reservation fits')
         stage.rename(root)
     result = dict(project_id=project_id(root), cap_core_seconds=seconds, mode=site['login_mode'])
+    if checked['warnings']:
+        result['warnings'] = checked['warnings']
     if not archive_raw:
         result['archive_notice'] = ARCHIVE_OFF
     if live:

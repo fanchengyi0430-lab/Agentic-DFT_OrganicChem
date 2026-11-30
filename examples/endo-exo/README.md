@@ -73,7 +73,7 @@ python dft structures prepare --request examples/endo-exo/structures.json --outp
 python examples/endo-exo/build_ts_guess.py NEW_GUESSES
 ```
 
-ETKDGv3 requested 30 embeddings per molecule with repository seed 20261113. MMFF94 selected candidate 0 for each reactant and candidate 1 for each adduct. Each named minimum XYZ is a byte copy of its `prepared/ID/seed.xyz`.
+ETKDGv3 requested 30 embeddings per molecule with repository seed 20261113. MMFF94 selected candidate 0 for each reactant and candidate 1 for each adduct. Each named minimum XYZ is a byte copy of its `prepared/ID/seed.xyz`. The starting geometries of cyclopentadiene and maleic anhydride are exactly C2v-symmetric: structure preparation makes a seed exact when the force field leaves it symmetric to within 0.005 Å and the symmetry includes a rotation axis.
 
 For the guesses the lead aligned the anhydride alkene parallel to C1–C4 and varied its roll and approach angle above the diene. All 200 seeded placements converged under MMFF94 with interfragment interactions and both forming distances restrained. Of the qualifying approaches, 102 were endo and 97 exo. The lowest force-field energy within each group selected placement 23 for endo and 103 for exo. The script then set both forming distances to 2.200000 Å. The maximum deviations upon reflection are 0.000018 Å for endo and 0.000006 Å for exo. The shortest other nonbonded contact is H17···H18 in each, 1.768445 Å and 1.760641 Å respectively. [Endo guess record](ts_guess_endo.json) · [Exo guess record](ts_guess_exo.json)
 

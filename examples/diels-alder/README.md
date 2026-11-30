@@ -1,6 +1,6 @@
 # Butadiene + ethylene Diels–Alder pilot
 
-**Prepared for a first cluster run. There are no Gaussian logs or results for this reaction yet.** The drawing, starting structures and plan are ready for review.
+**Prepared for a second cluster run.** A first run on 30 November 2026 gave no barrier: Gaussian's symmetry step failed on the ethylene starting geometry, which was symmetric to 2 × 10⁻⁶ Å but not exactly, and it did not recognise the twofold axis of the cyclohexene starting geometry, so that free energy carried the wrong symmetry number. The starting geometries of ethylene, butadiene and cyclohexene are now exactly symmetric. There are no qualified results for this reaction yet. The drawing, starting structures and plan are ready for review.
 
 ## The question
 
@@ -64,7 +64,7 @@ python dft structures prepare --request examples/diels-alder/structures.json --o
 python examples/diels-alder/build_ts_guess.py NEW_GUESS
 ```
 
-The preparation requested 30 embeddings per molecule, with ETKDGv3, the repository seed 20261113 and MMFF94. Each named starting XYZ is a byte copy of the corresponding `prepared/ID/seed.xyz`.
+The preparation requested 30 embeddings per molecule, with ETKDGv3, the repository seed 20261113 and MMFF94. Each named starting XYZ is a byte copy of the corresponding `prepared/ID/seed.xyz`. Structure preparation makes a seed exactly symmetric when the force field leaves it symmetric to within 0.005 Å and the symmetry includes a rotation axis; the record is in that species' preparation.json.
 
 | Starting file | Choice |
 |---|---|

@@ -18,6 +18,26 @@ def select_protocol(entry, *, repository_pilot):
     raise ValueError('protocol is ineligible for this project')
 
 
+def _symmetry_warning(job,name,raw):
+    try:
+        from .conformers.symmetry import analyse,needs_symmetrization
+    except ModuleNotFoundError as exc:
+        if exc.name=='numpy':
+            return
+        raise
+    from .conformers import read_xyz
+    try:
+        _,elements,xyz = read_xyz(raw)
+        found = analyse(elements,xyz)
+    except ValueError:
+        return  # No symmetry diagnostic is possible for malformed coordinates.
+    if needs_symmetrization(found):
+        n = len(found.operations)
+        return (f'{job}: the starting geometry {name} has {n} symmetry operations to within {found.residual:.0e} Å '
+                "but is not exactly symmetric. Gaussian's symmetry step can fail on such a structure. "
+                'Make it exact with dft structures symmetrize.')
+
+
 def _sources(plan, add, error):
     names = plan.get('structure_sources', [])
     if not isinstance(names,list) or len(names) > 64:
@@ -252,6 +272,10 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
         name = source_spec.get('file')
         if source_spec.get('type')=='file' and isinstance(name,str) and re.fullmatch(r'[\w.-]+\.xyz',name,re.ASCII):
             add(key,'inputs/'+name,name)
+            if 'inputs/'+name in files:
+                warning = _symmetry_warning(key,name,files['inputs/'+name])
+                if warning:
+                    warnings.append(warning)
             elements = species.get(job.get('species'),{}).get('atoms',[])
             if isinstance(elements,list) and len(elements)==1 and 'inputs/'+name in files:
                 from .codes.gaussian16.inputs import xyz_rows

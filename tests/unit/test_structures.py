@@ -63,6 +63,52 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(sorted(sorted(pair) for pair in model['bonds']),expected['bonds'])
         self.assertEqual([a['parent_map'] for a in facts['atoms'][2:]],[1,1,2,2])
 
+    def test_preparation_projects_only_qualifying_xyz_and_records_exports(self):
+        from agentdft.conformers import read_xyz
+        from agentdft.conformers.symmetry import analyse
+        ex = ROOT/'examples/diels-alder'
+        out = self.dir/'prepared'
+        self.command('prepare','--request',ex/'structures.json','--output',out)
+        for path in (ex/'prepared').rglob('*'):
+            if path.suffix in ('.sdf','.xyz'):
+                self.assertEqual(path.read_bytes(),(out/path.relative_to(ex/'prepared')).read_bytes(),path.name)
+        for key,order,kinds in [('eth',8,['C2','i','sigma']),('but',4,['C2','i','sigma']),('chx',2,['C2'])]:
+            folder = out/key
+            record = read_json(folder/'preparation.json')['symmetry']
+            _,elements,xyz = read_xyz((folder/'seed.xyz').read_bytes())
+            found = analyse(elements,xyz,1e-8)
+            self.assertEqual(len(found.operations),order)
+            self.assertLess(found.residual,1e-9)
+            self.assertEqual(found.kinds,kinds)
+            self.assertEqual((record['operations'],record['kinds']),(order,kinds))
+            self.assertGreater(record['residual_before_angstrom'],1e-8)
+            self.assertLess(record['residual_after_angstrom'],1e-9)
+        request = read_json(ex/'structures.json')
+        request['preparation'] = [dict(species='eth',export=[0])]
+        shutil.copyfile(ex/'diels-alder.cdxml',self.dir/'diels-alder.cdxml')
+        req = self.dir/'structures.json'
+        req.write_text(json.dumps(request),encoding='utf8')
+        self.command('prepare','--request',req,'--output',self.dir/'export')
+        folder = self.dir/'export/eth'
+        review = read_json(folder/'preparation.json')
+        entry, = review['exports']
+        self.assertEqual(entry['symmetry'],review['symmetry'])
+        self.assertEqual((folder/entry['files']['xyz']).read_bytes(),(out/'eth/seed.xyz').read_bytes())
+
+    def test_mirror_only_seed_preserves_force_field_xyz(self):
+        from agentdft.conformers import read_xyz
+        from agentdft.conformers.symmetry import analyse
+        ex = ROOT/'examples/endo-exo'
+        out = self.dir/'prepared'
+        self.command('prepare','--request',ex/'structures.json','--output',out)
+        raw = (out/'endo/seed.xyz').read_bytes()
+        _,elements,xyz = read_xyz(raw)
+        found = analyse(elements,xyz)
+        self.assertEqual(found.kinds,['sigma'])
+        self.assertGreater(found.residual,1e-8)
+        self.assertEqual(raw,(ex/'prepared/endo/seed.xyz').read_bytes())
+        self.assertNotIn('symmetry',read_json(out/'endo/preparation.json'))
+
     def test_wedge_cip_inventory_and_provenance(self):
         nodes = [(1,6,0,0,'AS="R"'),(2,9,20,0,''),(3,17,0,20,''),(4,35,-20,0,''),(5,53,0,-20,'')]
         data = drawing(nodes,[(1,2,'Display="WedgeBegin"'),(1,3,''),(1,4,''),(1,5,'')])

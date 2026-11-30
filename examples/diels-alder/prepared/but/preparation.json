@@ -94,14 +94,26 @@
     "sdf": "seed.sdf",
     "sdf_sha256": "14b8d4ba7a9d76e37a6a5c7516428674c54e319c666921deb87b430baeef3cca",
     "xyz": "seed.xyz",
-    "xyz_sha256": "7fdb703a0e9400f8a3562edbbd25a2dcdba0d0b4cd2ae5f55d1109f0e7c70ad0",
+    "xyz_sha256": "a32a25872901d8e543ff39b7269cff931c4cddd8925d339360eee830204cf23f",
     "sdf_coordinate_rounding_max_A": 4.998395172006731e-05
+  },
+  "symmetry": {
+    "tolerance_angstrom": 0.005,
+    "operations": 4,
+    "kinds": [
+      "C2",
+      "i",
+      "sigma"
+    ],
+    "largest_shift_angstrom": 2.769668054107787e-05,
+    "residual_before_angstrom": 5.5392959230271176e-05,
+    "residual_after_angstrom": 9.441193303622685e-11
   },
   "organic_seed": {
     "sdf": "seed.sdf",
     "sdf_sha256": "14b8d4ba7a9d76e37a6a5c7516428674c54e319c666921deb87b430baeef3cca",
     "xyz": "seed.xyz",
-    "xyz_sha256": "7fdb703a0e9400f8a3562edbbd25a2dcdba0d0b4cd2ae5f55d1109f0e7c70ad0",
+    "xyz_sha256": "a32a25872901d8e543ff39b7269cff931c4cddd8925d339360eee830204cf23f",
     "sdf_coordinate_rounding_max_A": 4.998395172006731e-05
   },
   "organic_selection": {

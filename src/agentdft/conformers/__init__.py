@@ -202,9 +202,27 @@ def pair_candidates(organic, candidates, partner, template, donor_hydrogen, rule
     return valid,rejected
 
 
-def sdf_xyz(mol,directory,stem,comment,conf_id=-1,rules=None):
+def read_xyz(raw):
+    lines = raw.decode('utf8').splitlines()
+    if len(lines)<3 or len(lines)!=int(lines[0])+2:
+        raise ValueError('invalid XYZ atom count')
+    rows = [line.split() for line in lines[2:]]
+    if any(len(row)!=4 for row in rows):
+        raise ValueError('expected an element and three XYZ coordinates')
+    return lines[1],[r[0] for r in rows],[[float(v) for v in r[1:]] for r in rows]
+
+
+def write_xyz(path,comment,elements,pos):
+    with path.open('x',encoding='utf8',newline='\n') as stream:
+        stream.write(f'{len(elements)}\n{comment}\n')
+        for el,p in zip(elements,pos,strict=True):
+            stream.write(f'{el:2s} {p[0]: .10f} {p[1]: .10f} {p[2]: .10f}\n')
+
+
+def sdf_xyz(mol,directory,stem,comment,conf_id=-1,rules=None,*,review=None):
     from rdkit import Chem
     import numpy as np
+    from .symmetry import analyse,make_exact,needs_symmetrization
     rules = rules or settings()
     sdf,xyz = (Path(directory)/(stem+ext) for ext in ('.sdf','.xyz'))
     if sdf.exists() or xyz.exists():
@@ -215,10 +233,17 @@ def sdf_xyz(mol,directory,stem,comment,conf_id=-1,rules=None):
     with sdf.open('x',encoding='utf8',newline='\n') as stream, Chem.SDWriter(stream) as writer:
         writer.write(m,confId=conf_id)
     pos = mol.GetConformer(conf_id).GetPositions()
-    with xyz.open('x',encoding='utf8',newline='\n') as stream:
-        stream.write(f'{mol.GetNumAtoms()}\n{comment}\n')
-        for a,p in zip(mol.GetAtoms(),pos):
-            stream.write(f'{a.GetSymbol():2s} {p[0]: .10f} {p[1]: .10f} {p[2]: .10f}\n')
+    elements = [a.GetSymbol() for a in mol.GetAtoms()]
+    xyz_pos = pos
+    # Guess builders read the original four-decimal force-field SDF. Only the XYZ is projected.
+    if review is not None:
+        found = analyse(elements,pos)
+        if needs_symmetrization(found):
+            exact,record = make_exact(elements,pos,analysis=found)
+            if exact is not None:
+                xyz_pos = exact
+                review['symmetry'] = record
+    write_xyz(xyz,comment,elements,xyz_pos)
     check = Chem.SDMolSupplier(str(sdf),removeHs=False,sanitize=True)[0]
     if check is None or check.GetNumAtoms()!=mol.GetNumAtoms() or map_bonds(check)!=map_bonds(mol):
         raise ValueError('SDF readback graph mismatch')
@@ -247,8 +272,9 @@ def _export_candidates(requested, candidates, mol, folder, purpose, rules):
     for cid in dict.fromkeys(requested):
         candidate = by_id[cid]
         model.SetProp('CONFORMER_REVIEW', json.dumps(candidate))
-        files = sdf_xyz(model, folder, f'candidate-{cid}', purpose, cid, rules)
-        exported.append(dict(candidate, files=files))
+        entry = dict(candidate)
+        entry['files'] = sdf_xyz(model, folder, f'candidate-{cid}', purpose, cid, rules, review=entry)
+        exported.append(entry)
     return exported
 
 
@@ -268,7 +294,7 @@ def prepare_3d(job,molecules,records,folder):
             review['exports'] = _export_candidates(job['export'], [], mol, folder, purpose, rules)
         seed = tetrahedral(mol,template,[0,0,0],[1,0,0],0,rules)
         review.update(geometry=geometry_checks(seed,facts['expected_CIP'],rules=rules),
-                      selected=sdf_xyz(seed,folder,'seed',purpose,rules=rules))
+                      selected=sdf_xyz(seed,folder,'seed',purpose,rules=rules,review=review))
     else:
         organic, candidates, embedding = organic_conformers(mol,facts,job.get('count'),rules)
         review.update(embedding=embedding,candidates=candidates,selected=None)
@@ -282,7 +308,7 @@ def prepare_3d(job,molecules,records,folder):
             best = candidates[0]
             idx = best['conf_id']
             seed = organic
-            files = sdf_xyz(organic,folder,'seed',purpose,idx,rules)
+            files = sdf_xyz(organic,folder,'seed',purpose,idx,rules,review=None if template else review)
             review.update(organic_seed=files,selected=files,organic_selection=best,
                           double_bond_stereo_3D=double_bonds_3d(organic,independent_stereo(organic,idx)))
             if template:
@@ -301,7 +327,7 @@ def prepare_3d(job,molecules,records,folder):
                     center_cip = dict(records[template['species']]['expected_CIP'])
                     center_cip.update(facts['expected_CIP'])
                     review.update(selection=record,geometry=geometry_checks(pair,center_cip,rules=rules),
-                                  selected=sdf_xyz(pair,folder,'pair',record['selection'],rules=rules))
+                                  selected=sdf_xyz(pair,folder,'pair',record['selection'],rules=rules,review=review))
     if seed is not None:
         charge = Chem.GetFormalCharge(seed)
         review.update(formula=rdMolDescriptors.CalcMolFormula(seed),atom_count=seed.GetNumAtoms(),charge=charge,
