@@ -11,7 +11,7 @@ from threading import Thread
 
 from ..io import DATA, digest, encoded, publish, read_json
 from ..ledger import unattended
-from .config import configured, validated
+from .config import configured, validated, watcher_reviewer
 
 
 def agent_command(config, template, values):
@@ -37,11 +37,10 @@ def invoke_reviewer(ctrl, packet, config=None, timeout=1800, *, request=None):
             raise ValueError('the watcher runs the configured reviewer with a timeout of 1800 seconds')
         with ctrl.ledger.transaction() as db:
             folder, _, evidence = verify(ctrl, db, packet)
-            configured('reviewer')
             key = ctrl.ledger.request(db, 'review', folder.relative_to(ctrl.root).as_posix(), fingerprint=evidence[-1])
         return dict(request=key, message='The watcher will start the configured reviewer at its next check; its answer will wake you as a new event.')
     if config is None:
-        program = configured('reviewer')
+        program = watcher_reviewer() if request is not None else configured('reviewer')
         source, fingerprint = 'configured reviewer', digest(encoded(program))
     else:
         raw = config.read_bytes()
@@ -96,7 +95,7 @@ def wake(ctrl, packet, config):
         command = [str(python), str(DATA/'dft')]
         values = dict(project=ctrl.root, repository=DATA, packet=packet, events=' '.join(map(str, ids)), token=token,
                       dft=subprocess.list2cmdline(command) if os.name == 'nt' else shlex.join(command))
-        if configured('reviewer', required=False):
+        if watcher_reviewer(required=False):
             values['reviewer'] = (f'A reviewer program is configured on this computer. Request it with `{values["dft"]} '
                 f'review run --project "{ctrl.root}" --packet PACKET_FOLDER`: the watcher starts it within about a minute, '
                 'records its answer itself, and wakes you with that answer as a new event. '

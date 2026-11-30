@@ -1,4 +1,5 @@
 """Publish a pathway and its evidence from one ledger snapshot."""
+import json
 import re
 from ..energy.pathway import expression_name, project_table, publish_table, review_line
 from ..io import publish
@@ -26,10 +27,74 @@ def reviewer_checkpoints(db):
     return lines
 
 
+def _group_handoffs(decisions):
+    rows, groups = [], {}
+    for d in decisions:
+        if d['question'] != 'Accept event handoff':
+            rows.append(d)
+            continue
+        second = d['recorded_at'][:19] if d['recorded_at'] else d['id']
+        key = (d['actor'], d['question'], d['reason'], second)
+        if key not in groups:
+            groups[key] = []
+            rows.append(dict(d, events=groups[key]))
+        groups[key].append(json.loads(d['evidence'])[0])
+    return rows
+
+
+def _comparison_text(states, ref, barrier, ts, *, span=False):
+    def kcal(value):
+        return f'{value:.2f}'.replace('-', '−') + ' kcal/mol'
+    a, b = ref['reactant'], ref['product']
+    left, right = (expression_name(states, side['expression']) for side in (a,b))
+    lines = []
+    if barrier is not None:
+        lines.append(f"Highest forward span — {left} → {ts}, {kcal(barrier)}." if span else
+                     f"ΔG‡ {kcal(barrier)} from {left} to {ts}.")
+    if a['irc_end']:
+        end = f"the IRC end (`{a['irc_end']['id']}`)"
+        if a['gap_kcal'] is not None:
+            end += (', the same state (gap 0.00 kcal/mol)' if a['chosen']['id'] == a['irc_end']['id'] else
+                    f", {kcal(a['gap_kcal'])} above the chosen reactant")
+        if ref['irc_barrier_kcal'] is not None:
+            quantity = 'the span' if span else 'ΔG‡'
+            lines.append(f"From {end}, {quantity} is {kcal(ref['irc_barrier_kcal'])}.")
+        elif a['gap_kcal'] is not None:
+            lines.append(f"The connected reactant is {end}.")
+    if b['gap_kcal'] is not None:
+        end = b['irc_end']['id']
+        right += (f" (IRC end `{end}`, gap 0.00 kcal/mol)" if b['chosen']['id'] == end else
+                  f", {kcal(b['gap_kcal'])} below the IRC end (`{end}`)")
+    if ref['reaction_kcal'] is not None:
+        lines.append(f"ΔG {kcal(ref['reaction_kcal'])} from {a['chosen']['name']} to {right}.")
+    elif b['gap_kcal'] is not None:
+        lines.append(f"The product reference is {right}.")
+    if ref['irc_reaction_kcal'] is not None:
+        lines.append(f"Between the IRC ends, ΔG {kcal(ref['irc_reaction_kcal'])}.")
+    for side, label in ((a,'reactant'),(b,'product')):
+        if '|' in side['expression'] and not side['irc_end']:
+            lines.append(f"The IRC-end {label} comparison is unavailable.")
+    return ' '.join(lines)
+
+
+def step_line(step, states):
+    a, b = (expression_name(states, step[k]) for k in ('reactant','product'))
+    ref = step['energy_reference']
+    label = f"{step['id']} ({a} → {b})"
+    if step['status'] == 'verified' and ref['reactant']['irc_end'] and ref['product']['irc_end']:
+        label = step['id']
+    text = _comparison_text(states, ref, step['barrier'], expression_name(states,step['ts']) if step['ts'] else None)
+    if step['status'] != 'verified':
+        missing = ', '.join(expression_name(states, key) for key in step['missing_states'])
+        text = 'barrier unresolved.' + (f" No qualified energy yet for: {missing}." if missing else '') + ' ' + text
+    return f"- {label} — {text.rstrip()}"
+
+
 def write_pathway(ctrl, db, history, entries):
     table = project_table(ctrl, db)
     decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
     table.update(verdict_history=entries, lead_decisions=decisions)
+    decisions = _group_handoffs(decisions)
     conventions, budget = table['conventions'], table['budget']
     states = {s['id']:s for s in table['states']}
     def name(expr):
@@ -80,12 +145,7 @@ def write_pathway(ctrl, db, history, entries):
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     for step in table['steps']:
-        label = f"{step['id']} ({name(step['reactant'])} → {name(step['product'])})"
-        if step['status'] == 'verified':
-            lines.append(f"- {label} — {name(step['reactant'])} → {name(step['ts'])}, ΔG‡ {fmt(step['barrier'])} kcal/mol.")
-        else:
-            missing = ', '.join(map(name, step['missing_states']))
-            lines.append(f"- {label} — barrier unresolved." + (f" No qualified energy yet for: {missing}." if missing else ''))
+        lines.append(step_line(step,states))
         for decision in decisions:
             if decision['scope'] == step['id'] and decision['question'] in labels:
                 lines.extend(['', '  ' + labels[decision['question']], *decision_block(decision)])
@@ -93,8 +153,14 @@ def write_pathway(ctrl, db, history, entries):
     lines += ['', '## Ordered paths', '']
     for path in table['paths']:
         span = path['highest_span']
-        value = f"{name(span['minimum'])} → {name(span['ts'])}, {fmt(span['kcal'])} kcal/mol" if span else 'incomplete'
-        lines.append(f"- {path['id']} — {' → '.join(map(name, path['states']))}. Highest forward span — {value}.")
+        if span:
+            ref = span['energy_reference']
+            text = _comparison_text(states, ref, span['kcal'], name(span['ts']), span=True)
+            if len(path['steps']) > 1:
+                text = ' → '.join(map(name, path['states'])) + '. ' + text
+            lines.append(f"- {path['id']} — {text}")
+        else:
+            lines.append(f"- {path['id']} — {' → '.join(map(name, path['states']))}. Highest forward span — incomplete.")
     for row in table['effective']:
         lines.append(f"- {row['name']} — Boltzmann effective barrier {fmt(row['delta_g'])} kcal/mol "
                      f"({', '.join(map(name, row['ts_used']))} over {', '.join(map(name, row['reactants_used']))}).")
@@ -115,12 +181,16 @@ def write_pathway(ctrl, db, history, entries):
         lines.append('A state written “lowest of N” is the alternative with the lowest harmonic free energy among N qualified alternatives, and it stays unresolved until all N are qualified.')
     lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history]
     for d in decisions:
-        if d['id'] not in displayed:
+        if d['id'] not in displayed and 'events' not in d:
             lines.extend(['', f"- {d['question']} — {d['scope']}", *decision_block(d)])
     lines.extend(reviewer_checkpoints(db))
     lines.extend(['', '## Lead decision history', ''])
     for d in decisions:
         when = d['recorded_at'] + ' UTC' if d['recorded_at'] else 'time unrecorded'
+        if 'events' in d:
+            events = ', '.join(map(str, sorted(d['events'])))
+            lines.extend([f"- {when} — {d['actor']}, {d['question']} (events {events}).", *decision_block(d)])
+            continue
         first = re.split(r'(?<=[.!?])\s+|\n\s*\n', d['reason'], maxsplit=1)[0]
         lines.append(f"- {when} — {d['actor']}, {d['decision']} ({d['scope']}). "
                      f"{' '.join(first.split())} [Full reason](#decision-{d['id']})")

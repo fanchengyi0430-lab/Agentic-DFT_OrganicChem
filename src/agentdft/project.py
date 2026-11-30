@@ -1,6 +1,7 @@
 """Initialize an immutable plan, protocol, input sources and ledger in a fresh directory."""
 import datetime
 import json
+import os
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ from .io import DATA, EXAMPLE, SIM_SITE, digest, encoded, publish, read_json
 from .graph import GATES, ID, compile_graph
 from .ledger import Ledger
 from .site import allocation, load
-from .site.onboarding import binding, cache_policy, named, settings
+from .site.onboarding import binding, cache_policy, named, private_dir, settings
 from .notices import ARCHIVE_OFF
 
 
@@ -79,6 +80,8 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
     root.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=root.parent) as tmp:
         stage = Path(tmp) / 'project'
+        if os.name == 'nt':
+            private_dir(stage, system_admins=True)
         for folder in ('inputs', 'plan', 'runs', 'gates', 'reviews', 'results', 'archive'):
             (stage / folder).mkdir(parents=True)
         files = {'plan/plan.json': source, 'plan/protocol.json': proto_file, 'plan/recovery.json': DATA / 'references/recovery.json'}

@@ -9,11 +9,16 @@ from ..io import digest, publish
 
 
 def review_digest(table):
-    """Project tables carry a status string. Standalone review records bind all other fields."""
-    excluded = {'review'}
+    """Bind the original scientific table. IRC reference annotations describe those same levels."""
+    excluded = {'review', 'zero_reference'}
     if isinstance(table.get('review'), str):
         excluded.update(('budget', 'reviewed_at', 'lead_decisions', 'verdict_history'))
     payload = {k: v for k, v in table.items() if k not in excluded}
+    if 'steps' in payload:
+        payload['steps'] = [{k:v for k,v in step.items() if k != 'energy_reference'} for step in payload['steps']]
+    if 'paths' in payload:
+        payload['paths'] = [dict(path, highest_span={k:v for k,v in path['highest_span'].items() if k != 'energy_reference'})
+                            if path.get('highest_span') else path for path in payload['paths']]
     return digest(json.dumps(payload, sort_keys=True, ensure_ascii=False, allow_nan=False,
                              separators=(',', ':')).encode('utf-8'))
 
@@ -209,7 +214,15 @@ def render(table, output, *, from_project=False):
             conditions.append(f"{c['pressure_atm']} atm")
         zero = states[c['reference_zero']]
         heading = 'Free-energy profile relative to ' + _state_name(zero)
-        lines = [heading, '//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]
+        lines = [heading]
+        ref = table.get('zero_reference')
+        if ref and ref['gap_kcal'] is not None:
+            lines.append(f"Zero is {ref['chosen']['name']}. The IRC end lies {ref['gap_kcal']:.2f} kcal/mol above it."
+                         if ref['chosen']['id'] != ref['irc_end']['id'] else
+                         f"Zero is {ref['chosen']['name']}, the IRC end (gap 0.00 kcal/mol).")
+        elif ref and ref['chosen'] and '|' in ref['expression']:
+            lines.append(f"Zero is {ref['chosen']['name']}. The IRC-end offset is unavailable.")
+        lines += ['//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]
         if from_project:
             review = table.get('review')
             lines.append(review[:1].upper() + review[1:] if isinstance(review, str)

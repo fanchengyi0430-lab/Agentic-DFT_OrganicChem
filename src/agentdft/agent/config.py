@@ -16,6 +16,11 @@ from ..watch import validate_wake
 
 CHECK_PROMPT = ('This is a configuration check of the dft tool. Do not read or change any file. '
                 'Reply with the single word READY and nothing else.')
+MISSING_PROGRAM = 'No {role} program is configured on this computer; the user sets one up with dft agent configure --role {role}.'
+
+
+class ReviewerUnavailable(ValueError):
+    pass
 
 
 def validated(argv):
@@ -44,7 +49,7 @@ def configured(role, *, required=True):
     entry = load().get(role)
     if entry is None:
         if required:
-            raise ValueError(f'No {role} program is configured on this computer; the user sets one up with dft agent configure --role {role}.')
+            raise ValueError(MISSING_PROGRAM.format(role=role))
         return None
     if not isinstance(entry, dict) or 'argv' not in entry:
         raise ValueError(f'Invalid {role} entry in {settings()/"agents.json"}')
@@ -73,11 +78,25 @@ def show():
                 reviewer=data.get('reviewer','not configured'))
 
 
-def check(role, trial, timeout):
-    from ..review import answer_text, first_line
+def executable(role):
     argv = configured(role)
     if not Path(argv[0]).is_file() or not os.access(argv[0], os.X_OK):
         raise ValueError(f'The configured {role} program cannot be executed: {argv[0]}')
+    return argv
+
+
+def watcher_reviewer(*, required=True):
+    try:
+        return executable('reviewer')
+    except (OSError, ValueError):
+        if required:
+            raise ReviewerUnavailable(MISSING_PROGRAM.format(role='reviewer')) from None
+        return None
+
+
+def check(role, trial, timeout):
+    from ..review import answer_text, first_line
+    argv = executable(role)
     if timeout <= 0:
         raise ValueError('the timeout must be positive')
     result = dict(role=role, program=argv[0])

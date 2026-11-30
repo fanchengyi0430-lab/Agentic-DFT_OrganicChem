@@ -28,6 +28,16 @@ class ProjectCase(unittest.TestCase):
         self.assertEqual(rc, 0, out.getvalue())
         return json.loads(out.getvalue())['result']
 
+    def lead(self, *args):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.dict('os.environ', AGENTDFT_UNATTENDED='1'))
+            for module in ('agent.config', 'site.onboarding', 'project'):
+                lookup = stack.enter_context(patch('agentdft.'+module+'.settings', side_effect=PermissionError))
+                stack.callback(lookup.assert_not_called)
+            for name in ('named', 'SshTransport', 'SimulatedTransport'):
+                stack.enter_context(patch('agentdft.controller.'+name, side_effect=AssertionError))
+            return cli.dispatch(cli.parser().parse_args([*map(str,args),'--project',str(self.root)]))
+
     def start(self, cap=None):
         initialize(self.root, cap=cap)
         self.ctrl = Controller(self.root)

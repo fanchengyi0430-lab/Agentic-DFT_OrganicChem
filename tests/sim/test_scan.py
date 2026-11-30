@@ -41,7 +41,10 @@ class RelaxedScanTests(ProjectCase):
         self.assertNotIn('saddle',ctrl.job_status(ready_only=True)['ready'])
         with self.assertRaisesRegex(ValueError,'unknown scan point'):
             ctrl.select_scan_point('saddle',3,'Review completed')
-        ctrl.select_scan_point('saddle',1,'Start the search from the first frame')
+        reason = self.root/'reason.txt'
+        reason.write_text('Start the search from the first frame')
+        selected = self.lead('job','select-point','--job','saddle','--point',1,'--reason-file',reason)
+        self.assertEqual(selected,dict(job='saddle',point=1,attempt=result['attempt']))
         self.assertIn('saddle',ctrl.job_status(ready_only=True)['ready'])
         self.assertIn('C 1.0 0.0 0.0',ctrl.show_job('saddle')['input.gjf'])
 

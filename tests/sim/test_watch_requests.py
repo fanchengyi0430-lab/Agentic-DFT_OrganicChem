@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 from contextlib import closing
@@ -24,12 +25,6 @@ from tests.support import ProjectCase
 
 
 class WatchRequests(ProjectCase):
-    def lead(self, *args):
-        with patch.dict(os.environ, AGENTDFT_UNATTENDED='1'), patch('agentdft.controller.named',side_effect=PermissionError), \
-                patch('agentdft.controller.SshTransport',side_effect=AssertionError), \
-                patch('agentdft.controller.SimulatedTransport',side_effect=AssertionError):
-            return cli.dispatch(cli.parser().parse_args([*map(str,args),'--project',str(self.root)]))
-
     def configure(self, role, code):
         path = self.root.parent/(role+'.json')
         path.write_text(json.dumps([sys.executable,'-B','-X','utf8','-c',code,'{prompt}']))
@@ -79,6 +74,8 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
 (p/'lead-finished').touch()
 """)
         self.assertIsNone(self.lead('resume')['last_watcher_tick'])
+        self.assertIn('guess',self.lead('next')['ready'])
+        self.assertTrue(self.lead('job','show','--job','guess')['input.gjf'])
         self.request('guess')
         with self.assertRaisesRegex(ValueError,'already pending'):
             self.request('guess')
@@ -104,6 +101,9 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             self.request('ts')
         reason = self.root/'reason.txt'
         reason.write_text('Restart from optimization step 3 using the smaller step.')
+        self.assertTrue(self.lead('job','assess','--step','claisen','--reason-file',reason)['decision'])
+        with self.assertRaisesRegex(ValueError,'a planned scan successor'):
+            self.lead('job','select-point','--job','ts','--point',1,'--reason-file',reason)
         recipe = self.root/'recovery.json'
         recipe.write_text('{"recipe":"ts_search","step":3}')
         self.lead('decide','--attempt',held['attempt'],'--verdict','transition_state','--kind','retry',
@@ -138,6 +138,15 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         self.assertTrue((self.root/'lead-finished').exists(), (self.root/'reviews'/('wake-'+packet['claim_token']+'.log')).read_text())
         self.assertEqual(len(tick(c)['advanced']),2)
         self.assertEqual([self.lead('status')['attempts'][j]['state'] for j in ('irc_f','irc_r')],['RUNNING']*2)
+        for command, key in [('energies','table'),('report','report')]:
+            self.assertTrue((self.root/self.lead(command)[key]).is_file())
+        with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
+            if importlib.util.find_spec('matplotlib') is None:
+                with self.assertRaises(ModuleNotFoundError):
+                    self.lead('diagram')
+            else:
+                diagram = self.lead('diagram')
+                self.assertTrue((self.root/'results'/diagram['svg']).is_file())
 
     def test_running_limit_orders_requests_and_preauthorized_successor(self):
         plan = read_json(EXAMPLE/'plan.json')
@@ -249,12 +258,62 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         event, = tick(c)['events']
         self.assertEqual((event['request'],event['outcome'],event['detail']),(request,state,detail))
 
+    def test_watcher_refuses_missing_or_invalid_reviewer(self):
+        from agentdft.agent import wake
+        c = self.start()
+        packet = self.lead('review','packet','--plan')['packet']
+        reason = 'No reviewer program is configured on this computer; the user sets one up with dft agent configure --role reviewer.'
+        self.configure('lead',"print('received')")
+        settings_file = Path(os.environ['DFT_SETTINGS_DIR'])/'agents.json'
+        settings = read_json(settings_file)
+        for reviewer in (None, {'argv':[]}, {'argv':[str(self.root/'missing.exe'),'{prompt}']}):
+            with self.subTest(reviewer=reviewer):
+                settings_file.write_text(json.dumps(settings if reviewer is None else dict(settings,reviewer=reviewer)))
+                request = self.review(packet)
+                self.assertEqual(self.lead('status')['requests'][-1]['state'],'pending')
+                with patch('agentdft.agent.detached') as launch:
+                    result = tick(c)
+                    launch.assert_not_called()
+                self.assertEqual(result['review_launches'],[])
+                event, = result['events']
+                self.assertEqual((event['request'],event['kind'],event['target'],event['outcome'],event['detail']),
+                                 (request,'review',Path(packet).relative_to(c.root).as_posix(),'refused',{'reason':reason}))
+                delivery = self.lead('resume')
+                path = c.root/delivery['packet']
+                inbox = read_json(path)
+                self.assertEqual(inbox['request_events'],[event])
+                with patch('agentdft.agent.detached') as launch:
+                    launch.return_value.pid = 1
+                    wake(c,path,None)
+                    self.assertIn('No reviewer program is configured',launch.call_args.args[0][-1])
+                self.lead('watch','ack','--token',inbox['claim_token'],'--event',event['event_id'],'--handoff',reason)
+
+    def test_review_refusal_survives_missing_lead(self):
+        c = self.start()
+        request = self.review(self.lead('review','packet','--plan')['packet'])
+        with self.assertRaisesRegex(ValueError,'No lead program is configured'):
+            tick(c,configured_lead=True)
+        event, = self.lead('resume')['events']
+        self.assertEqual((event['request'],event['outcome']),(request,'refused'))
+
+    def test_reviewer_removed_between_claim_and_worker(self):
+        from agentdft.watch.requests import run_review
+        c = self.start()
+        self.configure('reviewer',"print('AGREE')")
+        request = self.review(self.lead('review','packet','--plan')['packet'])
+        with patch('agentdft.agent.detached') as launch:
+            self.assertEqual(tick(c)['review_launches'],[request])
+        token = launch.call_args.args[-1]['AGENTDFT_REVIEW_CLAIM']
+        (Path(os.environ['DFT_SETTINGS_DIR'])/'agents.json').unlink()
+        with patch.dict(os.environ,AGENTDFT_REVIEW_CLAIM=token), self.assertRaisesRegex(ValueError,'No reviewer program') as refused:
+            run_review(c.root,request)
+        event, = tick(c)['events']
+        self.assertEqual((event['request'],event['outcome'],event['detail']),(request,'refused',{'reason':str(refused.exception)}))
+
     def test_review_lease_duplicate_and_invalidated_packet(self):
         from agentdft.agent import detached
         c = self.start()
         packet = self.lead('review','packet','--plan')['packet']
-        with self.assertRaisesRegex(ValueError,'No reviewer'):
-            self.review(packet)
         self.configure('reviewer',"print('AGREE')")
         request = self.review(packet)
         def crash(argv, cwd, stream, env):

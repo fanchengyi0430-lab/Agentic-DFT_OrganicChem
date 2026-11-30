@@ -181,10 +181,6 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
         raise ValueError('max-running must be a nonnegative integer')
     if type(lease_seconds) != int or lease_seconds <= 0:
         raise ValueError('launch lease must be a positive number of seconds')
-    if configured_lead:
-        from ..agent.config import configured
-        configured('lead')
-        wake = [sys.executable, '-B', str(DATA/'dft'), 'agent', 'wake', '--project', str(ctrl.root), '--packet', '{packet}']
     if wake is not None:
         validate_wake(wake)
     with ctrl.ledger.transaction(wait=False) as db:
@@ -231,6 +227,10 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
     result.update(events=queued(ctrl), budget=ctrl.budget())
     with ctrl.ledger.transaction() as db:
         result.update(ctrl.access_notice(db))
+    if configured_lead:
+        from ..agent.config import configured
+        configured('lead')
+        wake = [sys.executable, '-B', str(DATA/'dft'), 'agent', 'wake', '--project', str(ctrl.root), '--packet', '{packet}']
     if not inbox and (wake is None or access_failed()):
         return
     claimed = _packet(ctrl, wake is not None)

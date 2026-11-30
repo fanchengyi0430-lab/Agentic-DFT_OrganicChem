@@ -11,6 +11,8 @@ from xml.etree import ElementTree
 
 from agentdft.codes.gaussian16.inputs import job_roles, make_input, xyz_rows
 from agentdft.controller import Controller
+from agentdft.energy.diagram import review_digest
+from agentdft.energy.pathway import project_table
 from agentdft.graph import GATES
 from agentdft.io import DATA, read_json
 from agentdft.project import initialize
@@ -238,17 +240,49 @@ class PilotRehearsal(ProjectCase):
         names = {s['id']:s['name'] for s in table['states']}
         self.assertEqual((names[step['reactant']], names[step['product']]),
                          ('allyl vinyl ether, shape 2 (lowest of 3)', '4-pentenal, shape 1 (lowest of 4)'))
-        command('review-table', '--answer', 'agree', '--reason-file',
-                reason('table-review.txt', 'AGREE\nThe qualified shapes and the connected endpoints support the reported differences.'))
+        ref = step['energy_reference']
+        self.assertEqual(table['paths'][0]['highest_span']['energy_reference'], ref)
+        self.assertEqual(table['zero_reference'], ref['reactant'])
+        for side, chosen, end, gap in [('reactant','ave_c2','ave_irc',1.14),('product','pent_c1','pent_irc',0.76)]:
+            self.assertEqual(ref[side]['chosen'], dict(id=chosen,name=names[chosen]))
+            self.assertEqual(ref[side]['irc_end'], dict(id=end,name=names[end]))
+            self.assertEqual(round(ref[side]['gap_kcal'],2), gap)
+        with patch.dict(ctrl.plan['energy'],reference_zero='ave_c2'), ctrl.ledger.transaction() as db:
+            self.assertEqual(project_table(ctrl,db)['zero_reference'],dict(ref['reactant'], expression='ave_c2'))
+        self.assertEqual([round(ref[k],2) for k in ('irc_barrier_kcal','reaction_kcal','irc_reaction_kcal')],
+                         [31.87,-17.26,-17.64])
+        for file, sha in [('differences.csv','554b9a94594bd663cc6938ed110c4f686850715aecac4ccd1deac429b5f58dc8'),
+                          ('state-energies.csv','0e52654f875886548ac616ac21917a5a676553b7594893b92cfd8ba521a870f3')]:
+            self.assertEqual(hashlib.sha256((results/file).read_bytes()).hexdigest(),sha)
+        # Apply the pre-annotation fingerprint algorithm to the same attempt IDs and evidence.
+        legacy = json.loads((results/'energy-table.json').read_bytes())
+        for key in ('review','budget','zero_reference'):
+            del legacy[key]
+        del legacy['steps'][0]['energy_reference'], legacy['paths'][0]['highest_span']['energy_reference']
+        old_digest = hashlib.sha256(json.dumps(legacy,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+        self.assertEqual(review_digest(table),old_digest)
         command('report')
-        self.assertIn('Review status — energy table reviewed by a fresh reviewer: AGREE',
-                      (results/'report.md').read_text(encoding='utf8'))
+        packet = Path(command('review','packet','--table')['packet'])
+        self.assertEqual(read_json(packet/'manifest.json')['review_digest'],old_digest)
+        review = command('review-table', '--answer', 'agree', '--reason-file',
+                reason('table-review.txt', 'AGREE\nThe qualified shapes and the connected endpoints support the reported differences.'))
+        self.assertEqual(review['table_sha256'],old_digest)
+        command('report')
+        report = (results/'report.md').read_text(encoding='utf8')
+        self.assertIn('Review status — energy table reviewed by a fresh reviewer: AGREE',report)
+        step_line, path_line = [line for line in report.splitlines() if line.startswith(('- claisen —','- chair —'))]
+        for line in (step_line,path_line):
+            for phrase in ('33.00 kcal/mol','allyl vinyl ether, shape 2','1.14 kcal/mol','ave_irc','31.87 kcal/mol',
+                           '−17.26 kcal/mol','4-pentenal, shape 1','0.76 kcal/mol','pent_irc','−17.64 kcal/mol'):
+                self.assertIn(phrase,line)
+        self.assertIn(step_line,(packet/'REVIEW.md').read_text(encoding='utf8'))
         if importlib.util.find_spec('matplotlib') is not None:
             with patch.dict(os.environ, MPLCONFIGDIR=str(self.root.parent/'fonts')):
                 command('diagram')
             labels = [n.text for n in ElementTree.parse(results/'profile.svg').iter('{http://www.w3.org/2000/svg}text')]
             self.assertTrue(any(s.startswith('Energy table reviewed') for s in labels))
             self.assertIn('Free-energy profile relative to ' + names[step['reactant']], ' '.join(labels))
+            self.assertIn('Zero is allyl vinyl ether, shape 2. The IRC end lies 1.14 kcal/mol above it.', ' '.join(labels))
             for label in ('allyl vinyl ether, shape 2', '(lowest of 3)', '4-pentenal, shape 1', '(lowest of 4)'):
                 self.assertIn(label, labels)
             self.assertNotIn('|', ' '.join(labels))

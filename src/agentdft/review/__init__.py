@@ -4,11 +4,11 @@ import os
 from pathlib import Path
 import re
 import shutil
-from tempfile import TemporaryDirectory
 import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest
-from ..io import DATA, digest, encoded, publish
+from ..io import DATA, digest, encoded, project_stage, publish
+from ..report.pathway import step_line
 from ..transport.helper import file_hash
 
 
@@ -60,7 +60,7 @@ def _ancestors(ctrl, db, jobs):
     return [key for key in ctrl.jobs if key in sources]
 
 
-def _brief(ctrl, checkpoint, jobs, role, files):
+def _brief(ctrl, checkpoint, jobs, role, files, table=None):
     checkpoints = {'plan': ('the plan before approval', 'The plan,'),
                    'table': ('the final energy table', 'The final energy table.')}
     sections = [checkpoints[checkpoint]] if checkpoint in checkpoints else []
@@ -82,6 +82,9 @@ def _brief(ctrl, checkpoint, jobs, role, files):
         lines.extend(['## ' + title, '', '> ' + paragraph.removeprefix('- '), ''])
     if jobs:
         lines.extend(['Agreement releases ' + ', '.join(jobs) + '.', ''])
+    if table and table['steps']:
+        states = {s['id']:s for s in table['states']}
+        lines.extend(['## Step energy references', '', *[step_line(s, states) for s in table['steps']], ''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
                   '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
                   '', 'The manifest also fingerprints REVIEW.md.', ''])
@@ -92,8 +95,8 @@ def build_packet(ctrl, checkpoint, jobs=()):
     jobs = list(dict.fromkeys(jobs))
     packets = _inside(ctrl.root/'reviews/packets', ctrl.root)
     packets.mkdir(exist_ok=True)
-    with ctrl.ledger.transaction() as db, TemporaryDirectory(dir=packets) as tmp:
-        stage = Path(tmp)/'packet'
+    with ctrl.ledger.transaction() as db, project_stage(packets) as tmp:
+        stage = tmp/'packet'
         stage.mkdir()
         files = []
         def add(name, data):
@@ -101,9 +104,10 @@ def build_packet(ctrl, checkpoint, jobs=()):
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
             files.append(dict(path=name, size=len(data), sha256=digest(data)))
-        def copy(source, name):
+        def copy(source, name, artifact=None):
             src = _inside(ctrl.root/source, ctrl.root)
-            pin = db.execute('SELECT size,sha256 FROM artifacts WHERE path=? ORDER BY id DESC LIMIT 1', (source,)).fetchone()
+            pin = db.execute('SELECT size,sha256 FROM artifacts WHERE path=? AND id=coalesce(?,id) ORDER BY id DESC LIMIT 1',
+                             (source, artifact)).fetchone()
             if not pin:
                 raise ValueError('missing pinned packet evidence: ' + source)
             dest = stage/name
@@ -126,12 +130,13 @@ def build_packet(ctrl, checkpoint, jobs=()):
         add('reviewer.md', role)
         manifest = dict(checkpoint=checkpoint, jobs=jobs, files=files)
         sources = []
+        table = None
         if checkpoint == 'table':
             table = project_table(ctrl, db)
-            publish_table(ctrl, db, table)
+            publications = publish_table(ctrl, db, table)
             manifest['review_digest'] = review_digest(table)
-            for name in ('results/energy-table.json', 'results/state-energies.csv', 'results/differences.csv'):
-                copy(name, name)
+            for name, artifact in publications.items():
+                copy(name, name, artifact)
             sources = ctrl.jobs
         elif checkpoint == 'job':
             sources = _ancestors(ctrl, db, jobs)
@@ -143,7 +148,7 @@ def build_packet(ctrl, checkpoint, jobs=()):
                 for name in ('input.gjf','output.log'):
                     copy(f'runs/{attempt}/{name}', folder+name)
                 copy(f'gates/{attempt}.json', folder+'check.json')
-        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files))
+        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table))
         raw = encoded(manifest)
         (stage/'manifest.json').write_bytes(raw)
         for path in stage.rglob('*'):

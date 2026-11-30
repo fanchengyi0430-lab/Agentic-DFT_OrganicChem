@@ -7,10 +7,9 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
-import tempfile
 import time
 
-from ..io import digest, encoded, publish
+from ..io import digest, encoded, project_stage, publish
 from ..site.onboarding import binding, folder, policy
 from . import helper
 
@@ -153,9 +152,9 @@ class SshTransport:
 
     def collect(self, identity, destination=None, archive=True, before_transfer=None, renew=None):
         if destination is None:
-            with tempfile.TemporaryDirectory(dir=self.project) as stage:
-                self.collect(identity, Path(stage), False)
-                return (Path(stage) / 'output.log').read_bytes()
+            with project_stage(self.project) as stage:
+                self.collect(identity, stage, False)
+                return (stage / 'output.log').read_bytes()
 
         channel = direct_collection(self.site) if self.site['login_mode'] == 'direct' else nullcontext(self.request)
         with channel as exchange:

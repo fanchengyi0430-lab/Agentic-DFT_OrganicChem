@@ -42,6 +42,7 @@ def submissions(ctrl, max_running, advanced, observations):
 
 def launch_reviews(ctrl, launched):
     from ..agent import detached
+    from ..agent.config import ReviewerUnavailable, watcher_reviewer
     with ctrl.ledger.transaction() as db:
         for row in db.execute("SELECT id FROM requests WHERE state='launched' AND expires<=?", (ctrl.transport.now,)).fetchall():
             ctrl.ledger.finish_request(db, row['id'], 'failed', dict(reason='reviewer did not finish before its lease expired'))
@@ -53,6 +54,7 @@ def launch_reviews(ctrl, launched):
                 _, _, evidence = verify(ctrl, db, ctrl.root/row['target'])
                 if evidence[-1] != row['fingerprint']:
                     raise ValueError('review packet differs from requested fingerprint')
+                watcher_reviewer()
                 db.execute("UPDATE requests SET state='launched',token=?,expires=?,updated=CURRENT_TIMESTAMP WHERE id=?",
                            (token, ctrl.transport.now + REVIEW_TIMEOUT + 300, row['id']))
             env = dict(os.environ, AGENTDFT_REVIEW_CLAIM=token)
@@ -62,11 +64,13 @@ def launch_reviews(ctrl, launched):
             launched.append(row['id'])
         except (OSError, ValueError, KeyError) as exc:
             with ctrl.ledger.transaction() as db:
-                ctrl.ledger.finish_request(db, row['id'], 'failed', dict(reason=str(exc)))
+                state = 'refused' if isinstance(exc, ReviewerUnavailable) else 'failed'
+                ctrl.ledger.finish_request(db, row['id'], state, dict(reason=str(exc)))
 
 
 def run_review(project, key):
     from ..agent import invoke_reviewer
+    from ..agent.config import ReviewerUnavailable
     from ..controller import Controller
     # Consume the launcher's one-use token before starting the configured program.
     ledger = Ledger(project)
@@ -85,5 +89,6 @@ def run_review(project, key):
     except Exception as exc:
         with ledger.transaction() as db:
             if db.execute("SELECT 1 FROM requests WHERE id=? AND state='launched' AND token=?", (key,token)).fetchone():
-                ledger.finish_request(db, key, 'failed', dict(reason=str(exc)))
+                state = 'refused' if isinstance(exc, ReviewerUnavailable) else 'failed'
+                ledger.finish_request(db, key, state, dict(reason=str(exc)))
         raise

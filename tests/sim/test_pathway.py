@@ -260,6 +260,62 @@ class PathwayTests(ProjectCase):
             difference(states,dict(name='atoms',**{'from':'a','to':'b'}))
         self.assertIsNone(difference(states,{'name':'missing','from':'a','to':'c'})['delta_g'])
 
+    def test_irc_references_follow_the_span_and_qualify_independently(self):
+        from agentdft.codes.gaussian16.parser import H2K
+        def level(k, g):
+            return dict(name=k, small_job=k, atoms=['H'], charge=0, e=g,h=g,g=g,gq=g)
+        states = {k:level(k,g) for k,g in [('a',0.01),('low',0),('b',0.02),('c',0.03),('t',0.04),('u',0.06)]}
+        states['a|low'] = level('lowest',0)
+        steps = [dict(id='one',reactant='a|low',product='b',ts='t',paths=['route']),
+                 dict(id='two',reactant='b',product='c',ts='u',paths=['route'])]
+        ends = {'a':('t','one','reactant'),'b':('t','one','product'),'c':('u','two','product')}
+        rows, paths = pathways(states,steps,[],ends)
+        first = rows[0]['energy_reference']
+        self.assertEqual(first['product']['irc_end'],first['product']['chosen'])
+        self.assertEqual(first['product']['gap_kcal'],0.0)
+        self.assertIsNone(rows[1]['energy_reference']['reactant']['irc_end'])
+        span = paths[0]['highest_span']
+        self.assertEqual((span['minimum'],span['ts']),('a|low','u'))
+        ref = span['energy_reference']
+        self.assertEqual((ref['reactant'],ref['product']), (first['reactant'],rows[1]['energy_reference']['product']))
+        self.assertAlmostEqual(ref['irc_barrier_kcal'],0.05*H2K)
+        self.assertAlmostEqual(ref['irc_reaction_kcal'],0.02*H2K)
+        states['low']['g'] = states['a|low']['g'] = None
+        rows, paths = pathways(states,steps,[],ends)
+        first = rows[0]['energy_reference']
+        self.assertIsNone(paths[0]['highest_span'])
+        self.assertIsNone(first['reactant']['chosen'])
+        self.assertIsNone(first['reactant']['gap_kcal'])
+        self.assertIsNone(first['reaction_kcal'])
+        self.assertAlmostEqual(first['irc_barrier_kcal'],0.03*H2K)
+        self.assertAlmostEqual(first['irc_reaction_kcal'],0.01*H2K)
+        states['a']['g'] = None
+        rows, _ = pathways(states,steps,[],ends)
+        first = rows[0]['energy_reference']
+        self.assertIsNone(first['reactant']['irc_end'])
+        self.assertIsNone(first['irc_barrier_kcal'])
+        self.assertIsNone(first['irc_reaction_kcal'])
+
+    def test_report_groups_handoffs_without_changing_the_decisions(self):
+        self.open_pathway()
+        with self.ctrl.ledger.transaction() as db:
+            for event, second, text in [(5,'00.100','Checked both.'),(7,'00.200','Separate note.'),
+                                        (9,'00.900','Checked both.'),(12,'01.000','Checked both.')]:
+                key = self.ctrl.ledger.decision(db,'lead','Accept event handoff',[event,'request-1'],'acknowledge',
+                                                text,'request-1','resume from this handoff')
+                db.execute('UPDATE decisions SET recorded_at=? WHERE id=?',('2026-01-01 00:00:'+second,key))
+        self.command('report')
+        report = (self.root/'results/report.md').read_text(encoding='utf8')
+        self.assertEqual(report.count('Accept event handoff'),3)
+        self.assertEqual(report.count('Checked both.'),2)
+        self.assertEqual(report.count('Separate note.'),1)
+        for events in ('5, 9','7','12'):
+            self.assertIn(f'events {events}',report)
+        decisions = read_json(self.root/'results/energy-table.json')['lead_decisions']
+        self.assertEqual([json.loads(d['evidence'])[0] for d in decisions],[5,7,9,12])
+        with self.ctrl.ledger.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Accept event handoff'").fetchone()[0],4)
+
     def test_sums_alternatives_and_largest_preceding_rise(self):
         from agentdft.codes.gaussian16.parser import H2K
         def level(g, atoms):

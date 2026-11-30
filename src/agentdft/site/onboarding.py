@@ -44,18 +44,19 @@ def sid():
     return next(csv.reader([value.strip()]))[-1]
 
 
-def private_dir(path):
+def private_dir(path, *, system_admins=False):
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name != 'nt':
         if path.stat().st_uid != os.getuid():
             raise ValueError('private settings owner mismatch')
         path.chmod(0o700)
         return
-    # A protected DACL replaces inherited *and explicit* grants. New files
-    # inherit only this user ACE. Windows chmod cannot set an owner-only ACL.
+    # Name the user explicitly so files owned by a sandbox account remain accessible.
     adv = ctypes.windll.advapi32
     sd = ctypes.c_void_p()
     sddl = 'D:P(A;OICI;FA;;;' + sid() + ')'
+    if system_admins:
+        sddl += '(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
     if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
         raise ctypes.WinError()
     try:

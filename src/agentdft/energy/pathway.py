@@ -122,7 +122,43 @@ def effective_barrier(states, spec, temperature):
     return out
 
 
-def pathways(states, steps, paths):
+def _delta_g(states, left, right):
+    if left and right:
+        return difference(states, {'name':'reference comparison', 'from':left, 'to':right})['delta_g']
+
+
+def _side_reference(states, expr, ends, side):
+    def qualified(keys):
+        if keys and all(states.get(k, {}).get('g') is not None for k in keys):
+            return dict(id=' + '.join(keys), name=' + '.join(states[k].get('name', k) for k in keys))
+    chosen = qualified(resolve(states, expr))
+    connected = []
+    has_end = False
+    for group in terms(expr):
+        candidates = [k for k in group if k in ends]
+        if len(candidates) > 1:
+            candidates = [k for k in candidates if ends[k] == side]
+        if len(candidates) == 1:
+            connected.append(candidates[0])
+            has_end = True
+        elif len(group) == 1 and group[0] not in ends:
+            connected.append(group[0])  # Keep a fixed companion in a summed state.
+        else:
+            return dict(expression=expr, chosen=chosen, irc_end=None, gap_kcal=None)
+    end = qualified(connected) if has_end else None
+    return dict(expression=expr, chosen=chosen, irc_end=end,
+                gap_kcal=_delta_g(states, chosen and chosen['id'], end and end['id']))
+
+
+def _energy_reference(states, reactant, product, ts):
+    left = reactant['irc_end'] and reactant['irc_end']['id']
+    right = product['irc_end'] and product['irc_end']['id']
+    return dict(reactant=reactant, product=product, reaction_kcal=_delta_g(states, reactant['expression'], product['expression']),
+                irc_barrier_kcal=_delta_g(states, left, ts),
+                irc_reaction_kcal=_delta_g(states, left, right))
+
+
+def pathways(states, steps, paths, irc_ends=None):
     rows = {}
     for step in steps:
         a, b, t = step['reactant'], step['product'], step.get('ts')
@@ -138,9 +174,15 @@ def pathways(states, steps, paths):
         complete = barrier is not None and change['delta_g'] is not None
         missing = dict.fromkeys(k for expr in (a, b, t) if expr for group in terms(expr) for k in group
                                 if states.get(k, {}).get('g') is None)
+        ts_states = (resolve(states,t) or [k for group in terms(t) for k in group]) if t else []
+        ts_jobs = {states[k].get('small_job') for k in ts_states if k in states}
+        ends = {k:side for k,(parent,source_step,side) in (irc_ends or {}).items()
+                if (parent in ts_jobs if t else source_step in (None, step['id']))}
+        reference = _energy_reference(states, _side_reference(states,a,ends,'reactant'),
+                                      _side_reference(states,b,ends,'product'), t)
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
                                 delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
-                                missing_states=list(missing))
+                                missing_states=list(missing), energy_reference=reference)
     if not paths:
         # A step is an ordered segment. Join segments only in an order the plan supplies.
         named = {}
@@ -164,13 +206,20 @@ def pathways(states, steps, paths):
             if (step['reactant'], step['product']) != tuple(ids[i:i+2]):
                 raise ValueError('ordered path endpoints disagree')
             if step['status'] == 'verified':
-                for prior in ids[:i+1]:
+                for j, prior in enumerate(ids[:i+1]):
                     if states[prior].get('g') is not None:
-                        spans.append(((states[step['ts']]['g']-states[prior]['g'])*H2K, prior, step['ts']))
+                        spans.append(((states[step['ts']]['g']-states[prior]['g'])*H2K, j, i))
             else:
                 complete = False
         high = max(spans, key=lambda item:item[0]) if complete and spans else None
-        ordered.append(dict(path, highest_span=dict(kcal=high[0], minimum=high[1], ts=high[2]) if high else None))
+        span = None
+        if high:
+            kcal, j, i = high
+            start, finish = rows[segments[j]], rows[segments[i]]
+            reference = _energy_reference(states, start['energy_reference']['reactant'],
+                                          finish['energy_reference']['product'], finish['ts'])
+            span = dict(kcal=kcal, minimum=ids[j], ts=finish['ts'], energy_reference=reference)
+        ordered.append(dict(path, highest_span=span))
     return list(rows.values()), ordered
 
 
@@ -257,7 +306,20 @@ def project_table(ctrl, db):
         for field in FIELDS:
             value, ref = state[field], states[zero][field]
             state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
-    steps, paths = pathways(states, plan['steps'], config.get('paths', []))
+    irc_ends = {}
+    for key, definition in defs.items():
+        job = ctrl.jobs.get(definition.get('small_job'), {})
+        if job.get('kind') == 'min' and job['input']['type'] == 'irc_end':
+            irc = ctrl.jobs[job['parent']]
+            irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
+    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends)
+    zero_ref = _side_reference(states, zero, {k:v[2] for k,v in irc_ends.items()}, 'reactant')
+    if zero_ref['chosen'] and not zero_ref['irc_end']:
+        # The plan may name the winning shape directly as zero.
+        matches = [s['energy_reference']['reactant'] for s in steps]
+        matches = [r for r in matches if r['chosen'] == zero_ref['chosen'] and r['irc_end']]
+        if len({r['irc_end']['id'] for r in matches}) == 1:
+            zero_ref.update(irc_end=matches[0]['irc_end'], gap_kcal=matches[0]['gap_kcal'])
     c = dict(ctrl.protocol['thermochemistry'], units='kcal/mol', absolute_units='hartree', reference_zero=zero,
              temperature_k=plan['temperature_k'], pressure_atm=plan['pressure_atm'],
              concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
@@ -265,6 +327,7 @@ def project_table(ctrl, db):
              low_frequency='harmonic and quasi-harmonic free energies shown together')
     table = dict(schema=1, review='awaiting independent review', question=plan['question'], states=list(states.values()),
                 steps=steps, paths=paths, conventions=c, protocol=ctrl.protocol, budget=ctrl.ledger.budget(db),
+                zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
                 effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
     review = _table_review(db, review_digest(table))
@@ -308,7 +371,7 @@ def record_table(controller, db, answer, reason, evidence=(), expected=None, *, 
 def publish_table(controller, db, table):
     dest = controller.root/'results/energy-table.json'
     publish(dest, encoded(table))
-    controller.ledger.artifact(db, dest, 'publication', archive=True)
+    artifacts = {'results/energy-table.json': controller.ledger.artifact(db, dest, 'publication', archive=True)}
     for filename, rows, cols, decimals in (
             ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,'warnings'], 9),
             ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS]], 2)):
@@ -321,7 +384,8 @@ def publish_table(controller, db, table):
                              json.dumps(v, sort_keys=True) if isinstance(v, list) else v for v in values])
         dest = controller.root/'results'/filename
         publish(dest, stream.getvalue().encode())
-        controller.ledger.artifact(db, dest, 'publication', archive=True)
+        artifacts['results/'+filename] = controller.ledger.artifact(db, dest, 'publication', archive=True)
+    return artifacts
 
 
 def export(controller):
