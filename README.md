@@ -114,7 +114,7 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | Specification, schemas, reference data and examples | implemented, tested offline |
 | Transition-state example (Claisen rearrangement) | run to its end on one real Slurm site. All nineteen jobs passed: the transition state is verified and the IRC connects it in both directions to the two intended minima. Its twenty logs, with site details removed, replay offline in a public test with the same verdicts and energy table. The plan was changed afterwards (atom roles for the mode check, the diagram's zero at the lowest shape, method revision 2, and its two molecules now read from a ChemDraw drawing with byte-identical inputs). The changed plan ran again on 29 November, unattended, as part 1 of the release test: all nineteen jobs passed, and the barrier and the reaction free energy equal the first run's to the second decimal ([record](docs/releases/2026-11-29-release-1.md)) |
 | Release 1 test | part 1 (Claisen rearrangement) passed on 29 November 2026. Part 2 (Diels–Alder) has not been run, so nothing is tagged. [Procedure](docs/RELEASE-TEST.md), [record](docs/releases/2026-11-29-release-1.md) |
-| [Diels–Alder example](examples/diels-alder/README.md) | Prepared from a drawing of 1,3-butadiene, ethylene and cyclohexene. The first jobs can be rehearsed offline. No cluster run or results yet. |
+| [Diels–Alder example](examples/diels-alder/README.md) | Prepared from a drawing of 1,3-butadiene, ethylene and cyclohexene. The first jobs can be rehearsed offline. A live project is prepared and its plan reviewed; no cluster run or results yet. |
 | Agent role instructions (drafts: lead revision 3, reviewer revision 4) | an earlier revision was followed through one attended real run of the transition-state example, with the reviewer started by hand. In the unattended release run of 29 November a Codex lead woken by the watcher followed lead revision 2, and a Codex reviewer started by the watcher followed reviewer revision 3, through a whole real run. The revisions since (steps that join or split molecules) have not been used in a real run. Claude Code has not run in either role. Awaiting review by a computational chemist |
 | Bootstrap and platform install scripts | Windows: `install.cmd` fetches the pinned Python, checks its fingerprint, and builds the environment from the lock. Tested offline with a stand-in archive: preview, checksum failure, interrupted work and reuse. Run for real on fresh clones on the development computer only. macOS: `install.sh` refuses until its locks exist |
 | Package installation and platform locks | Windows x64: the Python 3.12.16 archive and every wheel pinned by SHA-256; the offline suite passes on an environment built from them. macOS runtime tables and locks do not exist |
@@ -157,9 +157,9 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | Spin check, revision 1 | open-shell jobs compare the spin expectation value with S(S+1). Tested with synthetic logs only; no method entry admits open-shell species yet |
 | Stability job, revision 1 | Gaussian's `Stable` from a minimum or transition-state checkpoint; an instability is a HOLD. Tested with synthetic logs only; not yet run on a real calculation |
 | Reviewer packets | read-only copies with a fingerprinted manifest for the plan, a job checkpoint or the energy table. Built from replayed projects, tested offline |
-| SI package | tested offline on the replayed Claisen run; not yet made from a live project |
-| 3D images | tested offline on the replayed Claisen run; not yet made from a live project |
-| Plain-language account of decisions | tested offline on the replayed Claisen run; not yet made from a live project |
+| SI package | tested offline on the replayed Claisen run; made once from a copy of the finished live Claisen run |
+| 3D images | tested offline on the replayed Claisen run; made once from a copy of the finished live Claisen run |
+| Plain-language account of decisions | tested offline on the replayed Claisen run; made once from a copy of the finished live Claisen run |
 | Pilot verdict and lead decision history | implemented, tested offline |
 | Large-file notices | implemented, tested offline |
 | Pilot archive opt-out notice and approval record | implemented, tested offline |
