@@ -52,7 +52,7 @@
     "spin"
   ],
   "limitations": [
-    "The protocol uses UltraFine with the default second-derivative grid. The first finer-grid retry settled a soft mode in one attended doublet cluster pilot. The second retry and unattended selection of the retries await a cluster test.",
+    "The protocol uses UltraFine with the default second-derivative grid. The first finer-grid retry settled a soft mode in one attended doublet cluster pilot. In one cluster run an unattended lead chose the displacement and then the first finer-grid retry, which reproduced the pilot. The second finer-grid retry awaits a cluster test.",
     "no solvent model",
     "the quasi-harmonic value is a comparison, not the protocol's free energy",
     "not validated here for barrier accuracy",

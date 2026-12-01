@@ -1,8 +1,25 @@
 # Ring closure of the 5-hexenyl radical
 
-**First cluster run, 30 November 2026: not passed, no barrier yet.** The forward IRC stopped before the required tenth point and the run stalled there. Continued by hand, repeating the same input failed again; restarting from the transition-state checkpoint with `StepSize=5` and `MaxPoints=40` passed the path rule with 29 points, and recovery revision 5 uses that shorter step for the first retry. The open-chain end of the path was verified. The product end, the cyclopentylmethyl radical, was held twice with one imaginary mode of 50.7i cm⁻¹ on the terminal CH₂ group: moving the atoms along the mode and optimising again returned the same structure at the same energy. The report verifies 8 of 10 states and leaves the step unresolved. The five separately located minima, the transition state (622.4i cm⁻¹), their single points, the spin checks and the wavefunction stability jobs passed.
+**Passed on the cluster on 1 December 2026.** The second run went from the approved drawing-based plan to a reviewed report in 95 minutes. All 27 jobs passed in 30 attempts, all 10 states were verified, and the reaction path connects the two radicals. The run used 15.73 of 150 approved core-hours.
 
-In a separate attended one-state cluster pilot on 30 November, the held product end returned to the same energy and imaginary mode after a 0.25 Å displacement. Recomputing the frequencies there with `CPHF(Grid=UltraFine)` gave two lowest modes of 38.4 and 110.0 cm⁻¹ and the minimum passed. The second grid step and an unattended lead choosing the steps still await a cluster run.
+At 298.15 K and 1 atm in the gas phase, shape 2 was the lowest 5-hexenyl shape found. The lowest cyclopentylmethyl shape found was the product end of the reaction path. Free energies below are in kcal/mol.
+
+| Difference | Harmonic | Quasi-harmonic |
+|---|---:|---:|
+| Barrier from 5-hexenyl shape 2 to the chair transition state | **11.92** | **11.03** |
+| Barrier from the 5-hexenyl end of the path to the chair transition state | 10.92 | 10.48 |
+| Reaction free energy from shape 2 to the cyclopentylmethyl end of the path | **−12.97** | **−13.46** |
+| Reaction free energy between the two ends of the path | −13.97 | −14.02 |
+
+The 5-hexenyl end lies 1.00 kcal/mol above shape 2 in harmonic free energy. From shape 2, ΔE‡ is 8.52 and ΔH‡ is 7.98 kcal/mol. The chair transition state had one imaginary mode, 622.4i cm⁻¹ along C1–C5, and absolute chair dihedrals of 139.4° and 53.9° in the order given below. Across the eight energy structures ⟨S²⟩ ranged from 0.755 to 0.783 before annihilation. All eight stability checks passed, with the spin on the planned carbon in each of the seven minima.
+
+The unattended lead chose the half-step IRC retry after the forward path stopped at nine points. The retry ended normally at point 29. The reverse path passed at its last completed point, point 10. At the product end, a displacement along the 50.65i cm⁻¹ mode returned to −235.072035019 hartree with a 50.70i cm⁻¹ mode. The lead then chose `CPHF(Grid=UltraFine)` at that geometry. The two lowest modes became 38.39 and 109.96 cm⁻¹ at the same energy. The report identifies this product reference as the only state with finer-grid frequencies. A different product shape passed on the default grid with a 32.6 cm⁻¹ mode and the warning `freq_displacement_waived`. [Cluster test record](../../docs/releases/2026-12-01-after-release-1.md)
+
+## First run and one-state pilot, 30 November 2026
+
+The first run stalled at the forward IRC. Continued by hand, repeating the same input failed again. Restarting from the transition-state checkpoint with `StepSize=5` and `MaxPoints=40` passed the path rule with 29 points. The open-chain end passed, but the product end kept one imaginary mode of 50.7i cm⁻¹ on the terminal CH₂ group after displacement. The five separately located minima, the chair transition state and their single points passed, as did the spin and stability checks. The report verified 8 of 10 states and left the step unresolved.
+
+In the subsequent attended one-state pilot, the product end passed with `CPHF(Grid=UltraFine)` at the returned geometry. Its two lowest modes were 38.4 and 110.0 cm⁻¹. The second grid retry still awaits a cluster run. [One-state pilot record](../../docs/releases/2026-11-29-release-1.md#one-state-pilot-30-november-2026)
 
 ## The question
 
@@ -50,7 +67,7 @@ The 5-hexenyl radical, the transition state and the cyclopentylmethyl radical ar
 
 ## Cost
 
-Each job requests 8 cores, 8 GB for Gaussian and 10 GB from Slurm. First attempts total 570 minutes. The rehearsal site's five-minute margin on each of 27 jobs brings that to 705 minutes on 8 cores, or **94 core-hours**. The hard cap including retries is 150 core-hours, which leaves 56 for repeats. There is no measured runtime for this example.
+Each job requests 8 cores, 8 GB for Gaussian and 10 GB from Slurm. First attempts total 570 minutes. The rehearsal site's five-minute margin on each of 27 jobs brings that to 705 minutes on 8 cores, or **94 core-hours**. The hard cap including retries is 150 core-hours, which leaves 56 for repeats. The second cluster run used 15.73 core-hours including its three retries.
 
 | Kind | Jobs | Planned minutes per job | Ceiling in minutes |
 |---|---:|---:|---:|
