@@ -1,4 +1,44 @@
-# Agentic cluster DFT skill
+# Agentic DFT for Organic Chemistry
+
+The second project of **Agentic Research**
+
+![Free-energy diagram of the Claisen rearrangement of allyl vinyl ether, drawn by the agent in the unattended run of 29 November 2026. The barrier is 33.0 kcal/mol and the reaction free energy is −17.3 kcal/mol. The heading records that a fresh reviewer agreed with the energy table.](docs/claisen-energy-diagram.png)
+
+## Vision
+
+Agentic Research aims to speed up fundamental science by letting software and AI agents carry the workflow around research. The researcher becomes both client and manager. As the client, the researcher brings the scientific idea and sets the goal. As the manager, the researcher delegates tasks to AI agents and reviews their scientific output. The first project, the [Integrated Notebook for Organic Chemistry](https://github.com/fanchengyi0430-lab/IntegratedELN_OrganicChem), sets out this vision in full.
+
+## The second step: computed reaction mechanisms
+
+The notebook showed that agents can handle the daily tasks of the bench, with the researcher reviewing each piece of work as it is saved. This project takes the next step and delegates a whole study. The agent works for hours without the researcher, and it makes most of the scientific judgments along the way.
+
+Organic chemists often want a computed answer to a mechanistic question. Is this pathway feasible? Which of two transition states is lower? How large is the barrier? Density functional theory (DFT) can answer these questions, but the work between question and answer takes training that most bench chemists do not have. Someone must build three-dimensional structures, choose a method, write the inputs, run the jobs on a computing cluster, locate each transition state, confirm that it connects the intended reactant and product, and assemble the energies. Most of that time goes to waiting and routine checking.
+
+Agentic DFT hands this work to an AI agent. You draw the reaction in ChemDraw and add what you know about the transition state: a sketch, a few words or a literature reference. The agent writes a plan, shows your structures back to you as it read them, and states the cost in core-hours. You approve the plan once. The agent then runs the calculations on your cluster and returns a report with a labelled free-energy diagram. It comes back to you during the run only for a question that is yours to decide, such as a change to the budget or to the chemical question.
+
+## Why you can review the result
+
+You are away while the agent works, so the project is built to let you trust what comes back.
+
+- **Coded checks decide what passes.** A minimum must have no imaginary frequency. A transition state must have exactly one, and its motion must be along the reacting bonds. A reaction path must connect the transition state to the intended reactant and product. The agent cannot waive a check.
+- **A second agent reviews the work.** A reviewer with no knowledge of the lead agent's reasoning reads the plan, the transition state, the reaction path and the energy table from the evidence alone. Only its agreement releases the next step.
+- **An unresolved step gets no number.** If the agent cannot verify a transition state, the report gives no barrier for that step. It says what was tried and whether continuing is scientifically reasonable.
+- **The agent's own ideas are labelled.** An intermediate the agent proposed is marked as its hypothesis in the plan, the report and the diagram.
+- **Your approval sets the budget.** The approval names a cap in core-hours, and each job is reserved in full under that cap before it is submitted.
+
+## Where it stands
+
+Three textbook reactions have run on a university Slurm cluster. In each run the agent went from the approved plan to a reviewed report with nobody acting.
+
+| Reaction | Barrier ΔG‡ (kcal/mol) | Reaction ΔG (kcal/mol) | Unattended run |
+|---|---:|---:|---|
+| Claisen rearrangement of allyl vinyl ether | 33.00 | −17.26 | 19 jobs, 38 minutes |
+| Diels–Alder reaction of butadiene and ethylene | 33.05 | −29.36 | 15 jobs, 41 minutes |
+| Ring closure of the 5-hexenyl radical | 11.92 | −12.97 | 27 jobs, 95 minutes |
+
+These values demonstrate the workflow. Two more examples are prepared for their first cluster runs: a substitution reaction with an explicit counterion, and competing endo and exo pathways. Transition-metal catalysis is planned for a later version.
+
+This is an early release. It runs Gaussian 16 on Slurm clusters, works with Claude Code and Codex, and has been tested on Windows with one cluster. The rest of this page is the reference for installing and running the skill, and [component status](#component-status) gives the tested state of each part.
 
 ## Install on Windows x64 or Apple silicon
 
@@ -188,3 +228,13 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 Run the offline suite from the repository root with `python -B -m unittest discover -s tests -t .`. The helper-only suite is `python -B -m unittest tests.live.test_helper` and runs independently on Python 3.9. Python 3.6 runtime compatibility is unverified. Tests use `.test-tmp/`. Diagram rendering uses Matplotlib. Structure tests require RDKit and NumPy. The core command interface and cluster helper use the standard library.
 
 The private regressions replay submitted inputs and recorded verdicts from two earlier in-house projects when their local indexes are available. Each disagreement fails a test. Verdict differences concern a historical ring label. The input regression includes exact route wording, printed coordinate digits and frozen records. [Evidence and review boundaries](docs/DEVIATIONS.md)
+
+## How it was built
+
+We built this project with AI coding agents, Claude Code and Codex, in the way the vision describes: we set the goals and reviewed the work.
+
+## Team
+
+Chengyi Fan (Lambert Group)
+
+For questions and problems, open an issue on the project's GitHub page.
