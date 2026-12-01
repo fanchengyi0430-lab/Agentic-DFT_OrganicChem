@@ -36,7 +36,7 @@ Three textbook reactions have run on a university Slurm cluster. In each run the
 | Diels–Alder reaction of butadiene and ethylene | 33.05 | −29.36 | 15 jobs, 41 minutes |
 | Ring closure of the 5-hexenyl radical | 11.92 | −12.97 | 27 jobs, 95 minutes |
 
-These values demonstrate the workflow. Two more examples are prepared for their first cluster runs: a substitution reaction with an explicit counterion, and competing endo and exo pathways. Transition-metal catalysis is planned for a later version.
+These values demonstrate the workflow. A fourth example, a substitution reaction with an explicit counterion, has run once. It ended with a reviewed report but no barrier, because one end of the reaction path did not converge. A fifth, competing endo and exo pathways, is prepared for its first cluster run. Transition-metal catalysis is planned for a later version.
 
 This is an early release. It runs Gaussian 16 on Slurm clusters, works with Claude Code and Codex, and has been tested on Windows with one cluster. The rest of this page is the reference for installing and running the skill, and [component status](#component-status) gives the tested state of each part.
 
