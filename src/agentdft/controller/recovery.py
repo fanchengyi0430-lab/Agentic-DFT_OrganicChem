@@ -85,7 +85,7 @@ def lowest_point(raw):
     return min(points, key=lambda point: point[0])[1]
 
 
-def modify_route(route, change, table, direction=None):
+def modify_route(route, change, table, direction=None, *, revision=0):
     if change == 'frequency_grid':
         return route + ' ' + table[change]
     if change == 'finer_grid':
@@ -101,10 +101,19 @@ def modify_route(route, change, table, direction=None):
             replacement = table[change]
         else:
             options = (opt[1] or '').split(',') if opt[1] else []
+            position = len(options)
             if change == 'recalc_fc':
-                options = [x for x in options if x.lower() != 'calcfc' and not x.lower().startswith('recalcfc=')]
+                # Earlier tables appended RecalcFC, so preserve their rendered decks.
+                retained = []
+                for option in options:
+                    if option.lower() == 'calcfc' or option.lower().startswith('recalcfc='):
+                        if revision >= 7:
+                            position = min(position, len(retained))
+                    else:
+                        retained.append(option)
+                options = retained
             if table[change].lower() not in [x.lower() for x in options]:
-                options.append(table[change])
+                options.insert(position, table[change])
             replacement = 'Opt=(' + ','.join(options) + ')'
         return route[:opt.start()] + replacement + route[opt.end():]
     if change == 'scf_xqc':
@@ -178,13 +187,20 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
     change = changes[min(count,len(changes)-1)] if changes else None
     source = recipe['source']
     preview = None
+    if code == 'oscillating' and table['revision'] >= 7:
+        if job['kind'] != 'min' or verdict.get('retry_code') != 'max_steps':
+            raise ValueError('oscillating requires a minimum with a max_steps RETRY')
+        if count:
+            raise ValueError('oscillating has already been used for this job')
+        preview = dict(kind=code, description='Start at the lowest-energy optimisation step and '
+                       'recalculate the force constants every 20 steps (RecalcFC=20).')
     if ladder:
         source, change, preview = imaginary_retry(table, verdict, history, previous_energy, route,
                                                   recipe['displacement_angstrom'])
         preview = dict(kind=change or 'displace', description=preview)
     if code == 'follow_imaginary' and count >= recipe['max_uses']:
         raise ValueError(f"follow_imaginary has reached its limit of {recipe['max_uses']} uses for this job")
-    route = modify_route(route, change, table['routes'], job['input'].get('direction'))
+    route = modify_route(route, change, table['routes'], job['input'].get('direction'), revision=table['revision'])
     requested = decision.get('resources', {})
     if not isinstance(requested,dict) or set(requested) - resources.keys():
         raise ValueError('unknown retry resources')

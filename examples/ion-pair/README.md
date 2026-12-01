@@ -1,6 +1,6 @@
 # Chloride substitution at bromomethane with tetramethylammonium as counterion
 
-**One cluster run, 1 December 2026. It ended with a reviewed report and no barrier.** The run verified 11 of 15 states. Neither placement gave a connected step, so the example did not pass the release test. Whether the cation's position changes the barrier remains open.
+**The first ion-pair run ended with a reviewed report and no barrier on 1 December 2026.** It verified 11 of 15 states. An attended one-state pilot then verified the missing bridging reactant minimum on its first attempt at the original route. The example awaits a second run to connect the bridging step and address the effect of cation placement.
 
 ## What the run verified
 
@@ -18,8 +18,10 @@ The report marks the first reaction row `unresolved` because the step is unresol
 
 ## Where the two searches stopped
 
-- **Bridging placement.** The reactant end retained a short C–Br bond (1.961 Å) with chloride 3.486 Å from carbon. The optimisation cycled between two points 0.17 kcal/mol apart until the step limit at 138. It never reached a frequency check. The user chose to close the branch when the lead offered an attended geometry review. The recovery table has a recipe for this case (a restart from the lowest-energy step with `RecalcFC=20`), but the lead's instructions say to stop for oscillation and do not name it, so the lead asked. An attended one-state pilot of that recipe comes first.
+- **Bridging placement.** The reactant end retained a short C–Br bond (1.961 Å) with chloride 3.486 Å from carbon. The optimisation cycled between two points 0.17 kcal/mol apart until the step limit at 138. The user chose to close the branch. In the pilot the same input reached a minimum with 63 real vibrations, so the cycling recipe is still untested on the cluster.
 - **Chloride-end placement.** With only the C–Cl and C–Br distances frozen, N···Br fell from 6.51 to 3.82 Å and N···Cl reached 4.70 Å in 100 steps. The lead closed the branch after one of the two allowed guess attempts. It remains open whether this placement is stationary at this level or whether the guess must also hold the cation before releasing it for the search. [Cluster test record](../../docs/releases/2026-12-01-after-release-1.md#ion-pair-substitution)
+
+The lead's arithmetic from the two reviewed state tables gives the following differences in kcal/mol (gas phase, 298.15 K, 1 atm). Relative to tetramethylammonium chloride + bromomethane, the bridging reactant complex has ΔE −8.86, ΔH −7.34 and ΔG +1.00 harmonic, +2.08 quasi-harmonic. From that complex to the bridging transition state the values are 23.19, 23.01, 24.53 and 24.24, respectively. From the reactant complex to the product complex ΔG is −4.08 harmonic and −3.70 quasi-harmonic. The separate reactants lie lower in free energy, so the corresponding differences to the saddle are 25.53 and 26.32. The first report printed those last two numbers as unresolved. A connected tool result needs one run.
 
 ## The question
 

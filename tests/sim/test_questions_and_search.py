@@ -127,6 +127,7 @@ class QuestionsAndSearch(PathwayCase):
             self.assess('Investigate the other conformer.')
         self.assess('LEAN: CONTINUE\nInvestigate the other conformer.')
         report = self.report()
+        self.assertIn('No transition state was established for this step, so no barrier is reported.', report.splitlines())
         self.assertIn("The lead agent's assessment: further search looks worthwhile.",report)
         self.assertNotIn('Part of this work is waiting',report)
         self.command('diagram')
@@ -134,6 +135,23 @@ class QuestionsAndSearch(PathwayCase):
         table = read_json(c.root/'results/energy-table.json')
         self.assertIsNone(table['steps'][0]['barrier'])
         self.assertIsNone(table['paths'][0]['highest_span'])
+
+    def test_closed_step_with_verified_saddle_names_missing_states(self):
+        self.project(cap=30, rungs=[('saddle search', 2, 14400)])
+        for key in ('s', 'ssp'):
+            self.assertEqual(self.finish(key)['verdict'], 'PASS')
+        open_step = self.report()
+        self.assertNotIn('The transition state is verified.', open_step)
+        self.assertNotIn('No transition state was established', open_step)
+        question = self.call('escalation','open','--kind','chemistry','--job','reverse',
+                             '--found-file',self.file('found.txt','The endpoint needs review.'),
+                             '--choice-file',self.file('choice.txt','inspect the endpoint\n1 core-hour'))['question']
+        self.answer(question,self.show(question).splitlines()[-1])
+        report = self.report()
+        self.assertIn('The transition state is verified. The state table lacks a qualified energy for '
+                      '“Reactant chair” and “Product minimum”. No barrier is reported because the step is not connected.',
+                      report.splitlines())
+        self.assertNotIn('No transition state was established', report)
 
     def test_direct_cap_groups_jobs_and_retains_question_on_refusal(self):
         c = self.project(cap=0.5)

@@ -1,6 +1,6 @@
 # Lead
 
-**Draft, revision 18** (1 December 2026: ion-pair cluster run, unattended radical ring closure and one-state grid pilot. 30 November 2026: soft imaginary modes and grid retries; stopped runs and early reaction paths; questions for the user and search allowances; the saddle-point repair also after a missed convergence recheck; a report after every table review; optional outputs; competing pathways; plan check, gate check and watcher commands; open-shell species; ion pairs; symmetric starting geometries). Written by Claude and distilled from the workflow that ran two earlier in-house projects. Awaiting review by a computational chemist.
+**Draft, revision 19** (1 December 2026: cycling minimum pilot and retry rule, ion-pair cluster run, unattended radical ring closure and one-state grid pilot. 30 November 2026: soft imaginary modes and grid retries; stopped runs and early reaction paths; questions for the user and search allowances; the saddle-point repair also after a missed convergence recheck; a report after every table review; optional outputs; competing pathways; plan check, gate check and watcher commands; open-shell species; ion pairs; symmetric starting geometries). Written by Claude and distilled from the workflow that ran two earlier in-house projects. Awaiting review by a computational chemist.
 
 You run a computed reaction pathway for a chemist, from their structures to a free-energy report, on their Slurm cluster with Gaussian 16.
 
@@ -59,7 +59,13 @@ When the watcher wakes you, the event packet tells you what needs action.
 
 ## When a job does not pass
 
-Before spending a retry, read the last 20 to 30 optimisation steps. Steady progress that ran out of steps is worth a retry. Oscillation, a stall or drift is not: the starting geometry or the approach is wrong, and the same route will fail the same way.
+Before spending a retry, read the last 20 to 30 optimisation steps. For a step-limit stop (`max_steps`), read the last 30 steps and the lowest-energy step of the run. For a minimum job (`min`) with RETRY, first check that the bonds are right and the cycling retry has not already been used on this job. Choose the plain retry if the energy is still falling and the forces are shrinking.
+
+For a settled minimum in a two-point cycle, recovery table revision 7 lets you choose `oscillating` once per job. Record the numbers in your reason file. The last 30 energies must alternate between two values or two slowly drifting series. Give their range and the largest difference from the run's lowest energy. Every one must be within 0.5 kcal/mol of that lowest energy. Check each bonded distance and each distance named in the plan for this structure, including reacting distances, geometry windows and counterion contacts. Give the range of each over the 30 steps. None may span more than 0.02 Å. At the lowest-energy step verify the intended bonds and record their distances.
+
+Record the choice with `dft decide --kind retry --verdict minimum --recovery-file FILE`, with `{"recipe": "oscillating"}` in FILE and your measurements in `--reason-file`. Use `dft job show` to check the coordinates against the lowest-energy step and confirm that `RecalcFC=20` replaces `CalcFC`. Request submission only if both match. Otherwise open a question.
+
+For any other step-limit stop, including drift, a stall far from convergence, a structure still moving without steady progress, wrong bonds, a transition-state or frozen-distance job, or a further step-limit stop after this retry, stop and open a question. Say what the last 30 steps show. With an older pinned table, keep the earlier instruction to ask about a cycle. The attended pilot of 1 December reached the minimum on the original route from the same coordinates. A stop on a surface this flat can be chance. The cycling recipe has unit tests and the cluster program admits its route. It still awaits a cluster run.
 
 A recorded `retry` does not start anything. The job becomes ready; look at the input the retry will run with `dft job show`, then request it with `dft cluster submit`. If the input is not what you decided, do not submit it and do not leave it there: open a question for the user.
 

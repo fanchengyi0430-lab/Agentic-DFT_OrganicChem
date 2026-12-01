@@ -79,6 +79,48 @@ class PathwayCase(ProjectCase):
 
 
 class PathwayTests(PathwayCase):
+    def cycling_minimum(self, *, cycle_again=False):
+        plan, logs = self.pathway_inputs()
+        route = logs['a'].decode().splitlines()[0]
+        changed = route.replace('CalcFC', 'RecalcFC=20')
+        def cycle(route, x):
+            pair = (f.frame(x) + f.ENERGY + f.frame(x + 0.001)
+                    + 'SCF Done: E(RHF) = -19.99975 A.U.\n')
+            return (route + '\n-----\n' + f.STATE + pair * 15 + 'Number of steps exceeded\n').encode()
+        logs['a.1'] = cycle(route, 1.01)
+        logs['a.2'] = cycle(changed, 1.02) if cycle_again else logs['a'].replace(route.encode(), changed.encode())
+        self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        first = self.finish('a')
+        self.assertEqual(first['verdict'], 'RETRY')
+        self.assertEqual(read_json(self.root/'gates'/(first['attempt']+'.json'))['retry_code'], 'max_steps')
+        reason, recipe = (self.root.parent/name for name in ('reason.txt', 'recovery.json'))
+        reason.write_text('Thirty steps alternate within 0.16 kcal/mol of the low point. '
+                          'The intended bonds remain and their distances span at most 0.001 angstrom.')
+        recipe.write_text('{"recipe":"oscillating"}')
+        decision = self.command('decide','--kind','retry','--verdict','minimum','--attempt',first['attempt'],
+                                '--reason-file',reason,'--recovery-file',recipe)
+        shown = self.command('job','show','--job','a')
+        self.assertEqual(decision['retry_preview'], shown['retry_preview'])
+        for phrase in ('lowest-energy', 'RecalcFC=20'):
+            self.assertIn(phrase, shown['retry_preview']['description'])
+        self.assertIn(changed, shown['input.gjf'])
+        self.assertIn('C 1.01 0.0 0.0', shown['input.gjf'])
+        from agentdft.transport.helper import validate_input
+        needs_checkpoint = validate_input(shown['input.gjf'].encode(), 'minimum', plan['resources'])
+        self.assertFalse(needs_checkpoint)
+        return self.finish('a')
+
+    def test_cycling_minimum_passes_after_one_retry(self):
+        self.assertEqual(self.cycling_minimum()['verdict'], 'PASS')
+
+    def test_cycling_minimum_refuses_a_second_use_at_a_different_geometry(self):
+        second = self.cycling_minimum(cycle_again=True)
+        self.assertEqual(second['verdict'], 'RETRY')
+        with self.assertRaisesRegex(ValueError, 'oscillating has already been used'):
+            self.ctrl.decide(second['attempt'], 'minimum', 'retry', 'The cycle persists.', dict(recipe='oscillating'))
+        with self.ctrl.ledger.reading() as db:
+            self.assertIsNone(self.ctrl._lead(db, second['attempt'], 'minimum'))
+
     def test_planned_extras_with_no_qualified_structure(self):
         plan,logs = self.pathway_inputs()
         plan['outputs'].update(si=True,structure_images=True,plain_decisions=True)

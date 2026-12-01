@@ -97,7 +97,7 @@ The reviewer answered AGREE on the plan before approval. Six attempts were submi
 3. In the chloride-end guess only C–Cl and C–Br were frozen. Over 100 steps N···Br fell from 6.51 to 3.82 Å and N···Cl rose to 4.70 Å. Both distances were outside the chloride-end windows when the optimisation reached its step limit. The lead judged that a retry from this start was unlikely to recover the placement. After one of two allowed guess attempts, it closed all nine jobs on the branch within its authority.
 4. Gaussian's corrector stopped after nine completed points towards the products and seven towards the reactants. The lead chose the half-step retry in each direction. The reactant path passed at point 40 and the product path passed the path rule at its last completed point, point 24. The reviewer agreed with both directions.
 5. The product end passed as a minimum with 63 real vibrations. The lowest was 22.7 cm⁻¹ and the largest residual rotation was 6.5 cm⁻¹. The reviewer agreed and the single point passed.
-6. The reactant-end optimisation reached its step limit at step 138. C–Br was 1.961 Å and C···Cl was 3.486 Å, with changes below 0.002 Å over the last 70 steps. From about step 50 the optimiser alternated between points 0.17 kcal/mol apart. The maximum force alternated between 0.0039 and 0.0153 atomic units at the same step length. The job stopped before frequencies. The recovery table has a recipe for an oscillating optimisation that the lead may select: a restart from the lowest-energy step with `RecalcFC=20`. The table's guidance and the lead's instructions say to retry steady progress and to stop for oscillation, and the instructions do not name that recipe. The lead followed them and opened a chemistry question offering an attended review of the two geometries or closure of the branch.
+6. The reactant-end optimisation reached its step limit at step 138. C–Br was 1.961 Å and C···Cl was 3.486 Å, with changes below 0.002 Å over the last 70 steps. From about step 50 the optimiser alternated between points 0.17 kcal/mol apart. The maximum force alternated between 0.0039 and 0.0153 atomic units at the same step length. The job stopped before frequencies. The pinned recovery table had a recipe for an oscillating optimisation that the lead could select: a restart from the lowest-energy step with `RecalcFC=20`. The table's guidance and the lead's instructions said to retry steady progress and to stop for oscillation, and the instructions did not name that recipe. The lead followed them and opened a chemistry question offering an attended review of the two geometries or closure of the branch.
 7. The user chose closure through `dft escalation answer` after 58 minutes. The next lead applied the answer, closed the reactant minimum and its single point, and recorded the bridging step as unresolved. The reviewer agreed with the energy table. The watcher published the report with the question, both choices and the user's answer.
 
 #### Energies
@@ -136,9 +136,9 @@ The user's answer was the only intervention after the attended start. This is th
 
 #### Found in this run
 
-- The recovery table and the lead's instructions disagree about an oscillating optimisation. The table holds a recipe the lead may select (lowest-energy step, `RecalcFC=20`). The guidance beside it and the instructions tell the lead to stop for oscillation and never name the recipe, so the lead asked the user. The recipe has not run on a cluster in this tool. As with the radical product end, an attended one-state pilot of it comes first; the instructions change after that.
+- The lead stopped for a two-point cycle as instructed. The one-state pilot below verified the minimum on its first attempt. Revision 7 now tells the lead when it may choose the existing cycling recipe once.
 - It remains open whether a chloride-end stationary arrangement exists at this level and whether holding the cation in the guess would reach it once the constraints are released. These two chemistry questions are recorded in the [method review](../METHOD-REVIEW.md).
-- Under the bridging step the report says “No transition state was established for this step”. The state table verifies the transition state. Only the reactant-end connection is missing.
+- Under the bridging step the report says “No transition state was established for this step”. The state table verifies the transition state. Only the reactant-end connection is missing. The report now names the missing state when the transition state is verified.
 - The reaction-energy row for the ion pairs carries the step's unresolved status even though its reactants and products are verified.
 - An unattended chemistry question is visible only in `dft watch status`, `dft status` and the project files. This one waited 58 minutes.
 - As in both radical runs, the scheduler ownership check reported one error at the first tick after submission. It cleared at the next tick.
@@ -153,8 +153,35 @@ For the ion-pair search, the unattended lead followed a frozen-distance guess th
 
 #### Still without a cluster run
 
-The second finer-grid retry (`Int=SuperFine`), withdrawal of an unsubmitted retry, refusal of a retry that repeats a failed input, the `lead` question after a third ended lead, a cap question and the endo/exo example still await a cluster run.
+The `oscillating` retry from the lowest-energy step with `RecalcFC=20`, the second finer-grid retry (`Int=SuperFine`), withdrawal of an unsubmitted retry, refusal of a retry that repeats a failed input, the `lead` question after a third ended lead, a cap question and the endo/exo example still await a cluster run.
 
 #### Scrub
 
 The working-tree and history scrubs for this documents pass used HEAD `55cb5f83e648607c38ceca14fdbf3e1cd2d5a6d0`. Both returned exit status 1 for the accepted match at README line 9, in the approved link to the first project. The working-tree scrub lists the working and index copies of that line. The history scrub also lists its committed copy, across 30 reachable commits and 905 distinct file versions. Neither scrub found another match.
+
+### Attended one-state pilot, 1 December 2026
+
+The cycle did not reproduce. The bridging reactant minimum was verified on the first attempt at the protocol's own route, so the `oscillating` recipe still awaits a cluster run. The pilot used the same starting coordinates, route and site as the ion-pair run, in a project made from a clone at `719aed3`.
+
+| | Ion-pair run | Pilot, first attempt |
+|---|---|---|
+| Optimisation | 138 steps, stopped at the limit | 107 steps, stationary point at step 106 |
+| SCF energies | Reference trace | Equal through step 7, different from step 8 |
+| Lowest energy (hartree) | −3286.101683770 at step 39 | −3286.102320610 at the final step, 0.40 kcal/mol lower |
+| Final distances (Å) | C–Br 1.961, C···Cl 3.486, N···Cl 3.578, N···Br 4.242 | C–Br 1.962, C···Cl 3.621, N···Cl 3.575, N···Br 4.233 |
+| Minimum check | RETRY, `max_steps` | PASS with `freq_displacement_waived` |
+| Time on eight cores | 47 minutes | 37 minutes |
+
+All 63 vibrations were real. The lowest three were 41.8, 45.5 and 83.3 cm⁻¹ and the largest residual rotation was 11.5 cm⁻¹. The single point passed at −3288.606103460 hartree. The configured reviewer answered AGREE on the plan and the state table. The pilot used 5.04 of 90 core-hours.
+
+**The following differences are the lead's arithmetic from the two reviewed state tables.** The tool published each table in its own project. Values are in kcal/mol in the gas phase at 298.15 K and 1 atm.
+
+| From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |
+|---|---|---:|---:|---:|---:|
+| Tetramethylammonium chloride + bromomethane | Bridging reactant complex | −8.86 | −7.34 | +1.00 | +2.08 |
+| Bridging reactant complex | Bridging transition state | 23.19 | 23.01 | 24.53 | 24.24 |
+| Bridging reactant complex | Bridging product complex | | | −4.08 | −3.70 |
+
+In the lead's comparison the reactant complex lies above the separate reactants in free energy. Measured from that lower pair, the differences to the saddle are 25.53 harmonic and 26.32 quasi-harmonic, the values the ion-pair report printed as unresolved. All parts of the bridging step have now been verified across the two projects. A connected barrier requires them in one run.
+
+The lead reads the diverging energies as evidence that small numerical differences on this flat surface can send one optimisation into a cycle while another converges. Lead revision 19 and recovery table revision 7 allow one restart from the lowest-energy step for a settled minimum that meets the energy, distance and bond checks. The controller previews the restart and refuses a second use. The report names the states that lack a qualified energy when the saddle is verified and the step is unresolved.

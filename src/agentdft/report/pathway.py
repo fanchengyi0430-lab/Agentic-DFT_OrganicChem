@@ -2,7 +2,7 @@
 import json
 import re
 from decimal import Decimal
-from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line
+from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line, terms
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
@@ -182,7 +182,7 @@ def _cell(s):
     return str(s).replace('|', '\\|').replace('\n', ' ')
 
 
-def step_history(lines, step, ladder, unresolved, decisions, displayed):
+def step_history(lines, step, ladder, unresolved, decisions, displayed, *, states=None):
     labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     if ladder:
         lines.extend(['','| Rung | Attempts used of allowed | Core-hours used of allowed | Outcome | Reason |',
@@ -194,8 +194,18 @@ def step_history(lines, step, ladder, unresolved, decisions, displayed):
                          f"{hours(r['core_seconds'])} | {r['state']} | {reason} |")
     else:
         lines.extend(['','Search allowances were not tracked for this step.'])
-    if unresolved:
+    planned_ts = step.get('planned_ts')
+    if (unresolved and states and planned_ts and
+            any(states[key]['status'] == 'verified' and states[key].get('frequency_kind') == 'ts'
+                for group in terms(planned_ts) for key in group if key in states)):
+        paragraph = 'The transition state is verified.'
+        missing = [f'“{expression_name(states, key)}”' for key in step['missing_states']]
+        if missing:
+            paragraph += ' The state table lacks a qualified energy for ' + ' and '.join(missing) + '.'
+        lines.extend(['', paragraph + ' No barrier is reported because the step is not connected.'])
+    elif unresolved:
         lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
+    if unresolved:
         assessments = [d for d in decisions if d['scope']==step['id'] and d['question']=='Assess closed step']
         if assessments:
             d = assessments[-1]
@@ -307,7 +317,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     _, unresolved = closures(ctrl,ladders,asked)
     for step in table['steps']:
         lines.extend([step_line(step,states), *step_notes[step['id']]])
-        step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed)
+        step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed,states=states)
     for line in competition_lines(table, states):
         lines.extend(['', line])
     lines += ['', '## Ordered paths', '']

@@ -34,9 +34,6 @@ class RecoveryTests(unittest.TestCase):
                          [['C','0.0000000000','0.0000000000','0.0000000000'],
                           ['C','1.3000000000','0.0000000000','0.0000000000'],
                           ['C','0.0000000000','0.9000000000','0.0000000000']])
-        route,rows,_,_ = self.apply('max_steps',recipe='oscillating')
-        self.assertIn('RecalcFC=20',route)
-        self.assertEqual(rows[1][1],'1.1')
         for history, option in [([], 'MaxStep=10'), (['ts_search'], 'NoEigenTest')]:
             self.assertIn(option,self.apply('max_steps',history,recipe='ts_search',step=1)[0])
         with self.assertRaises(ValueError):
@@ -48,10 +45,30 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply('incomplete',resources=dict(limit_minutes=21))
 
+    def test_oscillating_recipe_is_pinned(self):
+        job = dict(kind='min', input=dict(type='file'))
+        route = 'Opt=(Tight,CalcFC,MaxCycles=200)'
+        def retry(code, history=()):
+            return recover(self.table, job, dict(disposition='RETRY', retry_code=code),
+                           dict(recipe='oscillating'), history, self.raw, route, None, {}, {})
+        changed, rows, _, preview = retry('max_steps')
+        self.assertEqual(changed, 'Opt=(Tight,RecalcFC=20,MaxCycles=200)')
+        self.assertEqual(rows[1][1], '1.1')
+        self.assertEqual(preview['kind'], 'oscillating')
+        with self.assertRaisesRegex(ValueError, 'max_steps'):
+            retry('scf_failure')
+        for kind in ('ts', 'constrained'):
+            job['kind'] = kind
+            with self.assertRaisesRegex(ValueError, 'minimum'):
+                retry('max_steps')
+        self.table['revision'] = 6
+        changed, rows, _, preview = retry('max_steps', ['oscillating'])
+        self.assertEqual((changed, rows[1][1], preview), ('Opt=(Tight,MaxCycles=200,RecalcFC=20)', '1.1', None))
+
     def test_irc_direction_ladder_is_pinned(self):
         code = 'irc_direction'
         short = 'IRC=(RCFC,Forward,MaxPoints=40,StepSize=5)'
-        self.assertEqual(self.table['revision'], 6)
+        self.assertEqual(self.table['revision'], 7)
         self.assertEqual(self.apply(code)[0], short)
         with self.assertRaisesRegex(ValueError, '^recovery ladder exhausted$'):
             self.apply(code, [code])

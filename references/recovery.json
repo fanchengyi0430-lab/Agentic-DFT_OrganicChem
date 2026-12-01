@@ -1,14 +1,14 @@
 {
   "authored_by": "Claude",
-  "revision": 6,
+  "revision": 7,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well. Revision 5 removes the unchanged first retry for an early IRC stop. Revision 6 gives both imaginary-mode recipes a shared grid ladder for a soft mode that survives displacement at unchanged energy.",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well. Revision 5 removes the unchanged first retry for an early IRC stop. Revision 6 gives both imaginary-mode recipes a shared grid ladder for a soft mode that survives displacement at unchanged energy. Revision 7 guides the lead's one retry of a settled minimum in a two-point cycle after the December pilot.",
   "default_max_attempts": 3,
   "imaginary_ladder": {
     "max_energy_difference_hartree": 0.000001,
     "below_imaginary_cm1": 100
   },
-  "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
+  "guidance": "For max_steps, inspect the last 30 optimization steps and the lowest-energy step. For a minimum (min) with a RETRY, retry steady progress from the last geometry if the energy is falling and forces are shrinking. For a settled two-point cycle the lead may select oscillating once per job. Record the alternating energies (two values or two slowly drifting series), their largest excess over the run minimum (at most 0.5 kcal/mol), the ranges of all bonded and plan-named distances (each at most 0.02 angstrom, including reacting distances, geometry windows and counterion contacts), and the intended bonds at the lowest-energy step. Use dft decide --kind retry --verdict minimum --recovery-file FILE with the oscillating recipe, then confirm the lowest-step geometry and RecalcFC=20 in place of CalcFC with dft job show before requesting submission. For any other max_steps case, including drift, a stall, continuing motion, wrong bonds, a transition-state or frozen-distance job or a spent cycling retry, open a question with the last 30 steps' evidence. Open a question if the input differs from the decision. The 1 December pilot passed on the original route, showing that such a stop can be chance. The cycling recipe has unit tests and an admitted route and still awaits its first cluster run.",
   "recipes": {
     "max_steps": {
       "source": "last",
