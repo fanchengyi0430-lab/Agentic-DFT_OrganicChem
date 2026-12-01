@@ -61,7 +61,7 @@
         "properties": {
           "event_id": { "type": "integer", "minimum": 1 },
           "question": { "type": "integer", "minimum": 1 },
-          "kind": { "enum": ["access", "cap", "chemistry", "scheduler", "stopped"] }
+          "kind": { "enum": ["access", "cap", "chemistry", "scheduler", "stopped", "lead"] }
         },
         "required": ["event_id", "question", "kind"],
         "additionalProperties": false

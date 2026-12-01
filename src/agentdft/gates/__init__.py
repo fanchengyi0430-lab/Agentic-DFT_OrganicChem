@@ -55,8 +55,29 @@ def compare(minimum, pilot, legacy_expected=None):
             deviations[key] = max(abs(a - b) for a, b in zip(actual, expected))
             if deviations[key] > pilot['tolerances'][key]:
                 reasons.append('pilot_difference_' + key)
+    measurements = {'pilot_max_deviations': deviations}
+    for key in ('low_frequencies_before_projection_cm1', 'rotation_translation_residuals_cm1', 'largest_residual_cm1'):
+        if key in m:
+            measurements[key] = m[key]
     return verdict('comparison', 'HOLD' if reasons else 'PASS', reasons,
-                   {'pilot_max_deviations': deviations}, minimum['locations'], revision=pilot['revision'])
+                   measurements, minimum['locations'], revision=pilot['revision'])
+
+
+def _residuals(low, projected, rigid_modes, coordinates):
+    """Return the rotations and translations among Gaussian's lowest frequencies before projection.
+
+    The printed rows hold the nine lowest values (fewer for a very small molecule): the rigid-body
+    motions together with the lowest vibrations, an imaginary one first. The vibrations are the
+    entries that pair most closely, in order, with the lowest projected frequencies; the rest are
+    the residuals. Without the complete rows there is no measurement.
+    """
+    vibrations = len(low) - rigid_modes
+    if len(low) != min(coordinates, 9) or low != sorted(low) or not 0 <= vibrations <= len(projected):
+        return None
+    lowest = sorted(projected)[:vibrations]
+    paired = min(combinations(range(len(low)), vibrations),
+                 key=lambda kept: sum(abs(low[i] - value) for i, value in zip(kept, lowest)))
+    return [value for i, value in enumerate(low) if i not in paired]
 
 
 class Gate:
@@ -375,7 +396,13 @@ def _optimization(g, kind, links, plan, species, roles, rule, gate_dir, routes, 
         thermal = freq['thermal']
         if not all(key in thermal for key in ('enthalpy_correction','symmetry_number')):
             raise ValueError('incomplete thermochemistry')
-    count = 3 * len(rows) - (5 if species['linear'] else 6)
+    rigid_modes = 5 if species['linear'] else 6
+    count = 3 * len(rows) - rigid_modes
+    if 'low_frequencies' in freq:
+        m['low_frequencies_before_projection_cm1'] = freq['low_frequencies']
+        residuals = _residuals(freq['low_frequencies'], freq['frequencies'], rigid_modes, 3 * len(rows))
+        if residuals is not None:
+            m.update(rotation_translation_residuals_cm1=residuals, largest_residual_cm1=max(residuals, key=abs))
     g.check('mode count', len(freq['modes']) == count, len(freq['modes']), count, 'mode_count')
     imaginary = [m for m in freq['modes'] if m['frequency'] < 0]
     values = [m['frequency'] for m in imaginary]

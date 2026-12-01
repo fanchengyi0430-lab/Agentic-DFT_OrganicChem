@@ -2,6 +2,8 @@
 
 **First cluster run, 30 November 2026: not passed, no barrier yet.** The forward IRC stopped before the required tenth point and the run stalled there. Continued by hand, repeating the same input failed again; restarting from the transition-state checkpoint with `StepSize=5` and `MaxPoints=40` passed the path rule with 29 points, and recovery revision 5 uses that shorter step for the first retry. The open-chain end of the path was verified. The product end, the cyclopentylmethyl radical, was held twice with one imaginary mode of 50.7i cm⁻¹ on the terminal CH₂ group: moving the atoms along the mode and optimising again returned the same structure at the same energy. The report verifies 8 of 10 states and leaves the step unresolved. The five separately located minima, the transition state (622.4i cm⁻¹), their single points, the spin checks and the wavefunction stability jobs passed.
 
+In a separate attended one-state cluster pilot on 30 November, the held product end returned to the same energy and imaginary mode after a 0.25 Å displacement. Recomputing the frequencies there with `CPHF(Grid=UltraFine)` gave two lowest modes of 38.4 and 110.0 cm⁻¹ and the minimum passed. The second grid step and an unattended lead choosing the steps still await a cluster run.
+
 ## The question
 
 What are the free-energy barrier and the reaction free energy of the 5-exo ring closure of the 5-hexenyl radical to the cyclopentylmethyl radical through the chair-like transition state, in the gas phase at 298.15 K and 1 atm?

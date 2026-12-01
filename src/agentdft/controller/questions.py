@@ -259,5 +259,8 @@ def answer(ctrl, number, path):
             db.execute("INSERT INTO events(state,detail) VALUES('answer',?)", (json.dumps(detail),))
             if q['kind']=='scheduler' and action!='close':
                 db.execute('DELETE FROM status_errors WHERE attempt=?',(q['attempt'],))
+            if q['kind']=='lead':
+                db.execute('UPDATE events SET launched=0,token=NULL,expires=NULL WHERE token=? AND acknowledged=0',
+                           (q['token'],))
             return dict(question=number, state='answered', answer=line)
         raise ValueError('confirmation must match a choice, question and project exactly')

@@ -68,6 +68,32 @@ class GeneralGates(unittest.TestCase):
         held = self.gate('transition_state', self.optimization())
         self.assertTrue({'mode_spectator','mode_stretch','mode_atom'} <= set(held['reasons']))
 
+    def test_residuals_follow_the_last_spectrum_without_changing_the_check(self):
+        header = b'Harmonic frequencies'
+        # Before projection the reaction mode comes first and pushes one rotation onto the second row.
+        low = b'Low frequencies --- -121.0 -12.0 -0.1 0.0 0.1 4.9\nLow frequencies --- 12.5 21.0 30.5\n'
+        earlier = b'Low frequencies --- -63 0 0 0 1 2\n' + spectrum().encode()
+        original = self.optimization()
+        baseline = self.gate('transition_state', original)
+        first_row_only = low.splitlines(keepends=True)[0]
+        for row in (low, first_row_only, b'', low.replace(b'-12.0',b'******')):
+            raw = original.replace(header, earlier + row + header)
+            checked = self.gate('transition_state', raw)
+            for key in ('disposition', 'warnings', 'reasons'):
+                self.assertEqual(checked[key], baseline[key])
+            m = checked['measurements']
+            if row == low:
+                self.assertEqual(m['low_frequencies_before_projection_cm1'], [-121, -12, -.1, 0, .1, 4.9, 12.5, 21, 30.5])
+                self.assertEqual(m['rotation_translation_residuals_cm1'], [-12, -.1, 0, .1, 4.9, 12.5])
+                self.assertEqual(m['largest_residual_cm1'], 12.5)
+                line = checked['locations']['links'][-1]['low_frequencies']
+                self.assertEqual(raw.splitlines()[line-1], low.splitlines()[0])
+            else:
+                # An incomplete set cannot separate the vibrations from the residuals.
+                self.assertEqual('low_frequencies_before_projection_cm1' in m, row == first_row_only)
+                self.assertNotIn('rotation_translation_residuals_cm1', m)
+                self.assertNotIn('largest_residual_cm1', m)
+
     def test_spin_per_step_prefers_pre_annihilation(self):
         self.species['multiplicity'] = 2
         raw = self.optimization().replace(b'Multiplicity = 1', b'Multiplicity = 2')
@@ -150,7 +176,10 @@ class GeneralGates(unittest.TestCase):
             route = base + (' Freq' if second else '')
             self.roles['route'] = route
             raw = self.optimization(route, frozen, second, value=-50, last_x=1.0)
-            self.assertEqual(self.gate('constrained', raw)['disposition'], 'PASS')
+            measured = self.gate('constrained', raw.replace(b'Harmonic frequencies',
+                b'Low frequencies --- -51 -19 0 0 0 3\nLow frequencies --- 8 21 30\nHarmonic frequencies'))
+            self.assertEqual(measured['disposition'], 'PASS')
+            self.assertEqual(measured['measurements'].get('largest_residual_cm1'), -19 if second else None)
             mismatch = self.gate('constrained', raw.replace(b'Opt=ModRedundant', b'Opt=Tight'))
             self.assertEqual((mismatch['disposition'], mismatch['reasons']), ('ERROR', ['input_mismatch']))
             self.assertIn('frozen_pairs', self.gate('constrained', raw.replace(b'B 2 1 F', b'B 2 3 F'))['reasons'])
@@ -330,6 +359,19 @@ class GeneralGates(unittest.TestCase):
         roles = dict(route=route, distance_windows=[dict(pair=[1,2],min=0.70,max=0.80)])
         good = evaluate('minimum', raw, plan, {}, roles=roles)
         self.assertEqual(good['disposition'], 'PASS', good['reasons'])
+        for extra in (b'', b' 120.0'):
+            low = b'Low frequencies --- -9.0 -2.0 0.1 0.5 4.0' + extra
+            checked = evaluate('minimum', raw.replace(b'Harmonic frequencies',low+b'\nHarmonic frequencies'),
+                               plan, {}, roles=roles)
+            m = checked['measurements']
+            if extra:
+                # Two atoms give six values: five rigid-body residuals and the stretch.
+                self.assertEqual(m['rotation_translation_residuals_cm1'], [-9,-2,.1,.5,4])
+                self.assertEqual(m['largest_residual_cm1'], -9)
+            else:
+                self.assertEqual(m['low_frequencies_before_projection_cm1'], [-9,-2,.1,.5,4])
+                self.assertNotIn('rotation_translation_residuals_cm1', m)
+            self.assertEqual(checked['disposition'], 'PASS')
         roles['distance_windows'][0]['max'] = 0.72
         self.assertIn('geometry_window', evaluate('minimum', raw, plan, {}, roles=roles)['reasons'])
         self.assertIn('incomplete', self.gate('transition_state', b'')['reasons'])

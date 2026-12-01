@@ -111,16 +111,21 @@ def tick_completion(ctrl,result):
 
 def stopped_notice(ctrl, db, asked=None, *, finished=None):
     # Read-only status can precede the first migrating tick.
-    if finished or db.execute('PRAGMA user_version').fetchone()[0] < 7:
+    if db.execute('PRAGMA user_version').fetchone()[0] < 7:
+        return {}
+    if asked is None:
+        from ..controller.questions import questions
+        asked = questions(ctrl,db)
+    for q in asked:
+        if q['kind']=='lead' and q['state']=='open':
+            return {'stopped_notice': f"Question {q['id']} (lead). {q['found']}"}
+    if finished:
         return {}
     row = db.execute('SELECT * FROM watch_stop').fetchone()
     if not row:
         return {}
     if finished is None and (ctrl.root/'results/report.md').is_file() and publication(ctrl,db):
         return {}
-    if asked is None:
-        from ..controller.questions import questions
-        asked = questions(ctrl,db)
     if any(q['kind']=='stopped' and q['state']=='open' for q in asked):
         return {'stopped_notice': 'The run has stopped and is waiting for the user to answer the open question.'}
     if (row['ticks'] or row['idle_event']) and row['progress'] == stop_progress(db):

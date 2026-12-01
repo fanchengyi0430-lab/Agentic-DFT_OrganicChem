@@ -206,6 +206,7 @@ def _step(lines, first, archive_records):
                 errors=[], archives=archive_records, terminations=[], states=[])
     loc = data['locations']
     frame = group = mode_frame = None
+    low_row = None
     reading_frozen = False
     for i, raw in enumerate(lines):
         line = raw.strip()
@@ -296,7 +297,27 @@ def _step(lines, first, archive_records):
             data['tables'][-1].update(predicted_change=number(line.split('=')[1]), predicted_line=n)
         elif 'Stationary point found' in line:
             data['stationary'], loc['stationary'] = True, n
+        elif line == 'Full mass-weighted force constant matrix:':
+            low_row = None
+        elif line.startswith('Low frequencies ---'):
+            fields = line.split('---', 1)[1].split()
+            if low_row is None:
+                low_row = (n, fields)
+            else:
+                low_row[1].extend(fields)
         elif line.startswith('Harmonic frequencies'):
+            # The unprojected rows precede this heading: rotations and translations with the lowest vibrations.
+            data.pop('low_frequencies', None)
+            loc.pop('low_frequencies', None)
+            if low_row is not None:
+                low_line, fields = low_row
+                low_row = None
+                try:
+                    values = [number(v) for v in fields]
+                except ValueError:
+                    values = []
+                if 5 <= len(values) <= 9:
+                    data['low_frequencies'], loc['low_frequencies'] = values, low_line
             mode_frame = frame
             data['mode_frame'] = frame
             group = None
