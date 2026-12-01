@@ -129,7 +129,10 @@ def write(controller, flags=(), *, db=None):
             '|---|---|---|---:|---:|---:|---:|',
             f"| {row['name']} | {row['origin']} | {row['status']} | {row['e']:.9f} | {row['h']:.9f} "
             f"| {row['g']:.9f} | {row['delta_g']:.9f} |", '',
-            *([imaginary_note(row), ''] if row.get('followed_imaginary_cm1') else []),
+            *([imaginary_note(row), ''] if row.get('followed_imaginary_cm1') or row.get('recovery_grid') else []),
+            *row.get('notes', []),
+            *(f"{w['code']}. Printed {w['printed']}, expected {w['expected']}, "
+              f"RT ln(expected/printed) {w['rt_log_ratio_kcal']:.2f} kcal/mol." for w in row['warnings']),
             f"The reference is {row['id']}, one ethylene molecule in conformer {row['conformer']}. "
             'The plan contains no reaction step or barrier.', '',
             f"M06-2X/{p['single_point']['basis']} single point on the M06-2X/{p['opt_freq']['basis']} minimum. "

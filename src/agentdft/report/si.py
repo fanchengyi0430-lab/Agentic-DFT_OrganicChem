@@ -50,7 +50,14 @@ def methods(table, records, ref):
     geometry = text['geometry']
     if p['solvent']['model']:
         geometry = geometry.replace('in the gas phase',text['solvent'].format(model=p['solvent']['model'],solvent=p['solvent']['name']))
-    say(geometry.format(functional=f,basis=b,grid=p['grid']),molecules)
+    for grid in (p['grid'], 'SuperFine'):
+        subset = [r for r in molecules if ('SuperFine' in r['state'].get('recovery_grid','')) == (grid == 'SuperFine')]
+        say(geometry.format(functional=f,basis=b,grid=grid),subset)
+    for r in molecules:
+        if grid_note := r['state'].get('recovery_grid'):
+            if 'SuperFine' in grid_note:
+                grid_note += ' with the second-derivative grid set to UltraFine'
+            sentences.append(f"{r['state']['name']} — {grid_note}.")
     radicals = [r for r in records if r['species'].get('multiplicity',1)>1]
     if radicals and 'unrestricted' in text:
         measured = [r for r in radicals if r['state'].get('s2_before') is not None]
@@ -69,7 +76,8 @@ def methods(table, records, ref):
     connected = [r for r in saddles if r['connected']]
     if connected:
         say(text['irc'].replace(' [4]',cite(citations['irc'])),connected,saddles)
-    followed = [r['state']['name'] for r in minima if r['state'].get('followed_imaginary_cm1')]
+    followed = [r['state']['name'] for r in minima if r['state'].get('followed_imaginary_cm1')
+                and not r['state'].get('recovery_grid')]
     if followed:
         sentences.append(text['followed'].format(names=names(followed)))
     f,b = level('single_point')
@@ -131,9 +139,9 @@ def relative_energies(table):
         calculated = difference(states,d)
         if any(calculated['delta_'+k]!=d['delta_'+k] for k in FIELDS):
             raise ValueError('SI difference disagrees with reviewed table: '+d['name'])
-        rows.append([d['name']+(' ('+d['note']+')' if d.get('note') else ''),expression_name(states,d['from']),expression_name(states,d['to']),*values(d)])
+        rows.append([d['name']+(' ('+d['note']+')' if d.get('note') else ''),expression_name(states,d['from']),expression_name(states,d['to']),*values(d),d['status']])
     if rows:
-        lines.extend(['',*md_table(['Difference','From','To',*headers],rows)])
+        lines.extend(['',*md_table(['Difference','From','To',*headers,'Status'],rows)])
     return lines
 
 

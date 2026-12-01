@@ -39,8 +39,8 @@
     "frozen_pairs": "The calculation held a different set of atomic distances fixed from the set requested.",
     "frozen_distance": "A distance that was held fixed differed too much from its target or starting value.",
     "mode_count": "The calculation reported a different number of vibrations than expected for the molecule.",
-    "small_imaginary": "The structure had a small imaginary frequency, a sign that it was not quite at the bottom of its energy well.",
-    "imaginary_frequency": "A vibration showed that the structure could lower its energy by moving away from the proposed minimum.",
+    "small_imaginary": "A soft vibration had an imaginary frequency and the minimum needs another check.",
+    "imaginary_frequency": "An imaginary vibration needs checking by moving the atoms along it or, if a soft vibration survives that displacement at unchanged energy, by using a finer grid.",
     "imaginary_count": "The structure did not have the required single imaginary vibration of sufficient magnitude.",
     "geometry_mismatch": "The calculation could not be matched to the geometry of its qualified starting structure.",
     "wavefunction_unstable": "The electronic state used for the energy was unstable to a change in its electron distribution.",
@@ -91,6 +91,7 @@
   },
   "decisions": {
     "retry": "The lead agent authorized another attempt.",
+    "withdraw": "The lead agent withdrew the retry before it was submitted.",
     "close": "The lead agent closed this branch of the calculation.",
     "explained-difference": "The lead agent recorded an explanation for the difference from the reference calculation.",
     "select": "The lead agent chose a structure from the scan as the starting point for the next calculation.",

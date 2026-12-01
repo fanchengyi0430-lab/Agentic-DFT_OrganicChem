@@ -219,6 +219,52 @@ class PlanExecutionTests(ProjectCase):
         self.ctrl = self.open_project(plan, logs)
         return self.ctrl
 
+    def pending_retry(self):
+        ctrl = self.scheduler_project(self.plan())
+        first = self.finish('minimum',['job_fails'])['attempt']
+        decision = ctrl.decide(first,'minimum','retry','Repeat after a scheduler stop.',dict(recipe='resubmit'))
+        return first,decision['decision']
+
+    def test_close_supersedes_only_an_unsubmitted_retry(self):
+        attempt, previous = self.pending_retry()
+        self.lead('cluster','submit','--job','minimum')
+        self.ctrl.decide(attempt,'minimum','close','The branch is complete.')
+        with self.ctrl.ledger.reading() as db:
+            decision = self.ctrl._lead(db,attempt,'minimum')
+            self.assertEqual((decision['decision'],decision['supersedes']),('close',previous))
+            self.assertEqual(db.execute("SELECT state FROM requests WHERE kind='submit'").fetchone()[0],'refused')
+        self.assertEqual(self.ctrl.job_status()['jobs']['minimum'],'closed')
+
+    def test_question_withdraws_pending_retry_until_a_new_decision(self):
+        from agentdft.controller import questions
+        attempt, previous = self.pending_retry()
+        self.lead('cluster','submit','--job','minimum')
+        with self.ctrl.ledger.reading() as db:
+            queued = db.execute("SELECT * FROM requests WHERE kind='submit' AND state='pending'").fetchone()
+        q = questions.chemistry(self.ctrl,['minimum'],'Reassess this attempt.',['resume\n1 core-hour'])['question']
+        with self.ctrl.ledger.reading() as db:
+            withdrawn = self.ctrl._lead(db,attempt,'minimum')
+            self.assertEqual((withdrawn['decision'],withdrawn['supersedes']),('withdraw',previous))
+        choice = next(line for line in questions.show(self.ctrl,q).splitlines() if line.startswith('I choose "resume"'))
+        answer = self.root.parent/'answer.txt'
+        answer.write_text(choice,encoding='utf8')
+        questions.answer(self.ctrl,q,answer)
+        self.assertEqual(self.ctrl.job_status()['jobs']['minimum'],'HOLD')
+        self.ctrl.decide(attempt,'minimum','retry','Resume after the answer.',dict(recipe='resubmit'))
+        self.assertEqual(self.ctrl.job_status()['jobs']['minimum'],'ready')
+        self.assertEqual(self.ctrl.submit('minimum',request=queued),dict(deferred='request already settled'))
+
+    def test_submitted_retry_remains_bound_after_question_or_close(self):
+        from agentdft.controller import questions
+        attempt, previous = self.pending_retry()
+        retry = self.ctrl.submit('minimum')['attempt']
+        with self.assertRaisesRegex(ValueError,'already recorded'):
+            self.ctrl.decide(attempt,'minimum','close','Stop this branch.')
+        questions.chemistry(self.ctrl,['minimum'],'Reassess the branch.',['resume\n1 core-hour'])
+        with self.ctrl.ledger.reading() as db:
+            self.assertEqual(self.ctrl._lead(db,attempt,'minimum')['id'],previous)
+            self.assertIsNone(self.ctrl._lead(db,retry,'minimum'))
+
     def test_resubmit_repeats_the_deck_and_only_raises_wall_time(self):
         plan = self.plan()
         plan['jobs']['minimum']['resource_ceiling'] = dict(plan['resources'], limit_minutes=15)

@@ -8,7 +8,7 @@ from ..codes.gaussian16.inputs import endpoint_frame, final_input_rows, job_role
 from ..gates import compare, evaluate, gaussian_diagnostics, verdict
 from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
-from .recovery import recover
+from .recovery import GRID_LABELS, IMAGINARY, grid_setting, recover, same_input
 from . import questions
 from ..search import allowances, closures, constraint
 from ..ledger import Ledger, unattended
@@ -32,6 +32,10 @@ class SchedulerStatusError(ValueError):
 
 def _recovery_choice(evidence):
     return next((item['recovery'] for item in evidence if isinstance(item, dict) and 'recovery' in item), {})
+
+
+def _retry_preview(evidence):
+    return next((item['retry_preview'] for item in evidence if isinstance(item, dict) and 'retry_preview' in item), {})
 
 
 class LocalTransport:
@@ -134,9 +138,10 @@ class Controller:
                               retry=bool(decision and decision['decision'] == 'retry' and
                                          fingerprint in json.loads(decision['evidence']) and row['spent'] is not None))
                 if record['retry']:
-                    action = _recovery_choice(json.loads(decision['evidence']))
+                    evidence = json.loads(decision['evidence'])
+                    action = _recovery_choice(evidence)
                     record['resources'].update(action.get('resources', {}))
-                    if action.get('recipe') == 'follow_imaginary':
+                    if action.get('recipe') == 'follow_imaginary' and _retry_preview(evidence).get('kind') != 'frequency_grid':
                         values, = [c['value'] for c in gate['checks'] if c['check'] == 'imaginary frequencies']
                         record.setdefault('followed_imaginary_cm1', []).append(values)
             else:
@@ -300,13 +305,14 @@ class Controller:
                 status = self.transport.status(json.loads(row['identity']))
                 self._account(db, row, status, legacy=True)
 
-    def _package(self, db, key, count):
+    def _package(self, db, key, count, *, proposed=None):
         job = self.jobs[key]
         attempts = self._attempts(db, key)
         last = attempts[-1] if count and attempts else None
         lead = self._lead(db, last['id'], GATES[job['kind']]) if last else None
-        retry = lead and lead['decision'] == 'retry'
-        evidence = json.loads(lead['evidence']) if retry else []
+        retry = proposed is not None or (lead and lead['decision'] == 'retry')
+        evidence = proposed if proposed is not None else (json.loads(lead['evidence']) if retry else [])
+        preview = None
         action = _recovery_choice(evidence)
         resubmit = action.get('recipe') == 'resubmit'
         resources = job.get('resources', self.plan['resources'])
@@ -368,8 +374,8 @@ class Controller:
                 else:
                     for row in attempts[:-1]:
                         decision = self._lead(db, row['id'], GATES[job['kind']])
-                        if decision and decision['decision'] == 'retry':
-                            history.append(_recovery_choice(json.loads(decision['evidence'])).get('recipe'))
+                        prior_action = _recovery_choice(json.loads(decision['evidence'])) if decision else {}
+                        history.append(prior_action.get('recipe'))
                     earlier = action.get('source_attempt', last['id'])
                     if earlier not in [a['id'] for a in attempts]:
                         raise ValueError('geometry source must be an attempt of this job')
@@ -377,8 +383,13 @@ class Controller:
                     lines = prior.decode('ascii').splitlines(keepends=True)
                     route = next(line.rstrip('\r\n') for line in lines if line.startswith('#'))
                 recovery = json.loads(self.ledger.verified(db, self.root / 'plan/recovery.json'))
-                route, rows, resources = recover(recovery, job, gate, action, history, raw, route, rows,
-                    identity.get('resources', resources), job.get('resource_ceiling', resources), elapsed=elapsed)
+                previous_energy = None
+                if action['recipe'] in IMAGINARY and history and history[-1] in IMAGINARY:
+                    prior_gate, _ = self._verdict(db, attempts[-2]['id'], GATES[job['kind']])
+                    previous_energy = prior_gate['measurements'].get('energy_hartree')
+                route, rows, resources, preview = recover(recovery, job, gate, action, history, raw, route, rows,
+                    identity.get('resources', resources), job.get('resource_ceiling', resources),
+                    elapsed=elapsed, previous_energy=previous_energy)
                 if resubmit:
                     data = prior
                 elif recovery['recipes'][action['recipe']]['source'] == 'plan':
@@ -402,9 +413,10 @@ class Controller:
             data = make_input(job, self.plan, self.protocol, roles=roles, rows=rows, resources=resources,
                               from_file=from_file, route=route, title=title, limits=limits)
         package = {'input.gjf': data, 'job.slurm': slurm(self.site, resources, attempt if self.live else None)}
-        return attempt, parent, parent_hash, checkpoint, resources, package
+        return attempt, parent, parent_hash, checkpoint, resources, package, preview
 
     def show_job(self, key):
+        preview = None
         with self.ledger.transaction() as db:
             attempts = self._attempts(db, key)
             kind = GATES[self.jobs[key]['kind']]
@@ -413,8 +425,9 @@ class Controller:
                 folder = self.root / 'runs' / attempt
                 package = {name: self.ledger.verified(db, folder / name) for name in ('input.gjf', 'job.slurm')}
             else:
-                attempt, _, _, _, _, package = self._package(db, key, len(attempts))
-        return {'job': key, 'attempt': attempt, **{name:data.decode('ascii') for name,data in package.items()}}
+                attempt, _, _, _, _, package, preview = self._package(db, key, len(attempts))
+        return {'job': key, 'attempt': attempt, **({'retry_preview': preview} if preview else {}),
+                **{name:data.decode('ascii') for name,data in package.items()}}
 
     @staticmethod
     def _at_running_limit(db, limit):
@@ -449,6 +462,10 @@ class Controller:
         with self.ledger.transaction() as db:
             if self._at_running_limit(db, max_running):
                 return dict(deferred='running limit')
+            # A lead can withdraw a retry after the watcher reads its dispatch list.
+            if request is not None and not db.execute(
+                    "SELECT 1 FROM requests WHERE id=? AND state='pending' AND result IS NULL", (request['id'],)).fetchone():
+                return dict(deferred='request already settled')
             if task not in self.jobs:
                 raise ValueError('unknown plan job')
             job = self.jobs[task]
@@ -465,7 +482,13 @@ class Controller:
                 if state.startswith('waiting for your answer'):
                     db.commit()  # Keep the question and wake event even when this admission is refused.
                 raise ValueError(state)
-            attempt, parent, parent_hash, checkpoint, r, package = self._package(db, task, len(attempts))
+            attempt, parent, parent_hash, checkpoint, r, package, preview = self._package(db, task, len(attempts))
+            if self.live and preview and preview['kind'] in GRID_LABELS:
+                from ..transport.helper import validate_input
+                try:
+                    validate_input(package['input.gjf'], kind, r)
+                except ValueError as exc:
+                    raise ValueError(f'The cluster helper cannot admit this grid recovery: {exc}') from exc
             cores, seconds = allocation(self.site, r)
             reservation = cores * seconds
             if reservation > self.ledger.budget(db)['remaining']:
@@ -533,7 +556,7 @@ class Controller:
 
     @staticmethod
     def _lead(db, attempt, gate):
-        return db.execute("SELECT * FROM decisions WHERE actor='lead' AND scope=? AND question=?",
+        return db.execute("SELECT * FROM decisions WHERE actor='lead' AND scope=? AND question=? ORDER BY rowid DESC LIMIT 1",
                           (attempt, 'Review ' + gate)).fetchone()
 
     def _verdict(self, db, attempt, gate):
@@ -593,26 +616,63 @@ class Controller:
                 evidence.append(digest(self.ledger.verified(db, self.root / 'plan/pilot.json')))
                 evidence.append(self._verdict(db, attempt, 'minimum')[1])
             previous = self._lead(db, attempt, gate)
-            if previous:
-                if (previous['decision'], previous['reason'], json.loads(previous['evidence'])) != (kind, reason, evidence):
+            task = db.execute('SELECT task FROM attempts WHERE id=?', (attempt,)).fetchone()[0]
+            attempts = self._attempts(db, task)
+            pending_close = (previous and previous['decision'] == 'retry' and kind == 'close'
+                             and attempts[-1]['id'] == attempt)
+            preview = None
+            if previous and previous['decision'] != 'withdraw' and not pending_close:
+                prior = json.loads(previous['evidence'])
+                preview = _retry_preview(prior)
+                if preview:
+                    evidence.append(dict(retry_preview=preview))
+                if (previous['decision'], previous['reason'], prior) != (kind, reason, evidence):
                     raise ValueError('a lead decision is already recorded for this verdict')
                 key = previous['id']
             else:
                 successor = {'retry': 'settled predecessor, attempt limit and full reservation',
                              'close': 'branch closed', 'explained-difference': 'minimum must pass'}[kind]
-                key = self.ledger.decision(db, 'lead', 'Review ' + gate, evidence, kind, reason, attempt, successor)
                 if kind == 'retry' and not scheduler_repeat:
-                    task = db.execute('SELECT task FROM attempts WHERE id=?', (attempt,)).fetchone()[0]
-                    attempts = self._attempts(db, task)
                     if attempts[-1]['id'] != attempt:
                         raise ValueError('retry requires the latest attempt of the job')
                     # A bad step, missing source or impossible allocation rolls back the decision.
-                    _, _, _, _, resources, _ = self._package(db, task, len(attempts))
+                    _, _, _, checkpoint, resources, package, preview = self._package(db, task, len(attempts), proposed=evidence)
                     allocation(self.site, resources)
+                    if choice['recipe'] != 'resubmit':
+                        self._check_repeat(db, attempts, checkpoint, resources, package['input.gjf'])
+                    if preview:
+                        evidence.append(dict(retry_preview=preview))
+                key = self.ledger.decision(db, 'lead', 'Review ' + gate, evidence, kind, reason, attempt, successor,
+                                           supersedes=previous['id'] if previous else None)
+                if pending_close:
+                    self._cancel_retry_request(db, task)
+                if kind == 'retry' and not scheduler_repeat:
                     if checked['disposition'] == 'HOLD':
                         self._retry_allowed(db, attempts[-1], len(attempts), gate)
+                    elif preview and len(attempts) >= self.jobs[task].get('max_attempts', 3):
+                        raise ValueError('task attempt limit reached')
                     self._job_states(db)
-        return dict(decision=key, attempt=attempt, verdict=gate, kind=kind, **self._acceptance(attempt))
+        return dict(decision=key, attempt=attempt, verdict=gate, kind=kind,
+                    **({'retry_preview': preview} if preview else {}), **self._acceptance(attempt))
+
+    def _check_repeat(self, db, attempts, checkpoint, resources, deck):
+        for ordinal, row in reversed(list(enumerate(attempts, 1))):
+            identity = json.loads(row['identity'])
+            if checkpoint != identity.get('parent_checkpoint_sha256'):
+                continue
+            if not db.execute("SELECT 1 FROM verdict_refs WHERE attempt=? AND disposition!='PASS'", (row['id'],)).fetchone():
+                continue
+            prior = self.ledger.verified(db, self.root/'runs'/row['id']/'input.gjf')
+            if same_input(prior, deck):
+                if ordinal == len(attempts) and resources != identity.get('resources', self.plan['resources']):
+                    return  # Only the allocation changed.
+                raise ValueError(f"The retry repeats attempt {ordinal} ({row['id']}) and would fail the same way.")
+
+    def _cancel_retry_request(self, db, job):
+        row = db.execute("SELECT id FROM requests WHERE kind='submit' AND target=? AND state='pending' AND result IS NULL",
+                         (job,)).fetchone()
+        if row:
+            self.ledger.finish_request(db, row['id'], 'refused', dict(reason='The recorded retry was withdrawn.'))
 
     def pilot_result(self, db, attempt):
         row = db.execute('SELECT disposition FROM comparison_refs WHERE attempt=?', (attempt,)).fetchone()
@@ -818,15 +878,26 @@ class Controller:
             if prior_row:
                 previous = prior_row['id']
                 lead = self._lead(db, previous, kind)
-                action = _recovery_choice(json.loads(lead['evidence'])) if lead else {}
-                if action.get('recipe') == 'follow_imaginary':
+                evidence = json.loads(lead['evidence']) if lead else []
+                action = _recovery_choice(evidence)
+                rung = _retry_preview(evidence).get('kind')
+                if action.get('recipe') == 'follow_imaginary' or rung:
                     origin = dict(attempt=previous, job=row['task'], recipe=action['recipe'])
+                    if rung in GRID_LABELS:
+                        origin['grid_rung'] = rung
                 elif action.get('recipe') in ('resubmit','memory','disk'):
                     prior, _ = self._verdict(db, previous, kind)
                     source = prior['measurements'].get('geometry_source', {})
-                    if source.get('recipe') == 'follow_imaginary':
+                    if source.get('recipe') in IMAGINARY:
                         origin = source
         checked = self._scheduler_verdict(row,checked,evidence_path)
+        if (job['kind'] == 'min' and prior_row and checked['disposition'] == 'PASS'
+                and db.execute("SELECT 1 FROM artifacts WHERE path='plan/recovery.json'").fetchone()):
+            table = json.loads(self.ledger.verified(db, self.root/'plan/recovery.json'))
+            route = next(line for line in rendered.decode('ascii').splitlines() if line.startswith('#'))
+            grid = grid_setting(route, table['routes'])
+            if grid:
+                checked['measurements']['recovery_grid'] = GRID_LABELS[grid]
         if origin:
             checked['measurements'].update(parent_attempt=row['parent'], geometry_source=origin)
         return checked,evidence_path,raw

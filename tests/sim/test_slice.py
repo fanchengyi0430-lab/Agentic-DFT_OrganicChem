@@ -148,6 +148,11 @@ class SliceTests(ProjectCase):
         self.check_retry_accounting_and_limit(self.start(), 'HOLD')
 
     def test_scientific_retry_waits_for_accounting_and_stays_within_task_limit(self):
+        # A progressing optimization reaches a new geometry at each step limit.
+        raw = (EXAMPLE/'minimum.fixture').read_bytes().split(b'Stationary point found.')[0]
+        for n, coordinate in [(2,b'0.663820'),(3,b'0.664020')]:
+            (self.root.parent/f'minimum.{n}.log').write_bytes(raw.replace(b'0.663620',coordinate)
+                                                             + b'Number of steps exceeded\n')
         self.check_retry_accounting_and_limit(self.retry_project(), 'RETRY')
 
     def check_retry_accounting_and_limit(self, c, expected):

@@ -1,6 +1,8 @@
 import unittest
 from math import dist
-from agentdft.controller.recovery import recover
+from agentdft.codes.gaussian16.inputs import final_input_rows, route_for
+from agentdft.codes.gaussian16.parser import displace
+from agentdft.controller.recovery import recover, same_input
 from agentdft.io import DATA, read_json
 from tests.unit import test_general_gates as fixtures
 
@@ -23,7 +25,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_recipes(self):
         for code in ('max_steps','freq_recheck','incomplete','internal_coordinates'):
-            route,rows,_ = self.apply(code)
+            route,rows,_,_ = self.apply(code)
             self.assertEqual(route,self.route)
             self.assertEqual(rows[1][1],'1.2')
         self.assertIn('Cartesian',self.apply('internal_coordinates',['internal_coordinates'])[0])
@@ -32,7 +34,7 @@ class RecoveryTests(unittest.TestCase):
                          [['C','0.0000000000','0.0000000000','0.0000000000'],
                           ['C','1.3000000000','0.0000000000','0.0000000000'],
                           ['C','0.0000000000','0.9000000000','0.0000000000']])
-        route,rows,_ = self.apply('max_steps',recipe='oscillating')
+        route,rows,_,_ = self.apply('max_steps',recipe='oscillating')
         self.assertIn('RecalcFC=20',route)
         self.assertEqual(rows[1][1],'1.1')
         for history, option in [([], 'MaxStep=10'), (['ts_search'], 'NoEigenTest')]:
@@ -49,7 +51,7 @@ class RecoveryTests(unittest.TestCase):
     def test_irc_direction_ladder_is_pinned(self):
         code = 'irc_direction'
         short = 'IRC=(RCFC,Forward,MaxPoints=40,StepSize=5)'
-        self.assertEqual(self.table['revision'], 5)
+        self.assertEqual(self.table['revision'], 6)
         self.assertEqual(self.apply(code)[0], short)
         with self.assertRaisesRegex(ValueError, '^recovery ladder exhausted$'):
             self.apply(code, [code])
@@ -71,7 +73,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_follow_imaginary_uses_the_pinned_displacement(self):
         for prior in ([], ['follow_imaginary'], ['small_imaginary']*2):
-            route, rows, resources = self.follow(history=prior)
+            route, rows, resources, _ = self.follow(history=prior)
             self.assertEqual((route, resources), ('# HF/test Opt=Tight Freq', dict(cores=4)))
             distances = [dist(list(map(float, row[1:])), xyz) for row,xyz in zip(rows, [(0,0,0),(1,0,0),(0,1,0)])]
             for measured, expected in zip(distances, [0,0.25,0.05]):
@@ -83,8 +85,8 @@ class RecoveryTests(unittest.TestCase):
                      dict(bonds=False), dict(disposition='RETRY'), dict(resources={}), dict(step=1), dict(source_attempt='old')]:
             with self.subTest(case=case), self.assertRaisesRegex(ValueError, refused):
                 self.follow(**case)
-        with self.assertRaisesRegex(ValueError, '^follow_imaginary already used twice for this job$'):
-            self.follow(history=['follow_imaginary']*2)
+        with self.assertRaisesRegex(ValueError, 'limit of 3 uses'):
+            self.follow(history=['follow_imaginary']*3)
         missed = dict(reasons=['freq_recheck','imaginary_frequency'], recheck=False)
         self.assertEqual(self.follow(**missed)[0], '# HF/test Opt=Tight Freq')
         for case in [dict(reasons=['freq_recheck'], recheck=False, imaginary=False), dict(missed, bonds=False),
@@ -113,3 +115,46 @@ class RecoveryTests(unittest.TestCase):
         self.table['revision'] = 3
         with self.assertRaisesRegex(ValueError, revision):
             self.follow()
+
+    def test_both_imaginary_recipes_share_the_protocol_grid_ladder(self):
+        job = dict(kind='min',input=dict(type='file'))
+        limits = dict(limit_minutes=20)
+        def build(route, code, history, previous, value, minutes=None):
+            held = code == 'follow_imaginary'
+            gate = dict(disposition='HOLD' if held else 'RETRY', reasons=['imaginary_frequency' if held else code],
+                        retry_code=None if held else code, measurements=dict(energy_hartree=-20),
+                        checks=[dict(check='imaginary frequencies',ok=False,value=[value])])
+            choice = dict(recipe=code)
+            if minutes is not None:
+                choice['resources'] = dict(limit_minutes=minutes)
+            return recover(self.table,job,gate,choice,history,self.raw,route,None,dict(limit_minutes=10),
+                           limits,previous_energy=previous)
+        for path in (DATA/'references/protocols').glob('*.json'):
+            base = route_for(job,read_json(path),dict(temperature_k=300,pressure_atm=1))
+            for first,second in [('follow_imaginary','small_imaginary'),('small_imaginary','follow_imaginary'),
+                                 ('small_imaginary','small_imaginary'),('follow_imaginary','follow_imaginary')]:
+                with self.subTest(protocol=path.stem,first=first,second=second):
+                    mode = -49.9 if second == 'small_imaginary' else -50.7
+                    route,rows,_,preview = build(base,first,[],None,-50.7 if first=='follow_imaginary' else -49.9)
+                    self.assertEqual((route,rows,preview['kind']), (base,displace(self.raw,self.table['recipes'][first]['displacement_angstrom']),'displace'))
+                    route,rows,res,preview = build(base,second,[first],-20.000001,mode,20)
+                    self.assertEqual(route,base+' CPHF(Grid=UltraFine)')
+                    self.assertEqual((rows,res,preview['kind']),(final_input_rows(self.raw),limits,'frequency_grid'))
+                    finer,rows,_,preview = build(route,second,[first,second],-20,mode,11)
+                    self.assertEqual(finer,route.replace('Int=UltraFine','Int=SuperFine').replace('Int=ultrafine','Int=SuperFine'))
+                    self.assertEqual(rows,displace(self.raw,self.table['recipes'][second]['displacement_angstrom']))
+                    self.assertEqual(preview['kind'],'finer_grid')
+                    with self.assertRaisesRegex(ValueError,'real or the method cannot settle it'):
+                        build(finer,first,[first,second,second],-20,mode)
+                    self.assertEqual(build(base,second,[first],-20.0000011,mode)[3]['kind'],'displace')
+                    for minutes in (9,10,21):
+                        with self.assertRaises(ValueError):
+                            build(base,second,[first],-20,mode,minutes)
+            self.assertEqual(build(base,'follow_imaginary',['small_imaginary'],-20,-100)[3]['kind'],'displace')
+            self.assertEqual(build(base,'small_imaginary',['small_imaginary','resubmit'],-20,-49)[3]['kind'],'displace')
+
+    def test_repeat_coordinate_tolerance_is_inclusive(self):
+        deck = b'%chk=output.chk\n# route\n\nminimum\n\n0 1\nH 1.0 0.0 0.0\n\n'
+        self.assertTrue(same_input(deck,deck.replace(b'1.0',b'1.0001')))
+        self.assertFalse(same_input(deck,deck.replace(b'1.0',b'1.00010001')))
+        self.assertFalse(same_input(deck,deck.replace(b'# route',b'# other')))

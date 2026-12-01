@@ -137,6 +137,8 @@ class PathwayTests(PathwayCase):
         jobs['b'].update(parent='left', input=dict(type='irc_end',side='product'))
         for job,attempt,values in [('a',1,b'-80 -20 30'),('a',2,b'-50 20 30'),('b',1,b'-120 20 30')]:
             logs[f'{job}.{attempt}'] = logs[job].replace(b'Frequencies -- 120 20 30', b'Frequencies -- '+values)
+        route = logs['a'].splitlines()[0]
+        logs['a.3'] = logs['a'].replace(route, route+b' CPHF(Grid=UltraFine)', 1)
         opt, freq = logs['b.1'].split(f.NORMAL.encode(), 1)  # the saddle point at the path's end also misses the recheck
         logs['b.1'] = opt + f.NORMAL.encode() + freq.replace(b'0.000060 YES', b'0.000060 NO')
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmade-up\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
@@ -149,7 +151,8 @@ class PathwayTests(PathwayCase):
         for note in ('Follow 80i and 20i in the independent reactant.', 'Follow 50i in the independent reactant.'):
             held = self.finish('a')
             self.assertEqual(held['verdict'], 'HOLD')
-            decide(self.command, held['attempt'], note)
+            decision = decide(self.command, held['attempt'], note)
+            self.assertEqual(decision['retry_preview'],self.ctrl.show_job('a')['retry_preview'])
         for job in ('a','asp','s','ssp'):
             self.assertEqual(self.finish(job)['verdict'], 'PASS')
         self.assertIn('qualification', self.finish('left'))
@@ -184,14 +187,18 @@ class PathwayTests(PathwayCase):
         self.command('energies')
         table = read_json(self.root/'results/energy-table.json')
         self.assertEqual({s['id']:s['followed_imaginary_cm1'] for s in table['states'] if 'followed_imaginary_cm1' in s},
-                         dict(a=[[-80,-20],[-50]],b=[[-120]]))
+                         dict(a=[[-80,-20]],b=[[-120]]))
+        label = 'frequencies computed with the second-derivative grid raised to UltraFine'
+        self.assertEqual(table['states'][0]['recovery_grid'],label)
+        self.assertEqual(check(table['states'][0]['evidence']['frequency']['attempt'])['measurements']['recovery_grid'],label)
+        self.assertIn(label,(self.root/'results/state-energies.csv').read_text())
         self.assertEqual(table['steps'][0]['status'], 'verified')
         self.command('report','--si')
         si = (self.root/'results/si/supporting-information.md').read_text(encoding='utf8')
-        self.assertIn('For Reactant chair and Product minimum, the optimization from the end of the reaction path first converged to a saddle point for another motion;',si)
+        self.assertIn('For Product minimum, the optimization from the end of the reaction path first converged to a saddle point for another motion;',si)
+        self.assertIn(label,si)
         packet = Path(self.command('review','packet','--table')['packet'])
-        standalone = ('Reactant chair first optimised to a saddle point for another motion (80.0i, 20.0i; then 50.0i cm⁻¹). '
-                      'The reported minimum was reached by moving the atoms along that mode and optimising again.')
+        standalone = f'Reactant chair — {label} after the soft imaginary mode survived a displacement.'
         endpoint = ('The product end of the reaction path first optimised to a saddle point for another motion (120.0i cm⁻¹). '
                     'The minimum reported as Product minimum was reached by moving the atoms along that mode and optimising again.')
         for file in (self.root/'results/report.md', packet/'REVIEW.md'):
@@ -202,6 +209,83 @@ class PathwayTests(PathwayCase):
             if file.name == 'REVIEW.md':
                 self.assertLess(lines.index('## Step energy references'), lines.index(endpoint))
                 self.assertLess(lines.index('## Step energy references'), lines.index(standalone))
+
+    def test_crossing_the_gate_boundary_keeps_the_grid_ladder_and_attempt_limit(self):
+        plan, logs = self.pathway_inputs()
+        plan['jobs']['a']['resource_ceiling'] = dict(plan['resources'],limit_minutes=15)
+        logs['a.1'] = logs['a'].replace(b'Frequencies -- 120',b'Frequencies -- -50.7')
+        logs['a.2'] = logs['a'].replace(b'Frequencies -- 120',b'Frequencies -- -49.9')
+        route = logs['a'].splitlines()[0]
+        logs['a.3'] = logs['a.2'].replace(route,route+b' CPHF(Grid=UltraFine)',1)
+        self.ctrl = replay.PlanExecutionTests.open_project(self,plan,logs,b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        first = self.finish('a')
+        self.assertEqual(first['verdict'],'HOLD')
+        self.ctrl.decide(first['attempt'],'minimum','retry','Displace the atoms.',dict(recipe='follow_imaginary'))
+        second = self.finish('a')
+        self.assertEqual(second['verdict'],'RETRY')
+        note = self.ctrl.decide(second['attempt'],'minimum','retry','The displacement returned to the minimum.',
+                                dict(resources=dict(limit_minutes=15)))
+        self.assertEqual(note['retry_preview']['kind'],'frequency_grid')
+        third = self.finish('a')
+        self.assertEqual(third['verdict'],'RETRY')
+        with self.assertRaisesRegex(ValueError,'attempt limit'):
+            self.ctrl.decide(third['attempt'],'minimum','retry','Try a finer integration grid.')
+        with self.ctrl.ledger.reading() as db:
+            self.assertIsNone(self.ctrl._lead(db,third['attempt'],'minimum'))
+
+    def test_old_table_repeat_refused_before_recording(self):
+        plan, logs = self.pathway_inputs()
+        logs['a'] = logs['a'].replace(b'Frequencies -- 120',b'Frequencies -- -50.7')
+        self.ctrl = replay.PlanExecutionTests.open_project(self,plan,logs,b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        pin = self.root/'plan/recovery.json'
+        table = read_json(pin)
+        table.update(revision=5)
+        table.pop('imaginary_ladder')
+        table['recipes']['follow_imaginary']['max_uses'] = 2
+        with self.ctrl.ledger.transaction() as db:
+            pin.write_text(json.dumps(table),encoding='utf8')
+            self.ctrl.ledger.artifact(db,pin,'recovery-rules',archive=True)
+        first = self.finish('a')['attempt']
+        self.ctrl.decide(first,'minimum','retry','Follow the mode.',dict(recipe='follow_imaginary'))
+        second = self.finish('a')['attempt']
+        with self.assertRaisesRegex(ValueError,'repeats attempt 2 .*would fail the same way'):
+            self.ctrl.decide(second,'minimum','retry','Follow the mode again.',dict(recipe='follow_imaginary'))
+        with self.ctrl.ledger.reading() as db:
+            self.assertIsNone(self.ctrl._lead(db,second,'minimum'))
+        self.ctrl.decide(second,'minimum','close','Both displacements give the same input.')
+
+    def test_unresolved_step_difference_status_in_csv_report_and_review(self):
+        import csv
+        from agentdft.energy.pathway import UNRESOLVED_DIFFERENCES
+        plan, logs = self.pathway_inputs()
+        # The CSV has no step column. Associate the rows by their energy states.
+        (self.root.parent/'changes.csv').write_text('name,from,to\nbarrier_guess,a,s\nreaction_change,a,b\n')
+        self.ctrl = replay.PlanExecutionTests.open_project(self,plan,logs,b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        for key in ('a','asp','b','bsp'):
+            self.assertEqual(self.finish(key)['verdict'],'PASS')
+        self.command('report')
+        packet = Path(self.command('review','packet','--table')['packet'])
+        file = self.root/'results/differences.csv'
+        self.assertEqual(file.read_bytes(),(packet/'results/differences.csv').read_bytes())
+        with file.open(newline='',encoding='utf8') as stream:
+            barrier,reaction = list(csv.DictReader(stream))
+        self.assertEqual((barrier['status'],barrier['delta_g']),('unresolved',''))
+        self.assertEqual((reaction['status'],reaction['delta_g']),('unresolved','-12.55'))
+        for path in (self.root/'results/report.md',packet/'REVIEW.md'):
+            self.assertIn(UNRESOLVED_DIFFERENCES,path.read_text(encoding='utf8'))
+
+    def test_symmetry_fallback_identifies_its_source(self):
+        from agentdft.codes.gaussian16.parser import parse
+        frame = parse(f.GeneralGates().optimization())[-1]
+        def compute():
+            return state_energy(frame,frame,300,1,read_json(DATA/'references/energy.json'),expected_symmetry=2)
+        with patch.dict(sys.modules,{'agentdft.conformers.symmetry':None}):
+            absent = compute()
+        frame['geometry'] = [['H',0,0,0]] * 101
+        large = compute()
+        for result in (absent,large):
+            self.assertIn('plan',result['notes'][0])
+            self.assertEqual(result['warnings'][0]['expected'],2)
 
     def test_alternative_names_origins_and_missing_members(self):
         zero = 'a|c + c'
@@ -469,7 +553,7 @@ class PathwayTests(PathwayCase):
         from agentdft.codes.gaussian16.parser import H2K, parse
         from agentdft.energy.pathway import R_KCAL, R_L_ATM
         import math
-        frame = parse(f.GeneralGates().optimization())[-1]
+        frame = parse(f.GeneralGates().optimization(last_x=1.0))[-1]
         def energy(**args):
             return state_energy(frame,frame,300,1,read_json(DATA/'references/energy.json'),**args)
         base = energy()

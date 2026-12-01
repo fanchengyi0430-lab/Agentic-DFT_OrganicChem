@@ -39,8 +39,9 @@ def assemble(controller, db, current=None):
                status='verified', terms=state['terms'], conformer=state['conformer_id'],
                **{k:composite[k] for k in ('e','h','g','gq','delta_gq','qshift','warnings')},
                h_correction=hc, g_correction=gc, delta_e=0.0, delta_h=0.0, delta_g=0.0, evidence=evidence)
-    if 'followed_imaginary_cm1' in composite:
-        row['followed_imaginary_cm1'] = composite['followed_imaginary_cm1']
+    for key in ('followed_imaginary_cm1', 'recovery_grid', 'notes', 'geometry_symmetry_number'):
+        if key in composite:
+            row[key] = composite[key]
     return dict(schema=1, review=current['review'], reviewed_at=current.get('reviewed_at'),
                 mode=controller.site['login_mode'], question=plan['question'],
                 protocol=controller.protocol, conventions=conventions, states=[row], paths=[], steps=[],

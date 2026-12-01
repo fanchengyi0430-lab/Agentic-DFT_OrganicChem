@@ -31,6 +31,48 @@ def needs_symmetrization(found):
     return found.residual>1e-8 and any(op.sign==1 for op in found.operations[1:])
 
 
+def rotational_number(rows, tolerance=0.005):
+    """Count distinct same-element permutations realised by proper rotations."""
+    if len(rows) > 100:
+        raise ValueError('geometry exceeds the 100-atom symmetry analysis limit')
+    elements = np.array([r[0] for r in rows])
+    x = np.array([r[1:] for r in rows], dtype=float)
+    if not len(x) or not np.isfinite(x).all():
+        raise ValueError('final coordinates unavailable')
+    if len(x) == 1:
+        return 1
+    x -= np.average(x, axis=0, weights=[Z_BY_SYMBOL[e] for e in elements])
+    line = np.linalg.eigh(x.T @ x)[1][:,-1]
+    different = elements[:,None] != elements
+    def match(image, limit):
+        distances = np.sum((image[:,None] - x)**2, axis=2)
+        distances[different] = np.inf
+        return _match(distances, limit**2)
+    if _largest(x - (x @ line)[:,None]*line) <= tolerance/2:
+        axial = (x @ line)[:,None]*line
+        return 2 if match(-axial, tolerance) is not None else 1
+    # Two non-collinear images determine a proper rotation, including orders
+    # beyond the named operations sampled for symmetrization.
+    radii = np.linalg.norm(x, axis=1)
+    a = radii.argmax()
+    b = np.linalg.norm(np.cross(x, x[a]), axis=1).argmax()
+    frame = _frames(x[a], x[b])
+    def images(i):
+        return x[(elements == elements[i]) & (abs(radii-radii[i]) <= 2*tolerance)]
+    permutations = {tuple(range(len(x)))}
+    separation = np.linalg.norm(x[a]-x[b])
+    for u in images(a):
+        for v in images(b):
+            if abs(np.linalg.norm(u-v)-separation) > 2*tolerance or np.linalg.norm(np.cross(u,v)) < 1e-12:
+                continue
+            p = match(x @ frame.T @ _frames(u,v), 3*tolerance)
+            if p is not None and tuple(p) not in permutations:
+                rotation, = _fit(x, p[None,:], np.ones(1))
+                if _largest(x @ rotation - x[p]) <= tolerance:
+                    permutations.add(tuple(p))
+    return len(permutations)
+
+
 def _rotations(axes,angle):
     # Rodrigues' formula for a batch of unit axes.
     x,y,z = axes.T

@@ -191,19 +191,19 @@ SHAPES = ('ave_c1', 'ave_c2', 'pent_c1', 'pent_c2', 'pent_c3')
 ENDS = ('ave_irc_min', 'pent_irc_min')
 JOBS = {'guess', 'ts', 'irc_f', 'irc_r', 'ts_sp', 'ave_irc_sp', 'pent_irc_sp',
         *ENDS, *SHAPES, *(job + '_sp' for job in SHAPES)}
-DIFFERENCES = """name,from,to,delta_e,delta_h,delta_g,delta_gq
-barrier_connected,ave_irc,ts,30.55,29.18,31.87,31.31
-reaction_connected,ave_irc,pent_irc,-17.68,-17.78,-17.64,-17.76
-reverse_barrier_connected,pent_irc,ts,48.23,46.96,49.50,49.07
-ave_c1_vs_connected,ave_irc,ave_c1,-1.96,-1.73,-0.88,-1.24
-ave_c2_vs_connected,ave_irc,ave_c2,-2.42,-2.19,-1.14,-1.50
-pent_c1_vs_connected,pent_irc,pent_c1,-0.93,-0.93,-0.76,-0.86
-pent_c2_vs_connected,pent_irc,pent_c2,-1.02,-1.00,-0.50,-0.71
-pent_c3_vs_connected,pent_irc,pent_c3,0.37,0.42,0.25,0.32
-barrier_from_lowest_reactant,ave_irc|ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81
-barrier_from_located_shapes,ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81
-reaction_between_located_shapes,ave_c1|ave_c2,pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12
-reaction_lowest_to_lowest,ave_irc|ave_c1|ave_c2,pent_irc|pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12
+DIFFERENCES = """name,from,to,delta_e,delta_h,delta_g,delta_gq,status
+barrier_connected,ave_irc,ts,30.55,29.18,31.87,31.31,verified
+reaction_connected,ave_irc,pent_irc,-17.68,-17.78,-17.64,-17.76,verified
+reverse_barrier_connected,pent_irc,ts,48.23,46.96,49.50,49.07,verified
+ave_c1_vs_connected,ave_irc,ave_c1,-1.96,-1.73,-0.88,-1.24,verified
+ave_c2_vs_connected,ave_irc,ave_c2,-2.42,-2.19,-1.14,-1.50,verified
+pent_c1_vs_connected,pent_irc,pent_c1,-0.93,-0.93,-0.76,-0.86,verified
+pent_c2_vs_connected,pent_irc,pent_c2,-1.02,-1.00,-0.50,-0.71,verified
+pent_c3_vs_connected,pent_irc,pent_c3,0.37,0.42,0.25,0.32,verified
+barrier_from_lowest_reactant,ave_irc|ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81,verified
+barrier_from_located_shapes,ave_c1|ave_c2,ts,32.97,31.37,33.00,32.81,verified
+reaction_between_located_shapes,ave_c1|ave_c2,pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12,verified
+reaction_lowest_to_lowest,ave_irc|ave_c1|ave_c2,pent_irc|pent_c1|pent_c2|pent_c3,-16.19,-16.52,-17.26,-17.12,verified
 """
 
 
@@ -326,7 +326,7 @@ class PilotRehearsal(ProjectCase):
             self.assertEqual(project_table(ctrl,db)['zero_reference'],dict(ref['reactant'], expression='ave_c2'))
         self.assertEqual([round(ref[k],2) for k in ('irc_barrier_kcal','reaction_kcal','irc_reaction_kcal')],
                          [31.87,-17.26,-17.64])
-        for file, sha in [('differences.csv','554b9a94594bd663cc6938ed110c4f686850715aecac4ccd1deac429b5f58dc8'),
+        for file, sha in [('differences.csv','64f83887f40026e4e10bf59476c3da088768059160f918090e60e2f916c4b3f8'),
                           ('state-energies.csv','b7f62051237b827272876950412ac59ac2357119f63c41a1072ec86f5f291ecb')]:
             self.assertEqual(hashlib.sha256((results/file).read_bytes()).hexdigest(),sha)
         # Apply the pre-annotation fingerprint algorithm to the same attempt IDs and evidence.
@@ -372,7 +372,7 @@ class PilotRehearsal(ProjectCase):
             self.assertNotIn('|', ' '.join(labels))
         self.assertFalse(any((results/n).exists() for n in ('si','structures','decisions.md')))
         original = {p.name:p.read_bytes() for p in results.iterdir() if p.is_file()}
-        pins = {'report.md':'f6c3186d22cbfcf2ad92df549fa61ac735302fecd3561400e76e3ecfbb5a442c',
+        pins = {'report.md':'b9d3755e8fbf9afea0af3f0377602aea5765b549267733461b141ca91fafc996',
                 'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
                 'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
         for name in pins.keys() & original.keys():

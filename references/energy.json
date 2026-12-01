@@ -21,6 +21,6 @@
     "diagram_decimals": 1
   },
   "standard_state": "Ideal gas at plan pressure. Add RT ln(C°RT/p°) per separated species only for an explicitly planned concentration.",
-  "symmetry": "Use the printed symmetry number. Warn on disagreement with the planned number and report RT ln(expected/printed) without adjusting the energy.",
+  "symmetry": "Use the printed symmetry number. Compare it with the rotational symmetry of the final geometry and warn with RT ln(expected/printed) on disagreement. Note a discrepancy between the geometry and the plan. If geometry analysis is unavailable, say so and use the planned number for the comparison.",
   "effective_barrier": "Difference of Boltzmann ensemble free energies at the plan temperature."
 }

@@ -14,6 +14,8 @@ from .diagram import review_digest
 R_KCAL = 8.314462618 / 4184
 R_L_ATM = 0.08205736608096
 FIELDS = ('e', 'h', 'g', 'gq')
+UNRESOLVED_DIFFERENCES = ('Rows marked unresolved in differences.csv compare the energies of verified states '
+                          'when both sides are available. The corresponding step has no established barrier.')
 
 
 def standard_shift(temperature, pressure, concentration):
@@ -57,11 +59,27 @@ def state_energy(small, sp, temperature, pressure, rules, concentration=None, ex
     g = e + thermal['gibbs_correction'] + standard / H2K
     symmetry = thermal['symmetry_number']
     warnings = []
-    if expected_symmetry is not None and expected_symmetry != symmetry:
-        warnings.append(dict(code='symmetry_number_differs', expected=expected_symmetry, printed=symmetry,
-                             rt_log_ratio_kcal=R_KCAL * temperature * math.log(expected_symmetry / symmetry)))
+    details = {}
+    try:
+        from ..conformers.symmetry import rotational_number
+        expected = rotational_number(small.get('geometry', []))
+    except (ImportError, ValueError, ArithmeticError) as exc:
+        expected = expected_symmetry
+        reason = 'NumPy unavailable' if isinstance(exc, ImportError) else str(exc)
+        fallback = ('The comparison uses the plan’s symmetry number.' if expected else
+                    'The plan supplies no fallback symmetry number.')
+        details['notes'] = [f'Geometry symmetry analysis unavailable ({reason}). {fallback}']
+    else:
+        details['geometry_symmetry_number'] = expected
+        if expected_symmetry is not None and expected != expected_symmetry:
+            level = 'lower' if expected < expected_symmetry else 'higher'
+            details['notes'] = [f'This shape has {level} rotational symmetry ({expected}) than the shape '
+                                f'described in the plan ({expected_symmetry}).']
+    if expected is not None and expected != symmetry:
+        warnings.append(dict(code='symmetry_number_differs', expected=expected, printed=symmetry,
+                             rt_log_ratio_kcal=R_KCAL * temperature * math.log(expected / symmetry)))
     return dict(e=e, h=h, g=g, gq=g+shift, small_g=small['energy']+thermal['gibbs_correction'],
-                qshift=shift, symmetry_number=symmetry, standard_shift_kcal=standard, warnings=warnings)
+                qshift=shift, symmetry_number=symmetry, standard_shift_kcal=standard, warnings=warnings, **details)
 
 
 def terms(expr):
@@ -399,6 +417,8 @@ def project_table(ctrl, db):
             row.update(state_energy(small[0], large[0], plan['temperature_k'], plan['pressure_atm'], rules,
                                     config.get('concentration_mol_l'), spc.get('expected_symmetry_number')))
             row.update(status='verified', evidence=dict(frequency=small[1], single_point=large[1]))
+            if grid := records[small_id]['measurements'].get('recovery_grid'):
+                row['recovery_grid'] = grid
             if needs_stability:
                 row['evidence']['stability'] = stability
             if 'followed_imaginary_cm1' in records[small_id]:
@@ -423,6 +443,57 @@ def project_table(ctrl, db):
     elif review:
         table['review'] = 'the energy table changed after its review'
     return table
+
+
+def _reference_variant(expr, reference):
+    """The same molecules, possibly reordered or with fewer alternative conformers."""
+    groups = [set(group) for group in terms(expr)]
+    refs = [set(group) for group in terms(reference)]
+    if len(groups) != len(refs):
+        return False
+    owners = {}
+    def assign(i, seen):
+        for j, ref in enumerate(refs):
+            if j not in seen and groups[i] <= ref:
+                seen.add(j)
+                if j not in owners or assign(owners[j], seen):
+                    owners[j] = i
+                    return True
+        return False
+    return all(assign(i, set()) for i in range(len(groups)))
+
+
+def _difference_status(rows, steps, states, irc_ends):
+    references = {}
+    for step in steps:
+        if step['status'] == 'verified':
+            continue
+        roles = {side:[step[side]] for side in ('reactant','product')}
+        saddle = step['planned_ts']
+        parents = set()
+        if saddle:
+            roles['ts'] = [saddle]
+            parents = {states[k].get('small_job') for group in terms(saddle) for k in group if k in states}
+        for key,(parent,step_id,side) in irc_ends.items():
+            if step_id in (None,step['id']) and (not saddle or parent in parents):
+                roles[side].append(key)
+        for side in ('reactant','product'):
+            end = step['energy_reference'][side]['irc_end']
+            if end:
+                roles[side].append(end['id'])
+        references[step['id']] = roles
+
+    def matches(expr, roles):
+        return {role for role,refs in roles.items() if any(_reference_variant(expr, r) for r in refs)}
+    for row in rows:
+        missing = []
+        for step_id, roles in references.items():
+            left, right = matches(row['from'], roles), matches(row['to'], roles)
+            if 'ts' in left | right or any(a != b for a in left for b in right):
+                missing.append(step_id)
+        row['status'] = 'unresolved' if missing else ('verified' if row['states_used'] else 'awaiting states')
+        if missing:
+            row['unresolved_steps'] = missing
 
 
 def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=()):
@@ -498,19 +569,10 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
         by_step = {s['id']:s for s in steps}
         table['competitions'] = [competition_table(c,states,by_step) for c in competitions]
         unresolved = set(unresolved) | {k for k in competing if by_step[k]['status'] != 'verified'}
-        for comp in table['competitions']:
-            if comp['unresolved']:
-                # A CSV row comparing two saddles must honour the same connection requirement.
-                saddles = {b['ts'] for b in comp['branches']}
-                for row in table['differences']:
-                    if row['from'] in saddles and row['to'] in saddles:
-                        row.update(states_used=None, **dict.fromkeys('delta_'+f for f in FIELDS))
+    _difference_status(table['differences'], steps, states, irc_ends or {})
     if unresolved:
         saddles = {k for s in steps if s['id'] in unresolved and s['planned_ts'] for group in terms(s['planned_ts'])
                    for k in group if states.get(k,{}).get('frequency_kind') == 'ts'}
-        for row in table['differences']:
-            if any(saddles.intersection(group) for side in ('from','to') for group in terms(row[side])):
-                row.update(states_used=None, **dict.fromkeys('delta_'+f for f in FIELDS))
         for row in table['effective']:
             if any(saddles.intersection(group) for k in row['ts_used'] for group in terms(k)):
                 row.update(delta_g=None, delta_gq=None)
@@ -551,14 +613,15 @@ def publish_table(controller, db, table):
     publish(dest, encoded(table))
     artifacts = {'results/energy-table.json': controller.ledger.artifact(db, dest, 'publication', archive=True)}
     spin = ['s2_before'] if any(s.get('multiplicity',1)>1 for s in table['states']) else []
+    annotations = [k for k in ('recovery_grid','notes') if any(s.get(k) for s in table['states'])]
     for filename, rows, cols, decimals in (
-            ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,*spin,'warnings'], 9),
-            ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS]], 2)):
+            ('state-energies.csv', table['states'], ['id','origin','status',*FIELDS,*spin,'warnings',*annotations], 9),
+            ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS],'status'], 2)):
         stream = io.StringIO(newline='')
         writer = csv.writer(stream, lineterminator='\n')
         writer.writerow(cols)
         for row in rows:
-            values = [row.get(c) if c=='s2_before' else row[c] for c in cols]
+            values = [row.get(c) for c in cols]
             writer.writerow([format(v, f'.{decimals}f') if isinstance(v, float) else
                              json.dumps(v, sort_keys=True) if isinstance(v, list) else v for v in values])
         dest = controller.root/'results'/filename

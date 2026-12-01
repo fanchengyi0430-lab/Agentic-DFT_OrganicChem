@@ -270,7 +270,9 @@ class MadeUpCompetitionTable(EndoExoProject):
         self.assertTrue(all(b['difference'] is None and b['difference_qh'] is None for b in c['branches']))
         for d in table['differences']:
             if 'ts_exo' in (d['from'],d['to']):
-                self.assertIsNone(d['delta_g'])
+                self.assertEqual(d['status'],'unresolved')
+                if d['states_used']:
+                    self.assertIsNotNone(d['delta_g'])
         self.assertEqual(list(competition_lines(table,{})),
                          ['Competition endo_vs_exo: no difference is given, because exo is not connected.'])
         self.assertNotIn('competitions',self.table(competition=False))

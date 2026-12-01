@@ -2,7 +2,7 @@
 import json
 import re
 from decimal import Decimal
-from ..energy.pathway import R_KCAL, expression_name, project_table, publish_table, review_line
+from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
@@ -88,6 +88,8 @@ def unresolved_reason(step, states):
 def step_line(step, states):
     a, b = (expression_name(states, step[k]) for k in ('reactant','product'))
     ref = step['energy_reference']
+    if step['status'] == 'unresolved':
+        ref = dict(ref, irc_barrier_kcal=None)
     label = f"{step['id']} ({a} → {b})"
     if step['status'] == 'verified' and ref['reactant']['irc_end'] and ref['product']['irc_end']:
         label = step['id']
@@ -153,6 +155,8 @@ def competition_lines(table, states):
 
 
 def imaginary_note(state, side=None):
+    if state.get('recovery_grid'):
+        return f"{state['name']} — {state['recovery_grid']} after the soft imaginary mode survived a displacement."
     values = '; then '.join(', '.join(f'{abs(v):.1f}i' for v in group) for group in state['followed_imaginary_cm1'])
     subject = f'The {side} end of the reaction path' if side else state['name']
     minimum = f"The minimum reported as {state['name']}" if side else 'The reported minimum'
@@ -169,7 +173,8 @@ def imaginary_notes(steps, states):
                 notes.append(imaginary_note(states[key], side))
                 ends.add(key)
         step_notes[step['id']] = notes
-    other = [imaginary_note(s) for k,s in states.items() if k not in ends and s.get('followed_imaginary_cm1')]
+    other = [imaginary_note(s) for k,s in states.items() if k not in ends
+             and (s.get('followed_imaginary_cm1') or s.get('recovery_grid'))]
     return step_notes, other
 
 
@@ -280,17 +285,20 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     for s in table['states']:
         if s.get('fill_from'):
             lines += ['', f"{s['name']} — {_cell(s['fill_from'])}"]
+        lines.extend(f"\n{s['name']} — {note}" for note in s.get('notes', []))
         for warning in s['warnings']:
             lines += ['', f"{s['name']} — {warning['code']}. Printed {warning['printed']}, expected {warning['expected']}, "
                           f"RT ln(expected/printed) {fmt(warning['rt_log_ratio_kcal'])} kcal/mol."]
     for note in other_notes:
         lines += ['', note]
     lines += ['', '## Differences and elementary barriers', '',
-              '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |',
-              '|---|---|---|---:|---:|---:|---:|']
+              '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic | Status |',
+              '|---|---|---|---:|---:|---:|---:|---|']
     for row in table['differences']:
         lines.append('| ' + ' | '.join([_cell(row['name'])+(' ('+row['note']+')' if row.get('note') else ''),_cell(name(row['from'])),_cell(name(row['to'])),
-                                       *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')]]) + ' |')
+                                       *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')],row['status']]) + ' |')
+    if any(row['status'] == 'unresolved' for row in table['differences']):
+        lines.extend(['',UNRESOLVED_DIFFERENCES])
     lines.append('')
     for line in pairing_lines(table,states):
         lines.extend([line,''])

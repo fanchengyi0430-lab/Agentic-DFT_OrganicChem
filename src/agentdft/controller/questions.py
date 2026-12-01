@@ -2,7 +2,7 @@
 import json
 import re
 
-from ..graph import dependents
+from ..graph import GATES, dependents
 from ..io import digest
 from ..ledger import unattended
 
@@ -95,7 +95,19 @@ def chemistry(ctrl, jobs, found, files):
     with ctrl.ledger.transaction() as db:
         detail = branch(ctrl,db,jobs)
         detail['choices'] = choices + [[CLOSE,'0 additional core-hours']]
-        return dict(question=record(ctrl,db,'chemistry',found.strip(),detail))
+        number = record(ctrl,db,'chemistry',found.strip(),detail)
+        for job in detail['roots']:
+            attempts = ctrl._attempts(db,job)
+            if not attempts:
+                continue
+            attempt = attempts[-1]['id']
+            gate = GATES[ctrl.jobs[job]['kind']]
+            prior = ctrl._lead(db,attempt,gate)
+            if prior and prior['decision'] == 'retry':
+                ctrl.ledger.decision(db,'lead','Review '+gate,[dict(question=number)],'withdraw',found.strip(),
+                                     attempt,'wait for the user',supersedes=prior['id'])
+                ctrl._cancel_retry_request(db, job)
+        return dict(question=number)
 
 
 def projected_stops(ctrl, planned, costs, available, roots):

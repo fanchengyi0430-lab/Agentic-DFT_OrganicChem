@@ -378,7 +378,7 @@ class QuestionsAndSearch(PathwayCase):
                 db.execute("UPDATE decisions SET recorded_at='2026-11-22 12:00:00'")
             self.command('report')
             self.command('diagram')
-        for name,expected in [('report.md','7b50be53ecaa2b13d17e5abdcac9c8a49d3c5c3829a643aa08744db57ff766ad'),
+        for name,expected in [('report.md','7e236e0065668b75655d3284f654cbbc9b0c2429fb57342bcc430c9fcca54800'),
                               ('energy-diagram.svg','4400bd84af196c735d6b331d2c97f182effaa324abeffcd3d7691b074f248ff6'),
                               ('energy-diagram.png','49c34fe1d8499c527be847246c8715869fee906a8b1fae996deee4756ab74981')]:
             self.assertEqual(digest((c.root/'results'/name).read_bytes()),expected)

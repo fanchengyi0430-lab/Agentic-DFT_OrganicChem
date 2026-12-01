@@ -31,7 +31,7 @@ def submissions(ctrl, max_running, advanced, observations):
             with ctrl.ledger.transaction() as db:
                 ctrl.ledger.finish_request(db, row['id'], 'refused', dict(reason=str(exc)))
             continue
-        if result.get('deferred') == WAIT_SETTLEMENT:
+        if result.get('deferred') in (WAIT_SETTLEMENT, 'request already settled'):
             continue
         if 'deferred' in result:
             break

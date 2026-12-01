@@ -258,11 +258,14 @@ def validate_route(line, task, checkpoint):
                 raise ValueError('invalid route options')
         elif key in ('pressure', 'temperature') and re.fullmatch(r'\d+(?:\.\d+)?', value) and 0 < float(value) < float('inf'):
             pass
+        elif task == 'minimum' and field in ('cphf(grid=ultrafine)', 'int=superfine'):
+            pass
         elif field not in ('opt', 'freq', 'freq=noraman', 'int=ultrafine', 'geom=allcheck',
                            'guess=read', 'sp', 'nosymm'):
             raise ValueError('unsupported Gaussian route keyword')
         seen[key] = value
-    if task not in KINDS or seen.get('int') != 'ultrafine':
+    finer = task == 'minimum' and seen.get('int') == 'superfine' and 'cphf(grid=ultrafine)' in fields
+    if task not in KINDS or (seen.get('int') != 'ultrafine' and not finer):
         raise ValueError('invalid task or grid')
     expected = {'minimum':'opt','transition_state':'opt','constrained':'opt','scan':'opt','irc':'irc','single_point':'sp'}[task]
     if set(seen).intersection(('opt','irc','sp')) != {expected}:

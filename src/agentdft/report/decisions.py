@@ -213,7 +213,10 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
                 if entry:
                     gate = json.loads(ctrl.ledger.verified(db,ctrl.root/entry['path']))
                     recipe = recipe or gate.get('retry_code') or ('resubmit' if all(c.startswith('scheduler_') for c in entry['reasons']) else None)
-                if recipe:
+                preview = next((v['retry_preview'] for v in evidence if isinstance(v,dict) and 'retry_preview' in v),None)
+                if preview and preview['kind'] != 'displace':
+                    words.append(preview['description'])
+                elif recipe:
                     words.append(wording(ref,'recipes',recipe))
             if kind=='close':
                 meaning = 'This branch could supply no further result.'

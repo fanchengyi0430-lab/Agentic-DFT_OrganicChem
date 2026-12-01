@@ -94,6 +94,34 @@ class HelperTests(unittest.TestCase):
             with self.subTest(level=level), self.assertRaises(ValueError):
                 h.validate_input(original.replace(b'# M062X/6-31G(d) ', level), 'minimum', self.r)
 
+    def test_minimum_grid_routes(self):
+        route = '#p M062X/6-31G(d) Opt Freq '
+        for grid in ('Int=UltraFine CPHF(Grid=UltraFine)', 'Int=SuperFine CPHF(Grid=UltraFine)'):
+            h.validate_route(route+grid, 'minimum', False)
+            h.validate_route(route+grid.swapcase(), 'minimum', False)
+        for grid in ('Int=SuperFine', 'CPHF(Grid=UltraFine)', 'Int=Fine CPHF(Grid=UltraFine)',
+                     'Int=UltraFine CPHF(Grid=UltraFine) CPHF(Grid=UltraFine)',
+                     'Int=UltraFine Int=SuperFine CPHF(Grid=UltraFine)',
+                     'Int=UltraFine CPHF=(Grid=UltraFine)', 'Int=UltraFine CPHF(Grid=Fine)',
+                     'Int=UltraFine CPHF(Grid=UltraFine,Separate)', 'Int(SuperFine) CPHF(Grid=UltraFine)'):
+            with self.subTest(grid=grid), self.assertRaises(ValueError):
+                h.validate_route(route+grid, 'minimum', False)
+
+    def test_grid_changes_are_specific_to_minima(self):
+        for task, level, options, checkpoint in (
+            ('transition_state','6-31G(d)','Opt=(TS,Tight) Freq',False),
+            ('single_point','6-311+G(d,p)','SP NoSymm',False),
+            ('constrained','6-31G(d)','Opt=(ModRedundant) Freq',False),
+            ('scan','6-31G(d)','Opt=(ModRedundant)',False),
+            ('irc','6-31G(d)','IRC=(RCFC,Forward) Geom=AllCheck Guess=Read',True),
+            ('stability','6-31G(d)','SCF=(Tight,MaxCycle=256) Stable Geom=AllCheck Guess=Read',True),
+        ):
+            route = '#p M062X/'+level+' {} '+options
+            h.validate_route(route.format('Int=UltraFine'),task,checkpoint)
+            for grid in ('Int=UltraFine CPHF(Grid=UltraFine)', 'Int=SuperFine', 'Int=SuperFine CPHF(Grid=UltraFine)'):
+                with self.subTest(task=task, grid=grid), self.assertRaises(ValueError):
+                    h.validate_route(route.format(grid),task,checkpoint)
+
     def test_checkpoint_copy_bound_to_project_and_inventory(self):
         with patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([],0,b'981',b'')):
             self.submit()

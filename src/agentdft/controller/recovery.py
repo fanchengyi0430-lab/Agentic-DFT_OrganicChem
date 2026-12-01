@@ -1,8 +1,61 @@
 """Apply an approved recipe to the failed attempt's route and geometry evidence."""
 import re
+from decimal import Decimal
 from ..codes.gaussian16.parser import parse, displace
 from ..codes.gaussian16.inputs import final_input_rows, scf_route
 from ..gates import gaussian_diagnostics
+
+
+IMAGINARY = ('small_imaginary', 'follow_imaginary')
+GRID_LABELS = {
+    'frequency_grid': 'frequencies computed with the second-derivative grid raised to UltraFine',
+    'finer_grid': 'optimised and frequencies computed with the SuperFine grid',
+}
+
+
+def grid_setting(route, routes):
+    fields = route.lower().split()
+    return next((key for key in ('finer_grid', 'frequency_grid')
+                 if key in routes and routes[key].lower() in fields), None)
+
+
+def imaginary_retry(table, verdict, history, previous_energy, route, distance):
+    limits = table['imaginary_ladder']
+    grid = grid_setting(route, table['routes'])
+    if grid == 'finer_grid':
+        raise ValueError('The last grid rung has been used. The mode is real or the method cannot settle it.')
+    current = verdict.get('measurements', {}).get('energy_hartree')
+    modes = next((c['value'] for c in verdict.get('checks', []) if c['check'] == 'imaginary frequencies'), [])
+    if not history or history[-1] not in IMAGINARY:
+        why = 'the preceding attempt was not an imaginary-mode retry'
+    elif not modes or any(abs(v) >= limits['below_imaginary_cm1'] for v in modes):
+        why = 'the imaginary modes do not all fall below the soft-mode limit'
+    elif current is None or previous_energy is None:
+        why = 'two final energies are needed to establish a return to the same point'
+    elif (abs(Decimal(str(current)) - Decimal(str(previous_energy))) >
+          Decimal(str(limits['max_energy_difference_hartree']))):
+        why = 'the final energy changed beyond the same-point limit'
+    else:
+        why = (f"The last retry returned within {limits['max_energy_difference_hartree']:g} hartree "
+               f"and every imaginary mode is below {limits['below_imaginary_cm1']} cm⁻¹.")
+        if grid == 'frequency_grid':
+            return 'displace', 'finer_grid', f'{why} Displace again and optimise on the SuperFine grid, keeping the UltraFine frequency grid.'
+        return 'last', 'frequency_grid', f'{why} Start at the last geometry and compute frequencies on the UltraFine second-derivative grid.'
+    return 'displace', None, f'Displace along the imaginary mode by {distance:g} Å because {why}.'
+
+
+def same_input(first, second):
+    """Compare the scientific content of two decks produced by make_input."""
+    def parts(deck):
+        controls, *sections = deck.decode('ascii').replace('\r\n','\n').strip().split('\n\n')
+        route = controls.splitlines()[-1]
+        rows = [line.split() for line in sections[1].splitlines()[1:]] if sections else []
+        return route, rows
+    a, left = parts(first)
+    b, right = parts(second)
+    return (a == b and len(left) == len(right) and all(
+        l[0] == r[0] and all(abs(Decimal(x)-Decimal(y)) <= Decimal('0.0001') for x,y in zip(l[1:],r[1:]))
+        for l,r in zip(left,right)))
 
 
 def optimization_points(raw):
@@ -33,6 +86,13 @@ def lowest_point(raw):
 
 
 def modify_route(route, change, table, direction=None):
+    if change == 'frequency_grid':
+        return route + ' ' + table[change]
+    if change == 'finer_grid':
+        route, n = re.subn(r'\bInt=UltraFine\b', table[change], route, flags=re.I)
+        if n != 1:
+            raise ValueError('finer grid recovery requires the UltraFine integration grid')
+        return route
     opt = re.search(r'\bOpt(?:=\(([^)]*)\))?(?=\s|$)', route, re.I)
     if change in ('cartesian','recalc_fc','ts_small','ts_noeigen'):
         if not opt:
@@ -59,7 +119,8 @@ def modify_route(route, change, table, direction=None):
     return route
 
 
-def recover(table, job, verdict, decision, history, raw, route, rows, resources, ceiling, *, elapsed=None):
+def recover(table, job, verdict, decision, history, raw, route, rows, resources, ceiling, *, elapsed=None,
+            previous_energy=None):
     code = decision.get('recipe', verdict.get('retry_code'))
     recipe = table['recipes'].get(code)
     if code == 'resubmit':
@@ -83,20 +144,20 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
             raise ValueError('attempt ran to its time limit; raise limit_minutes to resubmit')
         if requested and limit <= old_limit:
             raise ValueError('a supplied time limit must rise')
-        return route, rows, dict(resources, limit_minutes=limit)
+        return route, rows, dict(resources, limit_minutes=limit), None
+    ladder = table['revision'] >= 6 and code in IMAGINARY and job['kind'] == 'min'
     if code == 'follow_imaginary':
         if table['revision'] < 3 or not recipe:
             raise ValueError('follow_imaginary requires recovery table revision 3')
         failed = {c['check'] for c in verdict.get('checks', []) if not c['ok']}
-        if not (decision == {'recipe': code} and recipe.get('lead_selected') and job['kind'] in recipe.get('kinds', [])
+        keys = {'recipe', 'resources'} if ladder and decision.get('resources') else {'recipe'}
+        if not (set(decision) <= keys and recipe.get('lead_selected') and job['kind'] in recipe.get('kinds', [])
                 and verdict['disposition'] == 'HOLD' and recipe.get('after_hold_reasons') == ['imaginary_frequency']
                 and 'imaginary_frequency' in verdict['reasons'] and 'imaginary frequencies' in failed
                 and set(verdict['reasons']) <= {'imaginary_frequency', *recipe.get('tolerated_reasons', [])}
                 and failed <= {'imaginary frequencies', *recipe.get('tolerated_checks', [])}):
             raise ValueError('follow_imaginary requires a minimum held for an imaginary frequency with every other check passed '
                              '(a missed convergence recheck is tolerated from recovery table revision 4)')
-        if history.count(code) >= recipe['max_uses']:
-            raise ValueError('follow_imaginary already used twice for this job')
     elif verdict['disposition'] == 'HOLD':
         diagnostics = {error['code'] for error in gaussian_diagnostics(verdict)}
         if not (decision.get('recipe') and recipe and recipe.get('lead_selected') and diagnostics
@@ -115,11 +176,23 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
         raise ValueError('recovery ladder exhausted')
     changes = recipe['changes']
     change = changes[min(count,len(changes)-1)] if changes else None
+    source = recipe['source']
+    preview = None
+    if ladder:
+        source, change, preview = imaginary_retry(table, verdict, history, previous_energy, route,
+                                                  recipe['displacement_angstrom'])
+        preview = dict(kind=change or 'displace', description=preview)
+    if code == 'follow_imaginary' and count >= recipe['max_uses']:
+        raise ValueError(f"follow_imaginary has reached its limit of {recipe['max_uses']} uses for this job")
     route = modify_route(route, change, table['routes'], job['input'].get('direction'))
     requested = decision.get('resources', {})
     if not isinstance(requested,dict) or set(requested) - resources.keys():
         raise ValueError('unknown retry resources')
-    if requested and code not in ('memory','disk','incomplete'):
+    if change in GRID_LABELS and 'resources' in decision:
+        if (set(requested) != {'limit_minutes'} or type(requested['limit_minutes']) != int
+                or requested['limit_minutes'] <= resources['limit_minutes']):
+            raise ValueError('a grid retry may only raise the time limit')
+    elif requested and code not in ('memory','disk','incomplete'):
         raise ValueError('recipe does not change resources')
     if code == 'incomplete' and set(requested) - {'limit_minutes'}:
         raise ValueError('only the time limit may rise')
@@ -128,7 +201,6 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
         raise ValueError('resource retry needs changed resources')
     if any(type(value) != int or not 0 < value <= ceiling[k] for k,value in updated.items()):
         raise ValueError('retry outside planned resource ceiling')
-    source = recipe['source']
     if source == 'named_step':
         points = optimization_points(raw)
         step = decision.get('step')
@@ -141,4 +213,4 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
         rows = displace(raw, recipe['displacement_angstrom'])
     elif source == 'last' and job['input']['type'] != 'checkpoint':
         rows = final_input_rows(raw)
-    return route, rows, updated
+    return route, rows, updated, preview

@@ -147,6 +147,9 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
     if jobs:
         lines.extend(['Agreement releases ' + ', '.join(jobs) + '.', ''])
     if table:
+        from ..energy.pathway import UNRESOLVED_DIFFERENCES
+        if any(row['status'] == 'unresolved' for row in table['differences']):
+            lines.extend([UNRESOLVED_DIFFERENCES,''])
         states = {s['id']:s for s in table['states']}
         step_notes, other_notes = imaginary_notes(table['steps'], states)
         if table['steps'] or other_notes:

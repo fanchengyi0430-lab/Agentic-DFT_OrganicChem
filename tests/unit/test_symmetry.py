@@ -7,13 +7,51 @@ import tempfile
 import unittest
 
 from agentdft.conformers import read_xyz,write_xyz
-from agentdft.io import DATA,digest
+from agentdft.io import DATA,digest,read_json
 from agentdft.project import check_plan,initialize
 from agentdft import cli
 
 
 @unittest.skipUnless(importlib.util.find_spec('numpy'),'requires NumPy')
 class Symmetry(unittest.TestCase):
+    def test_conformer_specific_symmetry_and_printed_free_energy(self):
+        import math
+        import numpy as np
+        from agentdft.codes.gaussian16.inputs import xyz_rows
+        from agentdft.conformers.symmetry import analyse,rotational_number
+        from agentdft.energy.pathway import R_KCAL,state_energy
+        rows = xyz_rows((DATA/'examples/diels-alder/chx_c1.xyz').read_bytes())
+        elements = [r[0] for r in rows]
+        x = np.array([r[1:] for r in rows],dtype=float)
+        # Keep one half of the ring. Reflect it through the bisector of the
+        # double bond to build a mirror-symmetric boat-like comparison geometry.
+        twofold, = [op for op in analyse(elements,x).operations if op.kind=='C2']
+        origin = (x[1]+x[2])/2
+        normal = (x[1]-x[2])/np.linalg.norm(x[1]-x[2])
+        boat = x.copy()
+        for i,j in enumerate(twofold.permutation):
+            if (x[i]-origin) @ normal > 0:
+                boat[j] = x[i]-2*((x[i]-origin) @ normal)*normal
+        def energy(coords, printed):
+            thermal = dict(symmetry_number=printed,enthalpy_correction=.1,gibbs_correction=.01,
+                           temperature_k=300,pressure_atm=1)
+            small = dict(geometry=[[e,*r] for e,r in zip(elements,coords)],energy=-20,thermal=thermal,frequencies=[100])
+            return state_energy(small,small,300,1,read_json(DATA/'references/energy.json'),expected_symmetry=2)
+        chair = energy(x,2)
+        self.assertEqual(chair['geometry_symmetry_number'],2)
+        self.assertFalse(chair['warnings'] or chair.get('notes'))
+        end = energy(boat,1)
+        self.assertEqual(end['geometry_symmetry_number'],1)
+        self.assertFalse(end['warnings'])
+        self.assertIn('lower rotational symmetry',end['notes'][0])
+        missed = energy(x,1)
+        warning, = missed['warnings']
+        self.assertEqual(warning['code'],'symmetry_number_differs')
+        self.assertAlmostEqual(warning['rt_log_ratio_kcal'],R_KCAL*300*math.log(2))
+        self.assertEqual(missed['g'],chair['g'])
+        for element,expected in [('Cl',2),('F',1)]:
+            self.assertEqual(rotational_number([['Cl',0,0,0],[element,1,0,0]]),expected)
+
     def test_rotated_noisy_molecules_and_products_on_written_numbers(self):
         import numpy as np
         from agentdft.conformers.symmetry import analyse,make_exact
