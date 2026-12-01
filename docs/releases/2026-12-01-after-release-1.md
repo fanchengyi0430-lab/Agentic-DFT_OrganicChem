@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair and competing endo/exo examples have yet to run on a cluster. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ended with a reviewed report on 1 December. Neither cation placement gave a connected step. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -69,8 +69,92 @@ None.
 
 #### Not covered by this test
 
-The second finer-grid retry (`Int=SuperFine`), withdrawal of an unsubmitted retry and refusal of a retry that repeats a failed input still await a cluster run. The run predates `4ae09d3`. The watcher's check for an ended lead, the `lead` question and the measurement of rotational and translational residuals in real checks also await a cluster run.
+The radical run did not exercise the second finer-grid retry (`Int=SuperFine`), withdrawal of an unsubmitted retry or refusal of a retry that repeats a failed input. It predated the watcher's check for an ended lead, the `lead` question and the measurement of rotational and translational residuals added in `4ae09d3`.
 
 #### Scrub
 
 At `4ae09d308254dc3c45e7aa360267a0fa11fc0898` the working-tree and history scrubs found no hits. The history scrub covered 28 reachable commits and 892 distinct file versions.
+
+## Ion-pair substitution
+
+### First run, 1 December 2026 (not passed)
+
+The watcher published a reviewed report. Neither pathway connected, so the run established no barrier and did not pass the release test. The bridging transition state and its product minimum were verified. Its reactant minimum remained unresolved, and the cation left the chloride-end placement before that search reached a transition state. The effect of cation position on the barrier remains unknown. [Ion-pair example](../../examples/ion-pair/README.md)
+
+| | |
+|---|---|
+| Commit tested | Fresh clone at `719aed3` |
+| Lead and reviewer | Codex in both roles, lead instructions revision 17 and reviewer instructions revision 11 |
+| Elapsed and spent | 188 minutes from approval to reviewed report, including 58 minutes waiting for the user's answer. The run used 28.57 of 400 approved core-hours. |
+| Jobs and states | 30 jobs planned, 24 attempts. Nineteen jobs ended with PASS and 11 closed. The state table verified 11 of 15 states. |
+
+#### What happened
+
+The reviewer answered AGREE on the plan before approval. Six attempts were submitted at the attended start. The watcher submitted the other 18 at the lead's request, woke the lead 16 times and started four reviews.
+
+1. The separate species, both tetramethylammonium salts and their single points passed at the first attempt. The isolated chloride and bromide each needed one single point. The report used ideal-gas translational thermal terms for those atoms.
+2. The bridging frozen-distance guess passed with one imaginary mode at 457.3i cm⁻¹. At step 5 of the released search the Hessian had two negative eigenvalues. The lead restarted from step 4, the last point with one negative eigenvalue, using the smaller-step route in the project's recovery table. The saddle had one imaginary mode at 459.8i cm⁻¹. C–Cl was 2.361 Å, C–Br was 2.408 Å and Cl–C–Br was 157.6°. Both bridge windows held, with N···Cl at 4.256 Å and N···Br at 3.979 Å. The reviewer agreed.
+3. In the chloride-end guess only C–Cl and C–Br were frozen. Over 100 steps N···Br fell from 6.51 to 3.82 Å and N···Cl rose to 4.70 Å. Both distances were outside the chloride-end windows when the optimisation reached its step limit. The lead judged that a retry from this start was unlikely to recover the placement. After one of two allowed guess attempts, it closed all nine jobs on the branch within its authority.
+4. Gaussian's corrector stopped after nine completed points towards the products and seven towards the reactants. The lead chose the half-step retry in each direction. The reactant path passed at point 40 and the product path passed the path rule at its last completed point, point 24. The reviewer agreed with both directions.
+5. The product end passed as a minimum with 63 real vibrations. The lowest was 22.7 cm⁻¹ and the largest residual rotation was 6.5 cm⁻¹. The reviewer agreed and the single point passed.
+6. The reactant-end optimisation reached its step limit at step 138. C–Br was 1.961 Å and C···Cl was 3.486 Å, with changes below 0.002 Å over the last 70 steps. From about step 50 the optimiser alternated between points 0.17 kcal/mol apart. The maximum force alternated between 0.0039 and 0.0153 atomic units at the same step length. The job stopped before frequencies. The recovery table has a recipe for an oscillating optimisation that the lead may select: a restart from the lowest-energy step with `RecalcFC=20`. The table's guidance and the lead's instructions say to retry steady progress and to stop for oscillation, and the instructions do not name that recipe. The lead followed them and opened a chemistry question offering an attended review of the two geometries or closure of the branch.
+7. The user chose closure through `dft escalation answer` after 58 minutes. The next lead applied the answer, closed the reactant minimum and its single point, and recorded the bridging step as unresolved. The reviewer agreed with the energy table. The watcher published the report with the question, both choices and the user's answer.
+
+#### Energies
+
+Gas phase, 298.15 K and 1 atm. All differences are in kcal/mol. The reaction from the ion pairs is tetramethylammonium chloride + bromomethane → tetramethylammonium bromide + chloromethane. Both sides are verified.
+
+| Difference between verified states | ΔG harmonic | ΔG quasi-harmonic | Status in the report |
+|---|---:|---:|---|
+| Reaction from the ion pairs | −3.31 | −3.31 | Both sides verified. The differences row inherits `unresolved` from the step. ΔE −3.98, ΔH −3.57. |
+| Reaction of free chloride with bromomethane to give bromide and chloromethane | −8.35 | −8.35 | Verified |
+| Association of tetramethylammonium with chloride | −89.07 | −89.05 | Verified ion-pairing energy |
+| Association of tetramethylammonium with bromide | −84.02 | −84.00 | Verified ion-pairing energy |
+| Bridging product complex relative to tetramethylammonium bromide + chloromethane | +0.23 | +1.68 | Verified. ΔE −8.84. |
+
+The bridging transition state is verified and its reactant-end minimum is unverified, so the tool gives no barrier. It prints the following two differences with the status `unresolved`.
+
+| Reference for the bridging transition state | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |
+|---|---:|---:|---:|---:|
+| Tetramethylammonium chloride + bromomethane | 14.33 | 15.67 | 25.53 | 26.32 |
+| Bridging product complex | 27.14 | 26.57 | 28.61 | 27.94 |
+
+#### Pass conditions
+
+| Condition in the [release test](../RELEASE-TEST.md#pass-conditions) | Met | Evidence |
+|---|---|---|
+| Connected step | No | The bridging path lacks a verified reactant minimum. The chloride-end guess lost its placement. |
+| Configured reviewer answered every checkpoint reached and the energy table | Yes | All four watcher reviews answered AGREE, covering the transition state, the reaction paths, the product minimum and the energy table. |
+| Reviewed report and diagram give the barrier and reaction free energy | No | Both exist and carry the table review. The reaction free energy is available, but neither placement has a barrier. |
+| Spending within the cap | Yes | 28.57 of 400 core-hours. |
+| Watcher tick every minute, with gaps accounted for | Yes | 191 ticks in 190 minutes. The two intervals over 90 s were 110 s and 91 s. Each tick collected results and woke the lead. |
+| No manual help after approval | No | The user answered the lead's chemistry question. |
+
+#### Deviations from the procedure
+
+The user's answer was the only intervention after the attended start. This is the designed route for a held branch. The next lead recorded the decision. No manual decision entry, submission, sign-in or watcher restart was needed.
+
+#### Found in this run
+
+- The recovery table and the lead's instructions disagree about an oscillating optimisation. The table holds a recipe the lead may select (lowest-energy step, `RecalcFC=20`). The guidance beside it and the instructions tell the lead to stop for oscillation and never name the recipe, so the lead asked the user. The recipe has not run on a cluster in this tool. As with the radical product end, an attended one-state pilot of it comes first; the instructions change after that.
+- It remains open whether a chloride-end stationary arrangement exists at this level and whether holding the cation in the guess would reach it once the constraints are released. These two chemistry questions are recorded in the [method review](../METHOD-REVIEW.md).
+- Under the bridging step the report says “No transition state was established for this step”. The state table verifies the transition state. Only the reactant-end connection is missing.
+- The reaction-energy row for the ion pairs carries the step's unresolved status even though its reactants and products are verified.
+- An unattended chemistry question is visible only in `dft watch status`, `dft status` and the project files. This one waited 58 minutes.
+- As in both radical runs, the scheduler ownership check reported one error at the first tick after submission. It cleared at the next tick.
+
+#### Firsts on the cluster
+
+A lead launched by the watcher ended within a minute without acting. The next tick logged the ended lead and released its events. The tick after that launched a replacement, which continued normally. This was the first cluster use of the check added in `4ae09d3`. Nobody intervened or answered a question to replace the lead. The cause of the silent exit is unknown.
+
+This was also the first cluster run in which an unattended lead opened a chemistry question, the user answered through `dft escalation answer`, and the next lead applied the answer through to a reviewed report.
+
+For the ion-pair search, the unattended lead followed a frozen-distance guess through a held transition-state optimisation and chose the smaller-step restart under the project's own table. It also closed a branch when the cation left its geometry windows. The report gave ion-pairing free energies and used single-atom thermal terms for the first time on the cluster.
+
+#### Still without a cluster run
+
+The second finer-grid retry (`Int=SuperFine`), withdrawal of an unsubmitted retry, refusal of a retry that repeats a failed input, the `lead` question after a third ended lead, a cap question and the endo/exo example still await a cluster run.
+
+#### Scrub
+
+The working-tree and history scrubs for this documents pass used HEAD `55cb5f83e648607c38ceca14fdbf3e1cd2d5a6d0`. Both returned exit status 1 for the accepted match at README line 9, in the approved link to the first project. The working-tree scrub lists the working and index copies of that line. The history scrub also lists its committed copy, across 30 reachable commits and 905 distinct file versions. Neither scrub found another match.

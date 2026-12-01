@@ -1,6 +1,25 @@
-**Prepared for a first cluster run.** The drawing, starting structures and plan are ready for review. There are no Gaussian logs or measured barriers for this example.
-
 # Chloride substitution at bromomethane with tetramethylammonium as counterion
+
+**One cluster run, 1 December 2026. It ended with a reviewed report and no barrier.** The run verified 11 of 15 states. Neither placement gave a connected step, so the example did not pass the release test. Whether the cation's position changes the barrier remains open.
+
+## What the run verified
+
+The free ions, both methyl halides and both salts passed. For the bridging placement the transition state had one imaginary mode at 459.8i cm⁻¹, with C–Cl at 2.361 Å and C–Br at 2.408 Å. Both directions of the reaction path passed on a half-step retry. The product end gave a verified minimum with 63 real vibrations, the lowest at 22.7 cm⁻¹. The reactant end did not converge, so the tool gives no barrier for this verified transition state.
+
+| Difference between verified states, gas phase at 298.15 K and 1 atm | Harmonic ΔG (kcal/mol) | Quasi-harmonic ΔG (kcal/mol) |
+|---|---:|---:|
+| Tetramethylammonium chloride + bromomethane → tetramethylammonium bromide + chloromethane | −3.31 | −3.31 |
+| Chloride + bromomethane → bromide + chloromethane | −8.35 | −8.35 |
+| Association of tetramethylammonium with chloride | −89.07 | −89.05 |
+| Association of tetramethylammonium with bromide | −84.02 | −84.00 |
+| Bridging product complex relative to tetramethylammonium bromide + chloromethane | +0.23 | +1.68 |
+
+The report marks the first reaction row `unresolved` because the step is unresolved. Both sides of that reaction are verified independently of the path.
+
+## Where the two searches stopped
+
+- **Bridging placement.** The reactant end retained a short C–Br bond (1.961 Å) with chloride 3.486 Å from carbon. The optimisation cycled between two points 0.17 kcal/mol apart until the step limit at 138. It never reached a frequency check. The user chose to close the branch when the lead offered an attended geometry review. The recovery table has a recipe for this case (a restart from the lowest-energy step with `RecalcFC=20`), but the lead's instructions say to stop for oscillation and do not name it, so the lead asked. An attended one-state pilot of that recipe comes first.
+- **Chloride-end placement.** With only the C–Cl and C–Br distances frozen, N···Br fell from 6.51 to 3.82 Å and N···Cl reached 4.70 Å in 100 steps. The lead closed the branch after one of the two allowed guess attempts. It remains open whether this placement is stationary at this level or whether the guess must also hold the cation before releasing it for the search. [Cluster test record](../../docs/releases/2026-12-01-after-release-1.md#ion-pair-substitution)
 
 ## The question
 
@@ -45,7 +64,7 @@ The three hydrogens on C1 swing through the plane of the carbon as it inverts, a
 
 `m062x-631gd-6311pgdp-gas-tight`, revision 2, with harmonic and quasi-harmonic free energies.
 
-The calculation is in the gas phase because the method menu has no solvent entry yet. For an ion pair that is a real limit: in a polar solvent the ions are partly or fully separated, and the gas-phase ion pair is bound far more strongly than any ion pair in solution. The barrier given here is the barrier of the associated ion pair in the gas phase. The separated ions appear only as an ion-pairing energy, which the report labels as a gas-phase number.
+The calculation is in the gas phase because the method menu has no solvent entry yet. For an ion pair that is a real limit: in a polar solvent the ions are partly or fully separated, and the gas-phase ion pair is bound far more strongly than any ion pair in solution. The plan measures a connected barrier from the associated ion pair and bromomethane. The report labels each ion-pairing energy as a gas-phase number.
 
 The geometries and frequencies use 6-31G(d), which has no diffuse functions. For anions that is a known weakness; the single points, with 6-311+G(d,p), have them.
 
@@ -109,10 +128,10 @@ The nine ready inputs are `cl_sp`, `br_sp`, `nme4`, `mebr`, `mecl`, `nme4cl`, `n
 
 ## Limits of this example
 
-The harmonic free energy of the transition state contains several modes below 20 cm-1 from the loosely held cation. Such modes make the harmonic entropy large and uncertain. The quasi-harmonic value printed beside each free energy is the one to read first here, and the difference between the two is a measure of this uncertainty.
+The workstation bridging guess had modes below 20 cm⁻¹. At the verified cluster transition state the lowest real vibration was 52.5 cm⁻¹. Soft modes of the loosely held cation make the harmonic entropy uncertain. The report prints quasi-harmonic values alongside the harmonic free energies to show their sensitivity to those modes.
 
 Only the substitution at bromomethane is computed. A tetramethylammonium halide can also react with itself, the halide attacking a methyl group of the cation to give trimethylamine and a methyl halide; that pathway is not computed.
 
-A species of one atom is new in this example. Its single-point log has never been read by this tool, because no such log existed when the reader was written. The first live run tests it.
+A species of one atom first ran on the cluster in this example. The single-point checks passed for free chloride and bromide, and the report used ideal-gas translational thermal terms for each.
 
 Experiment for comparison: halide exchange between tetraethylammonium chloride and alkyl bromides was measured in dimethylformamide by Cook and Parker (J. Chem. Soc. B, 1968, 142–148). That is another cation in a polar solvent; no number from it is used here.
