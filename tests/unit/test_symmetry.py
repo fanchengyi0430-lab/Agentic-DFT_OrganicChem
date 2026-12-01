@@ -126,7 +126,7 @@ class Symmetry(unittest.TestCase):
             self.assertEqual(record['output_sha256'],digest(out.read_bytes()))
             self.assertEqual(record['operations'],8)
             self.assertLess(analyse(els,pos,1e-8).residual,1e-9)
-            with self.assertRaises(FileExistsError):
+            with self.assertRaisesRegex(FileExistsError, r'^exact\.xyz already exists\. The output file is never overwritten\.$'):
                 command(source,.005)
             self.assertEqual(record['output_sha256'],digest(out.read_bytes()))
             out.unlink()

@@ -105,6 +105,10 @@ class QuestionsAndSearch(PathwayCase):
         with self.assertRaisesRegex(ValueError,'unattended'):
             self.lead('escalation','answer','--id',n,'--user-confirmation-file',self.file('raise.txt',line))
         self.answer(n,line.replace('to 6','to 7'))
+        inbox = self.command('resume')
+        answered, = read_json(c.root/inbox['packet'])['answer_events']
+        self.assertEqual((answered['question'],answered['answer']),(n,line.replace('to 6','to 7')))
+        self.assertIn('Request again what was refused',answered['message'])
         self.assertEqual(c.budget()['cap'],7*3600)
         self.assertIn('s',self.command('next')['ready'])
         q, = c.job_status()['questions']
@@ -385,12 +389,18 @@ class QuestionsAndSearch(PathwayCase):
         self.assertIn('Search allowances were not tracked for this step.',report)
         self.assertNotIn('Questions that stopped',report)
         with closing(sqlite3.connect(c.ledger.path)) as db, db:
+            db.execute('DROP TABLE watch_stop')
+            db.execute('DROP TABLE status_errors')
+            db.execute('ALTER TABLE events DROP COLUMN detail')
             db.execute('DROP INDEX question_event')
             db.execute('ALTER TABLE events DROP COLUMN question')
             db.execute('PRAGMA user_version=5')
         self.assertEqual(self.report(),report)
         self.assertEqual(tick(Controller(c.root),inbox=True)['events'],[])
         with closing(sqlite3.connect(c.ledger.path)) as db, db:
+            db.execute('DROP TABLE watch_stop')
+            db.execute('DROP TABLE status_errors')
+            db.execute('ALTER TABLE events DROP COLUMN detail')
             db.execute('DROP INDEX question_event')
             db.execute('ALTER TABLE events DROP COLUMN question')
             db.execute('PRAGMA user_version=5')

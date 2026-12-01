@@ -102,7 +102,7 @@ class AgentSettings(ProjectCase):
                     'releases the jobs. After DISAGREE or CANNOT TELL, record what you found with `dft job assess` and do '
                     'not request another review of the same checkpoint.')
             else:
-                expected = 'No reviewer program is configured on this computer: leave the checkpoint and say in the handoff that it waits for a reviewer.'
+                expected = 'No reviewer program is configured on this computer. Open a question for the user with dft escalation open so they can configure a reviewer or close the branch.'
             self.assertIn(expected,prompt)
             self.assertNotIn('packet',self.command('watch','tick','--wake'))
         folder = self.root.parent/'definitions'

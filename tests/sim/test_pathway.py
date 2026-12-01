@@ -608,7 +608,7 @@ class PacketReviews(PathwayCase):
                          ['review-table','--answer','agree','--reason-file',str(answer)]):
                 with self.subTest(command=args[:2]), self.assertRaises(ValueError) as refused:
                     cli.dispatch(cli.parser().parse_args([*args,'--project',str(self.root)]))
-                self.assertEqual(str(refused.exception), "an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer, or leave the checkpoint for an attended session")
+                self.assertEqual(str(refused.exception), "an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer or open a question with dft escalation open")
             with self.ctrl.ledger.transaction() as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE actor='reviewer'").fetchone()[0], 0)
             self.assertNotIn('asp', self.command('next')['ready'])

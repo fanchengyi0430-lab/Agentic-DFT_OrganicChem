@@ -1,6 +1,6 @@
 # Ring closure of the 5-hexenyl radical
 
-**Prepared for a first cluster run.** The drawing, five minimum starting shapes and chair-like transition-state guess are ready for review. A barrier and reaction free energy await Gaussian calculations and verification of both IRC ends.
+**First cluster run, 30 November 2026: not passed, no barrier yet.** The forward IRC stopped before the required tenth point and the run stalled there. Continued by hand, repeating the same input failed again; restarting from the transition-state checkpoint with `StepSize=5` and `MaxPoints=40` passed the path rule with 29 points, and recovery revision 5 uses that shorter step for the first retry. The open-chain end of the path was verified. The product end, the cyclopentylmethyl radical, was held twice with one imaginary mode of 50.7i cm⁻¹ on the terminal CH₂ group: moving the atoms along the mode and optimising again returned the same structure at the same energy. The report verifies 8 of 10 states and leaves the step unresolved. The five separately located minima, the transition state (622.4i cm⁻¹), their single points, the spin checks and the wavefunction stability jobs passed.
 
 ## The question
 

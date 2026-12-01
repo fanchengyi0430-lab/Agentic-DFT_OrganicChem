@@ -7,6 +7,7 @@ from ..energy.diagram import review_digest
 from ..energy.pathway import project_table, review_line
 from ..io import digest, encoded, publish, read_json
 from .registration import command_line
+from .stopped import stop_progress
 
 
 def removal(ctrl, platform=None):
@@ -96,7 +97,7 @@ def tick_completion(ctrl,result):
         if finished:
             try:
                 if read_json(path)==_finished_snapshot(ctrl,db):
-                    return
+                    return True
             except (FileNotFoundError,ValueError):
                 pass
         if publication(ctrl,db,result):
@@ -104,6 +105,27 @@ def tick_completion(ctrl,result):
                 result['notice'] = removal(ctrl)
                 db.execute("INSERT INTO events(state) VALUES('finished')")
             publish(path,encoded(_finished_snapshot(ctrl,db)))
+            return True
+        return False
+
+
+def stopped_notice(ctrl, db, asked=None, *, finished=None):
+    # Read-only status can precede the first migrating tick.
+    if finished or db.execute('PRAGMA user_version').fetchone()[0] < 7:
+        return {}
+    row = db.execute('SELECT * FROM watch_stop').fetchone()
+    if not row:
+        return {}
+    if finished is None and (ctrl.root/'results/report.md').is_file() and publication(ctrl,db):
+        return {}
+    if asked is None:
+        from ..controller.questions import questions
+        asked = questions(ctrl,db)
+    if any(q['kind']=='stopped' and q['state']=='open' for q in asked):
+        return {'stopped_notice': 'The run has stopped and is waiting for the user to answer the open question.'}
+    if (row['ticks'] or row['idle_event']) and row['progress'] == stop_progress(db):
+        return {'stopped_notice': 'The run has stopped and is waiting for the lead.'}
+    return {}
 
 
 def history(root):
@@ -128,6 +150,7 @@ def status(ctrl, registration, *, platform=None):
         running = db.execute("SELECT count(*) FROM attempts WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED')").fetchone()[0]
         waiting = db.execute("SELECT count(*) FROM requests WHERE state IN ('pending','launched')").fetchone()[0]
         finished = publication(ctrl,db)
+        stopped = stopped_notice(ctrl,db,finished=finished)
     advice = None
     if registration['registered'] is True:
         if finished:
@@ -137,4 +160,4 @@ def status(ctrl, registration, *, platform=None):
     elif registration['registered'] is False and not finished:
         advice = 'The watcher is not registered; nothing will be collected or submitted until it is, or until an attended session runs dft resume.'
     return dict(**registration,last_tick=last,last_successful_observation=observed,jobs_running=running,
-                requests_waiting=waiting,finished=finished,advice=advice)
+                requests_waiting=waiting,finished=finished,advice=advice,**stopped)

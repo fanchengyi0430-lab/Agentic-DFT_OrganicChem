@@ -61,9 +61,39 @@
         "properties": {
           "event_id": { "type": "integer", "minimum": 1 },
           "question": { "type": "integer", "minimum": 1 },
-          "kind": { "enum": ["access", "cap", "chemistry"] }
+          "kind": { "enum": ["access", "cap", "chemistry", "scheduler", "stopped"] }
         },
         "required": ["event_id", "question", "kind"],
+        "additionalProperties": false
+      }
+    },
+    "answer_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": { "type": "integer", "minimum": 1 },
+          "kind": { "const": "answer" },
+          "question": { "type": "integer", "minimum": 1 },
+          "answer": { "type": "string", "minLength": 1 },
+          "message": { "type": "string", "minLength": 1 }
+        },
+        "required": ["event_id", "kind", "question", "answer", "message"],
+        "additionalProperties": false
+      }
+    },
+    "idle_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": { "type": "integer", "minimum": 1 },
+          "kind": { "const": "idle" },
+          "ready": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "waiting": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } },
+          "message": { "type": "string", "minLength": 1 }
+        },
+        "required": ["event_id", "kind", "ready", "waiting", "message"],
         "additionalProperties": false
       }
     },

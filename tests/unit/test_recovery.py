@@ -16,8 +16,8 @@ class RecoveryTests(unittest.TestCase):
         job = dict(kind='ts',input=dict(type='parent'))
         route = self.route
         if code=='irc_direction':
-            job = dict(kind='irc',input=dict(type='checkpoint',direction='Reverse'))
-            route = 'IRC=(RCFC,Reverse,MaxPoints=80,StepSize=10)'
+            job = dict(kind='irc',input=dict(type='checkpoint',direction='Forward'))
+            route = 'IRC=(RCFC,Forward,MaxPoints=80,StepSize=10)'
         return recover(self.table, job, dict(disposition='RETRY', retry_code=code), choice, history,
                        self.raw,route,None,dict(limit_minutes=10),dict(limit_minutes=20))
 
@@ -39,14 +39,24 @@ class RecoveryTests(unittest.TestCase):
             self.assertIn(option,self.apply('max_steps',history,recipe='ts_search',step=1)[0])
         with self.assertRaises(ValueError):
             self.apply('max_steps',recipe='ts_search')
-        self.assertIn('Reverse,MaxPoints=80',self.apply('irc_direction')[0])
-        self.assertIn('MaxPoints=40,StepSize=5',self.apply('irc_direction',['irc_direction'])[0])
         for code in ('memory','disk'):
             with self.assertRaises(ValueError):
                 self.apply(code)
             self.assertEqual(self.apply(code,resources=dict(limit_minutes=15))[2]['limit_minutes'],15)
         with self.assertRaises(ValueError):
             self.apply('incomplete',resources=dict(limit_minutes=21))
+
+    def test_irc_direction_ladder_is_pinned(self):
+        code = 'irc_direction'
+        short = 'IRC=(RCFC,Forward,MaxPoints=40,StepSize=5)'
+        self.assertEqual(self.table['revision'], 5)
+        self.assertEqual(self.apply(code)[0], short)
+        with self.assertRaisesRegex(ValueError, '^recovery ladder exhausted$'):
+            self.apply(code, [code])
+        self.table['revision'] = 4
+        self.table['recipes'][code]['changes'] = ['one_direction', 'short_direction']
+        self.assertEqual(self.apply(code)[0], 'IRC=(RCFC,Forward,MaxPoints=80,StepSize=10)')
+        self.assertEqual(self.apply(code, [code])[0], short)
 
     def follow(self, *, kind='min', disposition='HOLD', reasons=None, bonds=True, history=(), recheck=True, imaginary=True, **extra):
         checks = [dict(check='imaginary frequencies',ok=not imaginary,value=[-120] if imaginary else []),

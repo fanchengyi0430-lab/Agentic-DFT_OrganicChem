@@ -48,12 +48,18 @@ def execute(args):
     if args.action=='symmetrize':
         from ..conformers import read_xyz,write_xyz
         from ..conformers.symmetry import make_exact
+        exists = f'{args.output.name} already exists. The output file is never overwritten.'
+        if args.output.exists():
+            raise FileExistsError(exists)
         raw = args.xyz.read_bytes()
         comment,elements,pos = read_xyz(raw)
         exact,record = make_exact(elements,pos,args.tolerance)
         if exact is None:
             raise ValueError(record)
-        write_xyz(args.output,comment,elements,exact)
+        try:
+            write_xyz(args.output,comment,elements,exact)
+        except FileExistsError:
+            raise FileExistsError(exists) from None
         return dict(record,input_sha256=digest(raw),output_sha256=digest(args.output.read_bytes()))
     if args.action=='screen':
         from ..conformers.screen import read_fchk,read_log,screen

@@ -430,6 +430,9 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         shutil.copytree(c.root,copy)
         ledger = Ledger(copy)
         with closing(sqlite3.connect(ledger.path)) as db, db:
+            db.execute('DROP TABLE watch_stop')
+            db.execute('DROP TABLE status_errors')
+            db.execute('ALTER TABLE events DROP COLUMN detail')
             db.execute('DROP INDEX question_event')
             db.execute('ALTER TABLE events DROP COLUMN question')
             db.execute('DROP INDEX request_event')
@@ -438,8 +441,8 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             db.execute('PRAGMA user_version=4')
             old = db.execute('SELECT * FROM events').fetchall()
         with ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
-            self.assertEqual([tuple(r)[:-2] for r in db.execute('SELECT * FROM events')],old)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 7)
+            self.assertEqual([tuple(r)[:-3] for r in db.execute('SELECT * FROM events')],old)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
         claim = read_json(copy/result['packet'])
         acknowledge(Controller(copy),claim['event_ids'],claim['claim_token'],'Received across migration.')

@@ -8,7 +8,8 @@ from agentdft.codes.gaussian16.inputs import route_for
 from agentdft.controller import Controller
 from agentdft.io import DATA, EXAMPLE, digest, read_json
 from agentdft.project import initialize
-from agentdft.watch import tick
+from agentdft.review import build_packet
+from agentdft.watch import acknowledge, tick
 from tests.support import ProjectCase
 from tests.unit import test_general_gates as fixtures
 
@@ -74,6 +75,26 @@ class PlanExecutionTests(ProjectCase):
         self.assertIn('The plan gives no reason for this choice.', brief)
         self.assertIn('\n\nNo job in this plan waits for a reviewer.\n\n', brief)
         self.assertNotIn('## What the user supplied', brief)
+
+    def test_packet_publication_retries_only_permission_errors(self):
+        self.start()
+        original = Path.rename
+        delays = []
+        def fail_once(path,dest):
+            if not delays:
+                raise PermissionError('temporarily busy')
+            return original(path,dest)
+        with patch.object(Path,'rename',fail_once), patch('agentdft.review.time.sleep',delays.append):
+            folder = Path(self.command('review','packet','--plan')['packet'])
+            self.assertTrue((folder/'manifest.json').is_file())
+        self.assertEqual(len(delays),1)
+        for error in (PermissionError, FileExistsError):
+            delays.clear()
+            with patch.object(Path,'rename',side_effect=error) as rename, patch('agentdft.review.time.sleep',delays.append):
+                with self.assertRaises(error):
+                    build_packet(self.ctrl,'plan')
+            self.assertEqual(rename.call_count,5 if error is PermissionError else 1)
+            self.assertLessEqual(sum(delays),2)
 
     def test_mismatched_revision_and_absent_stability_route_refused(self):
         plan = self.plan()
@@ -435,9 +456,28 @@ class PlanExecutionTests(ProjectCase):
         self.assertIn('qualification', ctrl.poll(left))
         self.assertEqual(ctrl.poll(right)['verdict'], 'RETRY')
         ctrl.decide(right, 'irc', 'retry', 'Rerun the missing direction')
+        packet = read_json(self.root/tick(ctrl,inbox=True)['packet'])
+        acknowledge(ctrl,packet['event_ids'],packet['claim_token'],'Read both directions.')
+        for count in (1,2,3):
+            stopped = tick(ctrl)
+            self.assertEqual(stopped['stopped'],count)
+        idle, = stopped['events']
+        self.assertEqual(idle['ready'],['right'])
+        self.assertEqual(idle['waiting'],{'left':'waiting for the other IRC direction','end':'parent not qualified'})
         retry = ctrl.submit('right')['attempt']
         self.assertNotEqual(right, retry)
         ctrl.transport.advance(20)
+        observe = ctrl.transport.status
+        def peer_conflict(identity):
+            if identity['attempt']==left:
+                raise ValueError('scheduler identity conflict: owner')
+            return observe(identity)
+        with patch.object(ctrl.transport,'status',side_effect=peer_conflict):
+            blocked = tick(ctrl)
+        self.assertFalse(blocked['advanced'])
+        self.assertEqual(blocked['observations'][-1]['qualification'],'waiting for the other IRC direction')
+        with ctrl.ledger.reading() as db:
+            self.assertFalse(db.execute('SELECT 1 FROM verdict_refs WHERE attempt IN (?,?)',(left,retry)).fetchone())
         self.assertEqual(ctrl.poll(retry)['verdict'], 'PASS')
         jobs = ctrl.job_status()['jobs']
         self.assertEqual((jobs['left'], jobs['right'], jobs['end']), ('passed', 'passed', 'ready'))

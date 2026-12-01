@@ -24,7 +24,7 @@ def branch(ctrl, db, roots):
     steps = {j['step'] for k,j in ctrl.jobs.items() if k in jobs and 'step' in j}
     for key in jobs:
         job = ctrl.jobs[key]
-        geometry = ctrl.jobs[job['parent']] if job['kind']=='sp' else job
+        geometry = ctrl.jobs[job['parent']] if job['kind']=='sp' and job.get('parent') else job
         if geometry['input']['type']=='irc_end':
             irc = ctrl.jobs[geometry['parent']]
             step = irc.get('step') or ctrl.jobs[irc['parent']].get('step')
@@ -238,5 +238,14 @@ def answer(ctrl, number, path):
             ctrl.ledger.decision(db,'user','Answer question',[number,digest(raw)],action,line,ctrl.project,
                                  f"closed by the user's answer to question {number}" if action=='close' else
                                  'apply the chosen option',supersedes=q['opening'])
+            message = 'Apply the chosen option.'
+            if action == 'raise cap':
+                message += ' Request again what was refused under the previous cap.'
+            elif action == 'close':
+                message += ' The branch is closed. Assess the affected step and continue to the report.'
+            detail = dict(question=number, answer=line, message=message)
+            db.execute("INSERT INTO events(state,detail) VALUES('answer',?)", (json.dumps(detail),))
+            if q['kind']=='scheduler' and action!='close':
+                db.execute('DELETE FROM status_errors WHERE attempt=?',(q['attempt'],))
             return dict(question=number, state='answered', answer=line)
         raise ValueError('confirmation must match a choice, question and project exactly')

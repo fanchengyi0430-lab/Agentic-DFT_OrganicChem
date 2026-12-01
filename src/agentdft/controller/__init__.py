@@ -26,6 +26,10 @@ TERMINAL = ('COMPLETED', 'FAILED', 'CANCELLED')
 WATCHER_ONLY = 'The watcher does this; read dft status.'
 
 
+class SchedulerStatusError(ValueError):
+    """This attempt's scheduler status could not be verified."""
+
+
 def _recovery_choice(evidence):
     return next((item['recovery'] for item in evidence if isinstance(item, dict) and 'recovery' in item), {})
 
@@ -116,7 +120,8 @@ class Controller:
         for row in db.execute('SELECT * FROM attempts ORDER BY rowid'):
             record = records.setdefault(row['task'], {'count': 0})
             record['count'] += 1
-            record.update(attempt=row['id'], state=row['state'], passed=False, retry=False, settled=row['spent'] is not None,
+            record.update(attempt=row['id'], state=row['state'], collected=bool(row['collected']),
+                          passed=False, retry=False, settled=row['spent'] is not None,
                           resources=json.loads(row['identity']).get('resources', self.plan['resources']))
             ref = db.execute('SELECT disposition FROM verdict_refs WHERE attempt=?', (row['id'],)).fetchone()
             if ref:
@@ -157,6 +162,8 @@ class Controller:
         states = {}
         for key, job in self.jobs.items():
             states[key] = readiness(self.jobs, key, records, reviews, budget['remaining'], costs[key])
+            if states[key]=='already started' and job['kind']=='irc' and records[key]['collected']:
+                states[key] = 'waiting for the other IRC direction'
             if key in closed:
                 states[key] = 'closed'
             elif 'rung' in job and states[key] not in ('passed','closed','skipped','already started'):
@@ -225,7 +232,9 @@ class Controller:
             requests = [dict(row) for row in db.execute('SELECT id,kind,target,state,result FROM requests ORDER BY id')]
             for row in requests:
                 row['result'] = json.loads(row['result']) if row['result'] else None
+            from ..watch.status import stopped_notice
             return {'jobs': states, 'budget': self.ledger.budget(db), **self.access_notice(db), 'requests': requests,
+                    **stopped_notice(self,db,asked),
                     **({'questions':asked} if asked else {}), **({'rungs':ladders} if ladders else {}),
                     **({'closed':closed} if closed else {}),
                     **({'unresolved':[f'step {s} is unresolved: ' + ('assessment recorded' if s in assessed else
@@ -658,7 +667,7 @@ class Controller:
         if not legacy:
             self._job_states(db, project_remaining=True)
 
-    def poll(self, attempt, *, tick=False):
+    def poll(self, attempt, *, tick=False, unverified_peers=()):
         token = self.ledger.claim(attempt)
         if not token:
             with self.ledger.transaction() as db:
@@ -666,7 +675,7 @@ class Controller:
                     raise ValueError('unknown attempt')
             return {'attempt': attempt, 'state': 'BUSY'}
         try:
-            result = self._observe(attempt, token)
+            result = self._observe(attempt, token, unverified_peers)
             if 'verdict' in result:
                 result.update(self._acceptance(attempt))
             return result
@@ -676,13 +685,16 @@ class Controller:
             with self.ledger.transaction() as db:
                 db.execute('UPDATE attempts SET claim=NULL,expires=NULL WHERE id=? AND claim=?', (attempt, token))
 
-    def _observe(self, attempt, token):
+    def _observe(self, attempt, token, unverified_peers):
         with self.ledger.transaction() as db:
             row = self.ledger.require_claim(db, attempt, token)
         identity = json.loads(row['identity'])
-        status = self.transport.status(identity)
+        try:
+            status = self.transport.status(identity)
+        except ValueError as exc:
+            raise SchedulerStatusError(str(exc)) from exc
         if row['scheduler_id'] and row['scheduler_id'] != status['scheduler_id']:
-            raise ValueError('scheduler identity conflict')
+            raise SchedulerStatusError('scheduler identity conflict')
         state = status['state']
         result = dict(attempt=attempt, state=state)
         with self.ledger.transaction() as db:
@@ -694,14 +706,14 @@ class Controller:
                 self._account(db, row, status)
                 return dict(result, verdict=done[0]) if done else result
         try:
-            return self._collect_verdict(attempt, token, row, identity, status)
+            return self._collect_verdict(attempt, token, row, identity, status, unverified_peers)
         finally:
             # Collection can be interrupted or await a paired IRC. Settle available accounting even then.
             if status['accounting'] is not None and row['spent'] is None:
                 with self.ledger.transaction() as db:
                     self._account(db, self.ledger.require_claim(db,attempt,token), status)
 
-    def _collect_verdict(self, attempt, token, row, identity, status):
+    def _collect_verdict(self, attempt, token, row, identity, status, unverified_peers):
         state = status['state']
         result = dict(attempt=attempt, state=state)
         output = self.root / 'runs' / attempt / 'output.log'
@@ -747,7 +759,7 @@ class Controller:
             if done:
                 return dict(result, verdict=done[0])
             peers = []
-            computed = self._evaluate_attempt(db,row,self.root/'plan/rules',peers)
+            computed = self._evaluate_attempt(db,row,self.root/'plan/rules',peers,unverified_peers=unverified_peers)
             if computed is None:
                 return dict(result, qualification='waiting for the other IRC direction')
             for peer, checked, path, raw in peers:
@@ -756,7 +768,7 @@ class Controller:
             self._account(db, row, status)
         return dict(result, verdict=disposition)
 
-    def _evaluate_attempt(self, db, row, rules, peers, directions=None):
+    def _evaluate_attempt(self, db, row, rules, peers, directions=None, *, unverified_peers=()):
         attempt, state = row['id'], row['state']
         output = self.root/'runs'/attempt/'output.log'
         evidence_path = output if state == 'COMPLETED' or output.exists() else output.with_name('inventory.json')
@@ -787,7 +799,7 @@ class Controller:
             options = dict(input_bytes=rendered, parent_raw=parent_raw, parent_attempt=row['parent'],
                            roles=job_roles(job,self.plan,row['task']), gate_dir=rules)
             if kind == 'irc':
-                checked = self._irc_verdict(db, row, raw, parent_raw, options, peers, directions)
+                checked = self._irc_verdict(db, row, raw, parent_raw, options, peers, directions, unverified_peers)
                 if checked is None:
                     return None
             else:
@@ -882,7 +894,7 @@ class Controller:
         if 'outcome' in result['measurements']:
             checked['measurements']['same_as_reference'] = result['measurements']['outcome'] == 'SAME'
 
-    def _irc_verdict(self, db, row, raw, parent_raw, options, peers, directions):
+    def _irc_verdict(self, db, row, raw, parent_raw, options, peers, directions, unverified_peers):
         job = self.jobs[row['task']]
         def check(directions):
             return evaluate('irc', parent_raw, self.plan, self.protocol, directions=directions, **options)
@@ -905,7 +917,7 @@ class Controller:
             return own
         peer = job.get('partner')
         for other in db.execute("SELECT * FROM attempts WHERE parent=? AND collected=1 ORDER BY rowid DESC", (row['parent'],)):
-            if directions and other['id'] not in directions:
+            if other['id'] in unverified_peers or (directions and other['id'] not in directions):
                 continue
             candidate = self.jobs[other['task']]
             if candidate['kind'] != 'irc' or candidate['input']['direction'] == job['input']['direction']:

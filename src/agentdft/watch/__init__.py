@@ -7,11 +7,12 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from ..controller import Controller, TERMINAL, WATCHER_ONLY
+from ..controller import Controller, SchedulerStatusError, TERMINAL, WATCHER_ONLY
 from ..io import DATA, encoded, publish
 from ..ledger.locking import writer
 from .requests import launch_reviews, submissions
 from .status import history, removal, tick_completion
+from .stopped import status_errors, tick_stopped
 
 LEASE_SECONDS = 120
 
@@ -28,10 +29,11 @@ def validate_wake(argv, placeholder='{packet}'):
 def queued(ctrl):
     with ctrl.ledger.transaction() as db:
         rows = db.execute("""SELECT e.id AS event_id,e.attempt,a.state,a.collected,v.disposition,c.disposition AS comparison,
-                e.question,e.state AS event_kind,e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
+                e.question,e.state AS event_kind,e.detail,e.request,r.kind,r.target,r.state AS outcome,r.result FROM events e LEFT JOIN attempts a ON a.id=e.attempt
                 LEFT JOIN verdict_refs v ON v.attempt=a.id LEFT JOIN comparison_refs c ON c.attempt=a.id
                 LEFT JOIN requests r ON r.id=e.request WHERE e.acknowledged=0 ORDER BY e.id""")
         return [dict(event_id=r['event_id'],notice=removal(ctrl)) if r['event_kind']=='finished' else
+                _detail_event(r) if r['detail'] else
                 _question_event(r) if r['question'] else _request_event(r) if r['request'] else
                 {k:r[k] for k in ('event_id','attempt','state','collected','disposition','comparison')}
                 for r in rows]
@@ -39,6 +41,10 @@ def queued(ctrl):
 
 def _question_event(row):
     return dict(event_id=row['event_id'], question=row['event_id'], kind=row['event_kind'])
+
+
+def _detail_event(row):
+    return dict(event_id=row['event_id'], kind=row['event_kind'], **json.loads(row['detail']))
 
 
 def _request_event(row):
@@ -61,7 +67,7 @@ def _packet(ctrl, launching):
                        (row['expires'] + _backoff(row['deliveries']), row['id']))
         if launching and db.execute('SELECT 1 FROM events WHERE launched=1 AND acknowledged=0 AND expires>?', (now,)).fetchone():
             return None
-        rows = db.execute("""SELECT e.id AS event_id,e.question,e.state AS event_kind,e.request,r.kind,r.target,r.state AS outcome,r.result,
+        rows = db.execute("""SELECT e.id AS event_id,e.question,e.state AS event_kind,e.detail,e.request,r.kind,r.target,r.state AS outcome,r.result,
                           a.id AS attempt,a.state,a.collected,v.disposition,f.path,
                           c.disposition AS comparison,cf.path AS comparison_path,d.decision
                           FROM events e LEFT JOIN attempts a ON a.id=e.attempt LEFT JOIN requests r ON r.id=e.request
@@ -75,6 +81,8 @@ def _packet(ctrl, launching):
         ids = [r['event_id'] for r in rows]
         requests = [_request_event(r) for r in rows if r['request']]
         questions = [_question_event(r) for r in rows if r['question']]
+        idle = [_detail_event(r) for r in rows if r['event_kind']=='idle']
+        answers = [_detail_event(r) for r in rows if r['event_kind']=='answer']
         notices = [dict(event_id=r['event_id'],message=removal(ctrl)) for r in rows if r['event_kind']=='finished']
         rows = [r for r in rows if r['attempt']]
         packet = dict(schema=1, project_id=ctrl.project, event_ids=ids, sequence=max(ids),
@@ -88,12 +96,16 @@ def _packet(ctrl, launching):
                       claim_token=token)
         if notices:
             packet['notices'] = notices
-        if requests or questions or notices:
+        if requests or questions or notices or idle or answers:
             packet['job_event_ids'] = [r['event_id'] for r in rows]
         if requests:
             packet['request_events'] = requests
         if questions:
             packet['question_events'] = questions
+        if answers:
+            packet['answer_events'] = answers
+        if idle:
+            packet['idle_events'] = idle
         path = ctrl.root / 'reviews' / ('events-' + token + '.json')
         publish(path, encoded(packet))
         path.chmod(0o444)
@@ -131,11 +143,14 @@ def _log(root, result):
     line = dict(time=datetime.now(timezone.utc).isoformat(), busy=result['busy'], observations=len(result['observations']),
                 submissions=len(result['advanced']), review_launches=len(result['review_launches']), wake=result.get('wake', 'none'))
     error = result.get('error') or next((o['escalation'] for o in result['observations'] if 'escalation' in o), None)
-    observed = next((o for o in reversed(result['observations']) if not o.get('escalation') and
+    observed = next((o for o in reversed(result['observations']) if 'error' not in o and not o.get('escalation') and
                      o.get('state')!='ACCESS_REQUIRED' and 'deferred' not in o),None)
     if result['observations']:
         line['last_observation'] = dict(time=line['time'],result=observed) if observed else None
-    line.update({k:result[k] for k in ('notice','published') if k in result})
+    line.update({k:result[k] for k in ('notice','published','stopped','idle_event','stopped_question') if k in result})
+    failures = [o for o in result['observations'] if 'error' in o]
+    if failures:
+        line['status_errors'] = failures
     if error:
         line['error'] = str(error)[:4000]
     data = (json.dumps(line)+'\n').encode()
@@ -226,14 +241,27 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                 observations.append(ctrl.preflight(once=True))
             else:
                 observations.append(dict(state='ACCESS_REQUIRED', deferred='waiting for the next access probe'))
+    failures = {}
+    # A paired IRC can record its mate's verdict. Wait until that mate's due
+    # status check has succeeded, even when its log was collected on an earlier tick.
+    unverified = set(ids)
     for attempt in ids:
-        observation = ctrl.poll(attempt, tick=True)
+        try:
+            observation = ctrl.poll(attempt, tick=True, unverified_peers=unverified)
+        except SchedulerStatusError as exc:
+            failures[attempt] = dict(attempt=attempt,error=str(exc))
+            observations.append(failures[attempt])
+            continue
         observations.append(observation)
         if observation['state'] == 'ACCESS_REQUIRED':
             break
+        if observation['state'] != 'BUSY':
+            unverified.remove(attempt)
         if observation['state'] in TERMINAL:
             with ctrl.ledger.transaction() as db:
                 db.execute('INSERT OR IGNORE INTO events(attempt,state) VALUES(?,?)', (attempt, observation['state']))
+    if not inbox:
+        status_errors(ctrl, failures)
     advanced = result['advanced']
     def access_failed():
         return observations and observations[-1].get('state') == 'ACCESS_REQUIRED'
@@ -258,10 +286,11 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
                     break
                 if not submission.get('reused') and 'deferred' not in submission:
                     advanced.append(submission)
+    if not inbox:
+        finished = tick_completion(ctrl,result)
+        tick_stopped(ctrl,result,finished)
     if access_failed() and not ids and not needs_access:
         publish(probe, encoded(ctrl.transport.now))
-    if not inbox:
-        tick_completion(ctrl,result)
     result.update(events=queued(ctrl), budget=ctrl.budget())
     with ctrl.ledger.transaction() as db:
         result.update(ctrl.access_notice(db))

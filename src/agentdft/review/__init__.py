@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import time
 import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest, stability_result
@@ -251,7 +252,17 @@ def build_packet(ctrl, checkpoint, jobs=()):
         occupied.update(Path(row[0]).parent.name for row in db.execute("SELECT path FROM artifacts WHERE role='review-packet'"))
         n = 1 + max((int(name.split('-')[1]) for name in occupied if re.fullmatch(checkpoint+r'-[0-9]+', name)), default=0)
         packet = packets/f'{checkpoint}-{n}'
-        stage.rename(packet)
+        deadline = time.monotonic() + 2
+        for delay in (0.1, 0.2, 0.4, 0.8, None):
+            try:
+                stage.rename(packet)
+                break
+            except PermissionError:
+                if delay is None or time.monotonic() + delay > deadline:
+                    raise
+                time.sleep(delay)
+                if time.monotonic() >= deadline:
+                    raise
         ctrl.ledger.artifact(db, packet/'manifest.json', 'review-packet')
     return dict(packet=str(packet), sha256=digest(raw))
 

@@ -1,8 +1,8 @@
 {
   "authored_by": "Claude",
-  "revision": 4,
+  "revision": 5,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well.",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well. Revision 5 removes the unchanged first retry for an early IRC stop.",
   "default_max_attempts": 3,
   "guidance": "Read the last 20 to 30 optimization steps before spending a retry. Retry steady progress. Stop for oscillation, stall or drift and review the geometry.",
   "recipes": {
@@ -76,7 +76,6 @@
     "irc_direction": {
       "source": "checkpoint",
       "changes": [
-        "one_direction",
         "short_direction"
       ]
     },

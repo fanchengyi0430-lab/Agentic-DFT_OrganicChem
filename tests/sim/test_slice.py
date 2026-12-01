@@ -94,6 +94,9 @@ class SliceTests(ProjectCase):
         a = c.submit('minimum', ['lost_reply'])['attempt']
         with closing(sqlite3.connect(c.ledger.path)) as db, db:
             original = db.execute('SELECT * FROM attempts').fetchone()
+            db.execute('DROP TABLE watch_stop')
+            db.execute('DROP TABLE status_errors')
+            db.execute('ALTER TABLE events DROP COLUMN detail')
             db.execute('DROP TABLE comparison_refs')
             db.execute(ATTEMPTS.replace('CREATE TABLE attempts(', 'CREATE TABLE legacy(')
                        .replace('task TEXT NOT NULL', 'task TEXT UNIQUE NOT NULL'))
@@ -110,7 +113,7 @@ class SliceTests(ProjectCase):
             db.execute('DROP TABLE requests')
             db.execute('PRAGMA user_version=1')
         with c.ledger.transaction() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 7)
             self.assertIsNone(db.execute('SELECT recorded_at FROM decisions').fetchone()[0])
             self.assertEqual(tuple(db.execute('SELECT * FROM attempts').fetchone()), original)
             self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())

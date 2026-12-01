@@ -10,7 +10,7 @@ Read the six sections below. Each one says what the tool does, gives the values 
 
 The users are organic chemists without computational training. They draw a reaction, approve a plan and a spending cap, and get back an energy table, a reaction-coordinate diagram and a report. They cannot judge a route line or a convergence setting, so the menu and the checks have to be safe without their help. Please review with that reader in mind.
 
-The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`. The second release 1 example, `examples/diels-alder/`, is prepared for a second run.
+The rule files are in `references/`. Section headings name the file. Worked examples with the tool's actual outputs are in `examples/ts-pilot/` (a Claisen rearrangement) and `examples/ethylene/`. Question 35 includes path evidence from the second cluster run of `examples/diels-alder/`.
 
 ## 1. Protocol
 
@@ -144,7 +144,7 @@ File: `references/recovery.json`. A job gets at most three attempts unless the p
 | A minimum that ends at a saddle point (imaginary mode of 50 cm⁻¹ or more, bonds as intended; a missed convergence recheck at that point is tolerated) | after a look by the lead agent: move the atoms 0.25 Å along the mode and optimise again, at most twice per job |
 | Oscillating optimization | restart from the lowest-energy step with `RecalcFC=20` |
 | Transition-state search stopped for the wrong number of negative eigenvalues | restart from a step the agent names with `MaxStep=10`, then with `NoEigenTest` and `MaxStep=10` |
-| Reaction path stopped early | one direction per job, then `StepSize=5` and 40 points |
+| Reaction path stopped early | one retry in the same direction from the transition-state checkpoint, with `StepSize=5` and `MaxPoints=40` (recovery revision 5) |
 | Out of memory or disk | new resources from the plan, not a retry of the same job |
 
 Questions
@@ -184,6 +184,8 @@ Questions
 32. **Ion pairs without a solvent.** The ion-pair example runs in the gas phase because the menu has no solvent entry. (a) Which solvent entry should be added first for ion-pair chemistry, and with what rule for the low-frequency motions of a loosely held counterion? (b) Is the 6-31G(d) geometry level acceptable for halide ion pairs and their substitution transition states, or should such plans require diffuse functions in the geometry level (a new entry and a new level in the cluster program's allow-list)? (c) Free monatomic ions get ideal-gas translational terms computed by the tool, checked against the numbers a Gaussian frequency job prints for one atom. Is that acceptable in place of a frequency job?
 33. Under the doublet entry the wavefunction stability is tested at the geometry level only, with 6-31G(d). The 6-311+G(d,p) single point starts from that tested wavefunction (`Guess=Read` from the same checkpoint, which the single-point check now requires in the log) and is not tested again. Should the single-point wavefunction get its own stability test?
 34. **Starting geometries with symmetry.** Structure preparation makes a force-field starting geometry exactly symmetric when it is symmetric to within 0.005 Å and the symmetry includes a rotation axis. Two results of the first Diels–Alder run on the cluster are the reason. Gaussian's symmetry step stopped with "Logic error in ASyTop" on an ethylene geometry that was symmetric to 2 × 10⁻⁶ Å. And cyclohexene, started with its twofold axis off by 2 × 10⁻⁶ Å, was treated as C1 and given symmetry number 1, which lowers its free energy by RT ln 2 = 0.41 kcal/mol (question 11). Geometries whose only symmetry is one mirror plane or the inversion are left as the force field gives them: their symmetry number is 1 either way, and five of them have run without a failure. (a) Should those be made exact as well? (b) Is an exactly symmetric start acceptable as the default for a minimum search? It keeps the search in that symmetry and can end at a symmetric saddle point, which the frequency check then holds. (c) Would you rather change the route (Symmetry=Loose, or NoSymm with the symmetry number supplied by the plan) than the coordinates?
+
+35. **Reaction path stopped by the corrector.** In the forward ring-closure path, Gaussian completed nine points. The C1–C5 distance increased from 2.236 Å at the transition-state checkpoint to 2.779 Å at the ninth point. At the next point the correction fell steadily from 0.0456 to 0.0179 over 20 iterations against a limit of 0.0100. When the run was continued by hand, repeating the forward input reproduced the failure. The retry from the transition-state checkpoint at half the step size (`StepSize=5`, `MaxPoints=40`) passed the path rule. In the second Diels–Alder run both directions reached the corrector limit, after 16 and 21 completed points, and both passed the existing rule. When the corrector stops before enough points have been completed, is one retry at half the step size appropriate? Should raising the corrector's iteration limit be an alternative or a second rung?
 
 ## How your answers are recorded
 

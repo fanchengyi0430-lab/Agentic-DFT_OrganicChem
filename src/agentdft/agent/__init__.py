@@ -102,8 +102,8 @@ def wake(ctrl, packet, config):
                 'Only AGREE releases the jobs. After DISAGREE or CANNOT TELL, record what you found with `dft job assess` '
                 'and do not request another review of the same checkpoint.')
         else:
-            values['reviewer'] = ('No reviewer program is configured on this computer: leave the checkpoint and say in the '
-                                  'handoff that it waits for a reviewer.')
+            values['reviewer'] = ('No reviewer program is configured on this computer. Open a question for the user '
+                                  'with dft escalation open so they can configure a reviewer or close the branch.')
         argv = agent_command(config or configured('lead'), 'wake-prompt.md', values)
         log = packet.with_name('wake-'+token+'.log')
         with log.open('ab') as stream:

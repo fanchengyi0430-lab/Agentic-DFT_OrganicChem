@@ -23,7 +23,7 @@ def unattended():
 
 def require_attended_review():
     if unattended():
-        raise ValueError("an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer, or leave the checkpoint for an attended session")
+        raise ValueError("an unattended lead cannot record a reviewer's answer; use dft review run with a configured reviewer or open a question with dft escalation open")
 
 
 ATTEMPTS = """CREATE TABLE attempts(
@@ -43,6 +43,10 @@ REQUESTS = """CREATE TABLE requests(id INTEGER PRIMARY KEY, kind TEXT NOT NULL C
 ACTIVE = "CREATE UNIQUE INDEX active_request ON requests(kind,target) WHERE state IN ('pending','launched')"
 EVENT_REQUEST = 'CREATE UNIQUE INDEX request_event ON events(request)'
 EVENT_QUESTION = 'CREATE UNIQUE INDEX question_event ON events(question)'
+WATCH_STOP = """CREATE TABLE watch_stop(singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+ ticks INTEGER NOT NULL, progress TEXT NOT NULL, idle_event INTEGER REFERENCES events)"""
+STATUS_ERRORS = """CREATE TABLE status_errors(attempt TEXT PRIMARY KEY REFERENCES attempts,
+ error TEXT NOT NULL, ticks INTEGER NOT NULL)"""
 
 DDL = f"""
 CREATE TABLE project(id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap >= 0));
@@ -59,14 +63,16 @@ CREATE TABLE decisions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, question TEXT N
 CREATE TABLE events(id INTEGER PRIMARY KEY, attempt TEXT UNIQUE REFERENCES attempts,
  state TEXT NOT NULL, token TEXT, expires REAL, deliveries INTEGER NOT NULL DEFAULT 0,
  acknowledged INTEGER NOT NULL DEFAULT 0, launched INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0,
- request INTEGER REFERENCES requests, question TEXT REFERENCES decisions);
+ request INTEGER REFERENCES requests, question TEXT REFERENCES decisions, detail TEXT);
 {REQUESTS};
 {ACTIVE};
 {EVENT_REQUEST};
 {EVENT_QUESTION};
 {COMPARISONS};
+{WATCH_STOP};
+{STATUS_ERRORS};
 CREATE INDEX attempts_by_task ON attempts(task);
-PRAGMA user_version=6;
+PRAGMA user_version=7;
 """
 
 
@@ -155,7 +161,15 @@ class Ledger:
                         opening = None
                 db.execute('PRAGMA user_version=6')
                 db.commit()
-            elif version != 6:
+                version = 6
+            if version == 6:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('ALTER TABLE events ADD COLUMN detail TEXT')
+                db.execute(WATCH_STOP)
+                db.execute(STATUS_ERRORS)
+                db.execute('PRAGMA user_version=7')
+                db.commit()
+            elif version != 7:
                 raise ValueError('unknown project ledger version')
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')
