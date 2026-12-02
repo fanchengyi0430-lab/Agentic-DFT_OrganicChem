@@ -1,6 +1,6 @@
 # Chloride substitution at bromomethane with tetramethylammonium as counterion
 
-**The first ion-pair run ended with a reviewed report and no barrier on 1 December 2026.** It verified 11 of 15 states. An attended one-state pilot then verified the missing bridging reactant minimum on its first attempt at the original route. The example awaits a second run to connect the bridging step and address the effect of cation placement.
+**The first ion-pair run ended with a reviewed report and no barrier on 1 December 2026.** It verified 11 of 15 states. An attended one-state pilot then verified the missing bridging reactant minimum on its first attempt at the original route. In the second unattended run the bridging reactant minimum passed and the product minimum stopped. An attended restart from the product end’s lowest-energy step and a frequency-geometry repeat verified that minimum. Neither full run connected the step, so the barrier and the effect of cation placement remain unresolved.
 
 ## What the run verified
 

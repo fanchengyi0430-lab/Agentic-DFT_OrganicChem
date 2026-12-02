@@ -59,7 +59,7 @@ def at_distance(rows, index, target):
     rows[index] = [rows[index][0], *(f'{a + scale*(b-a):.10f}' for a,b in zip(origin,atom))]
 
 
-def replay_logs(plan, protocol, folder):
+def replay_logs(plan, protocol, folder, product_stops=0):
     def geometry(name):
         return xyz_rows((EXAMPLE/(name+'.xyz')).read_bytes())
     geometries = {k:geometry(k) for k in [*ATOMS, 'nme4', 'mebr', 'mecl', 'nme4cl', 'nme4br']}
@@ -106,13 +106,34 @@ def replay_logs(plan, protocol, folder):
                    + '-----\n#N M062X/6-31G(d) Freq\n-----\n' + f'Charge = {charge} Multiplicity = 1\n'
                    + calc + spectrum(rows,frequency,kind != 'min') + thermal + end)
         (folder/(key+'.log')).write_bytes(log.encode('ascii'))
+        if key == 'cplx_p_bridge_irc_min':
+            for attempt in range(1, product_stops+1):
+                stopped = header if attempt < 3 else header.replace('CalcFC', 'RecalcFC=20')
+                stopped += 'Number of steps in this run= 138 maximum allowed number of steps= 138.\n'
+                # Synthetic low point followed by a bounce. The product keeps its C-Cl bond.
+                for offset in [0, *([1, 2] * 15)]:
+                    point = rows.copy()
+                    at_distance(point, 2, 3.50 + 0.01*attempt + 0.03*offset)
+                    stopped += orientation(point) + f'SCF Done: E(RM062X) = {energy + .001*offset} A.U.\n'
+                    stopped += TABLE.replace('0.0 0.000015 YES', '0.004 0.000015 NO')
+                stopped += 'Number of steps exceeded\nError termination\n'
+                (folder/f'{key}.{attempt}.log').write_bytes(stopped.encode('ascii'))
 
 
 class IonPairReport(ProjectCase):
     def test_bridge_connects_and_chloride_end_closes(self):
+        self.rehearse(product_stops=0)
+
+    def test_lowest_step_connects_the_product_end(self):
+        self.rehearse(product_stops=1)
+
+    def test_lead_closes_product_end_after_both_restarts(self):
+        self.rehearse(product_stops=3)
+
+    def rehearse(self, product_stops):
         plan = read_json(EXAMPLE/'plan.json')
         protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
-        replay_logs(plan, protocol, self.root.parent)
+        replay_logs(plan, protocol, self.root.parent, product_stops)
         initialize(self.root, EXAMPLE/'rehearsal-site.toml', plan_path=EXAMPLE/'plan.json', replay_dir=self.root.parent)
         self.ctrl = Controller(self.root)
         failed = self.finish('guess_cl_end')
@@ -136,8 +157,34 @@ class IonPairReport(ProjectCase):
                 reaction = next(r for r in pending['differences'] if r['name']=='reaction_from_ion_pairs')
                 self.assertEqual(reaction['status'], 'unresolved')
                 self.assertEqual(reaction['unresolved_steps'], ['substitution_bridge','substitution_cl_end'])
+            if key == 'cplx_p_bridge_irc_sp' and product_stops == 3:
+                continue
             if plan['jobs'][key].get('reviewer_checkpoint'):
                 self.ctrl.review_checkpoint(key, 'AGREE. The simulated parent evidence qualifies.')
+            if key == 'cplx_p_bridge_irc_min' and product_stops:
+                for index in range(product_stops):
+                    stopped = self.finish(key)
+                    self.assertEqual(stopped['verdict'], 'RETRY')
+                    reason.write_text('The last 30 energies span 0.63 kcal/mol and reach 1.26 above the low. '
+                                      'Maximum force is 0.004 au. C-Cl is 1.78 angstrom at the low point. '
+                                      f'C to Br is {3.51 + .01*index:.2f} angstrom there.', encoding='utf8')
+                    args = ('decide','--attempt',stopped['attempt'],'--verdict','minimum','--reason-file',reason)
+                    if index == 2:
+                        self.command(*args,'--kind','close')
+                        break
+                    recipe = ('lowest_step', 'oscillating')[index]
+                    choice = self.root.parent/'recipe.json'
+                    choice.write_text(json.dumps(dict(recipe=recipe)))
+                    decision = self.command(*args,'--kind','retry','--recovery-file',choice)
+                    deck = self.command('job','show','--job',key)
+                    self.assertEqual(deck['retry_preview'], decision['retry_preview'])
+                    self.assertIn('RecalcFC=20' if index else 'CalcFC', deck['input.gjf'])
+                    # Read C and Br from the rendered deck. The final bounce is 0.06 angstrom farther out.
+                    rows = deck['input.gjf'].split('\n\n')[2].splitlines()[1:]
+                    carbon, bromine = (list(map(float, rows[i].split()[1:])) for i in (0, 2))
+                    self.assertAlmostEqual(dist(carbon, bromine), 3.51 + .01*index)
+                if product_stops == 3:
+                    continue
             result = self.finish(key)
             if key == 'irc_bridge_f':
                 self.assertIn('qualification', result)
@@ -152,6 +199,20 @@ class IonPairReport(ProjectCase):
         self.command('diagram')
         results = self.root/'results'
         report = (results/'report.md').read_text(encoding='utf8')
+        self.assertNotIn('## Questions that stopped part of the work', report)
+        table = read_json(results/'energy-table.json')
+        end = [entry for entry in table['verdict_history'] if entry['job'] == 'cplx_p_bridge_irc_min']
+        self.assertEqual([e['disposition'] for e in end],
+                         ['RETRY']*product_stops + ([] if product_stops == 3 else ['PASS']))
+        if product_stops:
+            self.assertIn("Stopped at Gaussian's limit of 138 steps (the route asked for 200).", report)
+        if product_stops == 3:
+            bridge = next(s for s in table['steps'] if s['id'] == 'substitution_bridge')
+            self.assertEqual((bridge['status'], bridge['barrier']), ('unresolved', None))
+            for document in (report, (packet/'REVIEW.md').read_text(encoding='utf8')):
+                self.assertIn('No qualified energy for: product complex of the bridging path, IRC end.', document)
+            self.assertEqual(end[-1]['lead_decision']['decision'], 'close')
+            return
         self.assertIn('The calculations verified 12 of 15 states. Step substitution_bridge is resolved. '
                       'Step substitution_cl_end is unresolved. No barrier is given for an unresolved step.', report.splitlines())
         bridge = report.split('- substitution_bridge — ',1)[1].split('- substitution_cl_end',1)[0]

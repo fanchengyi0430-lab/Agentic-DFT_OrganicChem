@@ -263,6 +263,8 @@ class QuestionsAndSearch(PathwayCase):
         for invalid in [[],['--job','absent'],['--job','s','--choice-file',self.file('empty.txt',' ')]]:
             with self.assertRaises(ValueError):
                 self.call(*args,*invalid,*choices)
+        with self.assertRaisesRegex(ValueError, 'Each choice must be something the lead can carry out'):
+            self.call(*args,'--job','s')
         with self.assertRaisesRegex(ValueError,'cannot be waived'):
             self.call(*args,'--job','s','--choice-file',self.file('waive.txt','waive the failed gate\n0 core-hours'))
         n = self.call(*args,'--job','s',*choices)['question']

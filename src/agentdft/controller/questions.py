@@ -9,6 +9,7 @@ from ..ledger import unattended
 CLOSE = 'close this branch; the steps that depend on it are reported as unresolved'
 RESTORE = 'restore cluster access'
 WAIT_SETTLEMENT = 'waiting for running calculations to settle'
+CHOICE_GUIDANCE = 'Each choice must be something the lead can carry out after the answer.'
 
 
 def hours(seconds):
@@ -79,7 +80,7 @@ def chemistry(ctrl, jobs, found, files):
     if not jobs or any(k not in ctrl.jobs for k in jobs):
         raise ValueError('name at least one job in the plan')
     if not found.strip() or not files:
-        raise ValueError('supply findings and at least one choice with its cost in core-hours')
+        raise ValueError('supply findings and at least one choice with its cost in core-hours. ' + CHOICE_GUIDANCE)
     choices = []
     for contents in files:
         lines = contents.strip().splitlines()

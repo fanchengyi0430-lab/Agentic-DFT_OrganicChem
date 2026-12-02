@@ -45,7 +45,34 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply('incomplete',resources=dict(limit_minutes=21))
 
+    def test_lowest_step_then_oscillating(self):
+        route = 'Opt=(Tight,CalcFC,MaxCycles=200)'
+        def retry(recipe, history=(), kind='min', code='max_steps', disposition='RETRY'):
+            return recover(self.table, dict(kind=kind, input=dict(type='file')),
+                           dict(disposition=disposition, retry_code=code, checks=[]),
+                           dict(recipe=recipe), history, self.raw, route, None, {}, {})
+        for recipe, history, expected in [('lowest_step', [], route),
+                                          ('oscillating', ['lowest_step'], route.replace('CalcFC', 'RecalcFC=20'))]:
+            changed, rows, _, preview = retry(recipe, history)
+            self.assertEqual((changed, rows[1][1], preview['kind']), (expected, '1.1', recipe))
+            with self.assertRaisesRegex(ValueError, 'already been used'):
+                retry(recipe, [*history, recipe])
+            for kind in ('ts', 'constrained', 'constrained_freq'):
+                with self.assertRaisesRegex(ValueError, 'minimum'):
+                    retry(recipe, history, kind=kind)
+            with self.assertRaisesRegex(ValueError, 'max_steps'):
+                retry(recipe, history, code='scf_failure')
+            with self.assertRaisesRegex(ValueError, 'HOLD'):
+                retry(recipe, history, disposition='HOLD')
+        with self.assertRaisesRegex(ValueError, 'lowest_step.*first'):
+            retry('oscillating')
+        self.table['revision'] = 7
+        with self.assertRaisesRegex(ValueError, 'revision 8'):
+            retry('lowest_step')
+
     def test_oscillating_recipe_is_pinned(self):
+        self.table['revision'] = 7
+        del self.table['recipes']['lowest_step']
         job = dict(kind='min', input=dict(type='file'))
         route = 'Opt=(Tight,CalcFC,MaxCycles=200)'
         def retry(code, history=()):
@@ -68,7 +95,7 @@ class RecoveryTests(unittest.TestCase):
     def test_irc_direction_ladder_is_pinned(self):
         code = 'irc_direction'
         short = 'IRC=(RCFC,Forward,MaxPoints=40,StepSize=5)'
-        self.assertEqual(self.table['revision'], 7)
+        self.assertEqual(self.table['revision'], 8)
         self.assertEqual(self.apply(code)[0], short)
         with self.assertRaisesRegex(ValueError, '^recovery ladder exhausted$'):
             self.apply(code, [code])

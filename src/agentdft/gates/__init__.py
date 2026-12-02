@@ -324,6 +324,20 @@ def _mode_pattern(g, freq, mode, roles, rule):
 
 def _optimization(g, kind, links, plan, species, roles, rule, gate_dir, routes, consistency, stereo):
     expected = routes[0] if routes else ''
+    # The frequency link can print a different allocation for its recheck.
+    for link in links:
+        route = link.get('route', '')
+        if 'step_allocation' not in link or (route and not re.search(r'\bOpt\b', route, re.I)):
+            continue
+        allocation = link['step_allocation'].copy()
+        allocation['applied'] = min(allocation['in_this_run'], allocation['maximum_allowed'])
+        request = re.search(r'\bOpt=\([^)]*\bMaxCycles=(\d+)', route, re.I)
+        if request:
+            allocation['requested'] = int(request[1])
+        g.rec['measurements']['optimization_step_limit'] = allocation
+        for error in link['errors']:
+            if error['code'] == 'max_steps':
+                error['step_limit'] = allocation
     constrained = kind == 'constrained'
     with_freq = not constrained or any(re.search(r'\bfreq\b', route, re.I) for route in routes)
     required = roles.get('required_terminations', rule.get('normal_terminations', 1 + int(with_freq)))

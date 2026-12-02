@@ -3,6 +3,7 @@ import json
 import re
 from decimal import Decimal
 from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line, terms
+from ..graph import dependents
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
@@ -80,9 +81,24 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
     return ' '.join(lines)
 
 
+def report_steps(ctrl, db, table):
+    """Include direct job closures in the wording without changing the reviewed table."""
+    steps = table['steps']
+    if not any(s['missing_states'] and not s.get('closed') for s in steps):
+        return steps
+    roots = [job for job, record in ctrl._records(db).items() if record.get('closed')]
+    if not roots:
+        return steps
+    blocked = dependents(ctrl.jobs, roots)
+    unavailable = {s['id'] for s in table['states'] if s.get('small_job') in blocked or s.get('sp_job') in blocked}
+    return [dict(s, closed=True) if s['missing_states'] and unavailable.issuperset(s['missing_states']) else s
+            for s in steps]
+
+
 def unresolved_reason(step, states):
     missing = ', '.join(expression_name(states, key) for key in step['missing_states'])
-    return 'barrier unresolved.' + (f" No qualified energy yet for: {missing}." if missing else '')
+    yet = '' if step.get('closed') else ' yet'
+    return 'barrier unresolved.' + (f" No qualified energy{yet} for: {missing}." if missing else '')
 
 
 def step_line(step, states):
@@ -315,7 +331,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     ladders, asked = allowances(ctrl,db), questions(ctrl,db)
     _, unresolved = closures(ctrl,ladders,asked)
-    for step in table['steps']:
+    for step in report_steps(ctrl, db, table):
         lines.extend([step_line(step,states), *step_notes[step['id']]])
         step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed,states=states)
     for line in competition_lines(table, states):

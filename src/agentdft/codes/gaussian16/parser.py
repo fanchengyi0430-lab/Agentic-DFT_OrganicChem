@@ -271,6 +271,9 @@ def _step(lines, first, archive_records):
             data['spin_expectation'] = dict(value=number(m[1]), line=n)
         elif line == 'The wavefunction is stable under the perturbations considered.' or line.startswith('The wavefunction has an'):
             data.setdefault('stability', []).append(dict(statement=line, line=n, stable=line.startswith('The wavefunction is stable')))
+        elif line.startswith('Number of steps in this run=') and (m := re.fullmatch(
+                r'Number of steps in this run=\s*(\d+)\s+maximum allowed number of steps=\s*(\d+)\.?', line)):
+            data['step_allocation'] = dict(in_this_run=int(m[1]), maximum_allowed=int(m[2]), line=n)
         elif line.startswith('SCF Done:'):
             m = SCF.match(line)
             if m:

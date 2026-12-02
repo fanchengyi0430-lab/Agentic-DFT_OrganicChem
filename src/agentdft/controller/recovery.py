@@ -187,13 +187,23 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
     change = changes[min(count,len(changes)-1)] if changes else None
     source = recipe['source']
     preview = None
-    if code == 'oscillating' and table['revision'] >= 7:
+    if code == 'lowest_step' and table['revision'] < 8:
+        raise ValueError('lowest_step requires recovery table revision 8')
+    if code in ('lowest_step', 'oscillating') and table['revision'] >= 7:
         if job['kind'] != 'min' or verdict.get('retry_code') != 'max_steps':
-            raise ValueError('oscillating requires a minimum with a max_steps RETRY')
+            raise ValueError(f'{code} requires a minimum with a max_steps RETRY')
         if count:
-            raise ValueError('oscillating has already been used for this job')
-        preview = dict(kind=code, description='Start at the lowest-energy optimisation step and '
-                       'recalculate the force constants every 20 steps (RecalcFC=20).')
+            raise ValueError(f'{code} has already been used for this job')
+        if code == 'lowest_step':
+            description = 'Start at the lowest-energy optimisation step on the same route.'
+            if re.search(r'\bCalcFC\b', route, re.I):
+                description += ' CalcFC calculates fresh force constants at the new geometry.'
+        else:
+            if table['revision'] >= 8 and 'lowest_step' not in history:
+                raise ValueError('oscillating requires a lowest_step restart first for this job')
+            description = ('Start at the lowest-energy optimisation step and '
+                           'recalculate the force constants every 20 steps (RecalcFC=20).')
+        preview = dict(kind=code, description=description)
     if ladder:
         source, change, preview = imaginary_retry(table, verdict, history, previous_energy, route,
                                                   recipe['displacement_angstrom'])

@@ -160,7 +160,8 @@ def build(ctrl, db, table, flags, entries):
         title += ' The single-point energy in this simulation is synthetic.'
     date = (table.get('reviewed_at') or '')[:10] or 'Review date unavailable'
     plain = _wording(ctrl,db,'plain-language.json') if 'plain_decisions' in flags or any(s['status']!='verified' for s in table['states']) else {}
-    omitted,missing_steps = not_reported(table,entries,plain)
+    from .pathway import report_steps
+    omitted,missing_steps = not_reported(dict(table, steps=report_steps(ctrl, db, table)),entries,plain)
     files = {}
     if flags & {'si','structure_images'}:
         qualified = ctrl._records(db)

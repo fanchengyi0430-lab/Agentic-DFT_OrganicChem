@@ -90,6 +90,14 @@ class PathwayTests(PathwayCase):
         logs['a.1'] = cycle(route, 1.01)
         logs['a.2'] = cycle(changed, 1.02) if cycle_again else logs['a'].replace(route.encode(), changed.encode())
         self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        # Reopen the case with the recovery rules it used before the two-restart ladder.
+        pin = self.root/'plan/recovery.json'
+        table = read_json(pin)
+        table['revision'] = 7
+        del table['recipes']['lowest_step']
+        with self.ctrl.ledger.transaction() as db:
+            pin.write_text(json.dumps(table), encoding='utf8')
+            self.ctrl.ledger.artifact(db, pin, 'recovery-rules', archive=True)
         first = self.finish('a')
         self.assertEqual(first['verdict'], 'RETRY')
         self.assertEqual(read_json(self.root/'gates'/(first['attempt']+'.json'))['retry_code'], 'max_steps')

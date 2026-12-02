@@ -82,6 +82,7 @@
     "freq_recheck": "The final geometry was selected for another optimization and frequency calculation.",
     "small_imaginary": "The atoms were displaced along the small imaginary vibration for another optimization.",
     "follow_imaginary": "The atoms were displaced along the imaginary vibration to start another search for a minimum.",
+    "lowest_step": "The lead selected the lowest-energy geometry for another optimization with the same settings.",
     "oscillating": "A lower-energy geometry was selected for a repeat with more frequent estimates of the curvature.",
     "ts_search": "An earlier optimization step was selected for another transition-state search.",
     "resubmit": "The same scientific input was selected to run again after the external stop.",

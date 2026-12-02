@@ -204,6 +204,25 @@ class GeneralGates(unittest.TestCase):
         extra_mode = freq.replace(b'Frequencies -- -120 20 30', b'Frequencies -- -120 20 30 40')
         self.assertIn('mode_count', check(second=extra_mode)['reasons'])
 
+    def test_printed_optimization_step_limit(self):
+        allocation = b' Number of steps in this run=    100 maximum allowed number of steps=    138.\n'
+        route = '# HF/test Opt=(CalcFC,MaxCycles=100) Freq'
+        self.roles['route'] = route
+        raw = self.optimization(route).replace(STATE.encode(), allocation + STATE.encode(), 1)
+        # A frequency recheck has its own much smaller allocation.
+        raw = raw.replace(b'#N HF/test Freq\n-----\n', b'#N HF/test Freq\n-----\n'
+                          + allocation.replace(b'100', b'2').replace(b'138', b'2'))
+        limit = self.gate('transition_state', raw)['measurements']['optimization_step_limit']
+        self.assertEqual(limit, dict(line=3, in_this_run=100, maximum_allowed=138, applied=100, requested=100))
+        stop = raw.split(TABLE.encode(), 1)[0] + b'Number of steps exceeded\n'
+        for kind in ('minimum', 'transition_state', 'constrained'):
+            checked = self.gate(kind, stop)
+            self.assertEqual((checked['disposition'], checked['retry_code'], checked['reasons']),
+                             ('RETRY', 'max_steps', ['max_steps']))
+            self.assertEqual(checked['measurements']['optimization_step_limit'], limit)
+            diagnostic, = [c['value'] for c in checked['checks'] if c['check'] == 'Gaussian diagnostic']
+            self.assertEqual(diagnostic['step_limit'], limit)
+
     def test_termination_route_and_stricter_limits(self):
         raw = self.optimization()
         for marker, code in [(' -- Number of steps exceeded', 'max_steps'), ('FormBX had a problem', 'internal_coordinates'),

@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair substitution ended with a reviewed report on 1 December. Neither cation placement gave a connected step. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. Neither cation placement gave a connected step. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -136,7 +136,7 @@ The user's answer was the only intervention after the attended start. This is th
 
 #### Found in this run
 
-- The lead stopped for a two-point cycle as instructed. The one-state pilot below verified the minimum on its first attempt. Revision 7 now tells the lead when it may choose the existing cycling recipe once.
+- The lead stopped for a two-point cycle as instructed. The one-state pilot below verified the minimum on its first attempt. Revision 7 told the lead when it may choose the existing cycling recipe once.
 - It remains open whether a chloride-end stationary arrangement exists at this level and whether holding the cation in the guess would reach it once the constraints are released. These two chemistry questions are recorded in the [method review](../METHOD-REVIEW.md).
 - Under the bridging step the report says “No transition state was established for this step”. The state table verifies the transition state. Only the reactant-end connection is missing. The report now names the missing state when the transition state is verified.
 - The reaction-energy row for the ion pairs carries the step's unresolved status even though its reactants and products are verified. The row now reads `verified` when either placement connects those states and remains `unresolved` when neither connects.
@@ -184,4 +184,20 @@ All 63 vibrations were real. The lowest three were 41.8, 45.5 and 83.3 cm⁻¹ a
 
 In the lead's comparison the reactant complex lies above the separate reactants in free energy. Measured from that lower pair, the differences to the saddle are 25.53 harmonic and 26.32 quasi-harmonic, the values the ion-pair report printed as unresolved. All parts of the bridging step have now been verified across the two projects. A connected barrier requires them in one run.
 
-The lead reads the diverging energies as evidence that small numerical differences on this flat surface can send one optimisation into a cycle while another converges. Lead revision 19 and recovery table revision 7 allow one restart from the lowest-energy step for a settled minimum that meets the energy, distance and bond checks. The controller previews the restart and refuses a second use. The report names the states that lack a qualified energy when the saddle is verified and the step is unresolved.
+The lead reads the diverging energies as evidence that small numerical differences on this flat surface can send one optimisation into a cycle while another converges. Lead revision 19 and recovery table revision 7 allowed one restart from the lowest-energy step for a settled minimum that meets the energy, distance and bond checks. The controller previewed the restart and refused a second use. The report names the states that lack a qualified energy when the saddle is verified and the step is unresolved.
+
+### Second run, 1 December 2026 (unresolved)
+
+The unattended run reproduced the first run to the last digit up to the two ends of the bridging path. Each end started from the same coordinates and used the same minimum route as before. At the reactant end, the first run stopped at step 138 and the second converged at step 95. At the product end, the first converged at step 129 and the second stopped at step 138. The lead opened a question and the user closed the branch. Neither run connected the step or established a barrier.
+
+At the product end both forces met the tight criteria at steps 23 to 25, but the displacements still missed. The optimiser followed a soft motion to its lowest energy at step 83. From step 88 it bounced between two points with large forces, 0.5 to 0.8 kcal/mol above that low. The last 30 steps reached 0.79 kcal/mol above the low and a monitored distance spanned 0.030 Å. Revision 7 required a settled cycle and neither measurement qualified. The failed reactant and product ends had low points 0.40 and 0.87 kcal/mol above the minima found in other runs.
+
+Gaussian printed an allowance of 138 steps for the 23-atom minima although the route requested 200. Across the run the allocation was the larger of 100 and six steps per atom. `MaxCycles` could lower that allowance.
+
+### Product-end restart, 1 December 2026
+
+In an attended one-state pilot, the product end started at step 83 on the original route. All four tight criteria passed at step 72 of 138. The energy reached −3286.10769368 hartree, 0.87 kcal/mol below the starting point, compared with −3286.10769372 hartree in the first full run. The product kept its bonds and had 63 real vibrations, the lowest at 22.7 cm⁻¹. The restart took 24 minutes on eight cores. The failed optimisation had taken 45 minutes.
+
+At the frequency geometry both forces passed and both displacements missed. The predicted energy change of −3.1 × 10⁻⁸ hartree exceeded the 10⁻⁹ hartree waiver in magnitude. The ordinary `freq_recheck` repeat from the last geometry passed every check in four steps and five minutes. This verified one minimum in the pilot. The barrier still needs a connected full run.
+
+Recovery table revision 8 and lead revision 20 allow a minimum with the intended bonds and placement to restart from its lowest-energy step, first on the same route and then, if it stops at the limit again, with `RecalcFC=20`. The lead closes a spent branch directly. The pilot supports the first restart on this surface. The second route still awaits a cluster run.

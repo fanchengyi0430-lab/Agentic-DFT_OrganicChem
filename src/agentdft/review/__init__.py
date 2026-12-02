@@ -9,7 +9,7 @@ import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest, stability_result
 from ..io import DATA, digest, encoded, project_stage, publish
-from ..report.pathway import competition_lines, pairing_lines, imaginary_notes, step_line
+from ..report.pathway import competition_lines, pairing_lines, imaginary_notes, report_steps, step_line
 from ..transport.helper import file_hash
 
 
@@ -245,6 +245,8 @@ def build_packet(ctrl, checkpoint, jobs=()):
                     checked = json.loads((stage/folder/'check.json').read_bytes())
                     raw = (stage/folder/'output.log').read_bytes()
                     spin_lines.append(_spin_line(ctrl,db,key,row,raw,checked,radicals[ctrl.jobs[key]['species']]))
+        if table:
+            table = dict(table, steps=report_steps(ctrl, db, table))
         add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines))
         raw = encoded(manifest)
         (stage/'manifest.json').write_bytes(raw)

@@ -6,6 +6,7 @@ import sqlite3
 import sys
 
 from .controller import Controller, WATCHER_ONLY
+from .controller.questions import CHOICE_GUIDANCE
 from .io import SIM_SITE
 from .ledger import require_attended_review, unattended
 from .project import initialize, approve, check_plan
@@ -21,6 +22,8 @@ from .watch.registration import registration, RegistrationError
 
 class Parser(argparse.ArgumentParser):
     def error(self, message):
+        if message.startswith('the following arguments are required:') and '--choice-file' in message:
+            message += '. ' + CHOICE_GUIDANCE
         raise ValueError(message)
 
 
@@ -91,7 +94,8 @@ def parser():
     opening.add_argument('--kind', required=True, choices=['chemistry'])
     opening.add_argument('--job', action='append', required=True)
     opening.add_argument('--found-file', type=Path, required=True)
-    opening.add_argument('--choice-file', type=Path, action='append', required=True)
+    opening.add_argument('--choice-file', type=Path, action='append', required=True,
+                         help='A choice and its cost in core-hours. ' + CHOICE_GUIDANCE)
     action(questions, 'show').add_argument('--id', type=int, required=True)
     answer = action(questions, 'answer')
     answer.add_argument('--id', type=int, required=True)

@@ -53,6 +53,9 @@ def verdict_history(controller, db):
                 lines.append('  ' + ', '.join(checked['reasons']))
             for error in gaussian_diagnostics(checked):
                 lines.append('  ' + error['text'].strip())
+                if limit := error.get('step_limit'):
+                    requested = f" (the route asked for {limit['requested']})" if 'requested' in limit else ''
+                    lines.append(f"  Stopped at Gaussian's limit of {limit['applied']} steps{requested}.")
             lead = controller._lead(db, ident, gate)
             if lead:
                 entry['lead_decision'] = dict(lead)
