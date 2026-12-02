@@ -113,7 +113,7 @@ def pairing_lines(table, states):
                f"{row['separated_name']} in free energy (quasi-harmonic {sign*row['delta_gq']:.2f}). "
                "This is a gas-phase number. Without a solvent the free ions are far less stable than they are in solution, "
                "so an energy measured from the separated ions is not a barrier and says nothing about the reaction in solution. "
-               "The barriers in this report are measured from the associated ion pair.")
+               "The barriers in this report are measured from the associated ion pair or from a complex that contains it. The From column of the differences table gives the reference of each.")
 
 
 def competition_lines(table, states):

@@ -15,7 +15,7 @@ R_KCAL = 8.314462618 / 4184
 R_L_ATM = 0.08205736608096
 FIELDS = ('e', 'h', 'g', 'gq')
 UNRESOLVED_DIFFERENCES = ('Rows marked unresolved in differences.csv compare the energies of verified states '
-                          'when both sides are available. The corresponding step has no established barrier.')
+                          'when both sides are available. At least one step involved in each such row has no established barrier.')
 
 
 def standard_shift(temperature, pressure, concentration):
@@ -464,10 +464,8 @@ def _reference_variant(expr, reference):
 
 
 def _difference_status(rows, steps, states, irc_ends):
-    references = {}
+    verified, unresolved = [], {}
     for step in steps:
-        if step['status'] == 'verified':
-            continue
         roles = {side:[step[side]] for side in ('reactant','product')}
         saddle = step['planned_ts']
         parents = set()
@@ -481,16 +479,23 @@ def _difference_status(rows, steps, states, irc_ends):
             end = step['energy_reference'][side]['irc_end']
             if end:
                 roles[side].append(end['id'])
-        references[step['id']] = roles
+        if step['status'] == 'verified':
+            verified.append(roles)
+        else:
+            unresolved[step['id']] = roles
 
-    def matches(expr, roles):
-        return {role for role,refs in roles.items() if any(_reference_variant(expr, r) for r in refs)}
+    def matches(expr, refs):
+        return any(_reference_variant(expr, ref) for ref in refs)
+
+    def spans(row, roles):
+        return any(matches(row['from'], roles[a]) and matches(row['to'], roles[b])
+                   for a,b in (('reactant','product'), ('product','reactant')))
+
     for row in rows:
-        missing = []
-        for step_id, roles in references.items():
-            left, right = matches(row['from'], roles), matches(row['to'], roles)
-            if 'ts' in left | right or any(a != b for a in left for b in right):
-                missing.append(step_id)
+        connected = any(spans(row, roles) for roles in verified)
+        missing = [step_id for step_id, roles in unresolved.items()
+                   if any(matches(row[k], roles.get('ts', ())) for k in ('from','to'))
+                   or (not connected and spans(row, roles))]
         row['status'] = 'unresolved' if missing else ('verified' if row['states_used'] else 'awaiting states')
         if missing:
             row['unresolved_steps'] = missing

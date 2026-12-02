@@ -36,7 +36,7 @@ RULES = read_json(DATA/'references/energy.json')
 METHODS = 'Free atoms and monatomic ions have no vibrational or rotational contribution; their thermal terms are the ideal-gas translational terms at the stated temperature and pressure.'
 CAUTION = ('This is a gas-phase number. Without a solvent the free ions are far less stable than they are in solution, '
            'so an energy measured from the separated ions is not a barrier and says nothing about the reaction in solution. '
-           'The barriers in this report are measured from the associated ion pair.')
+           'The barriers in this report are measured from the associated ion pair or from a complex that contains it. The From column of the differences table gives the reference of each.')
 
 
 class IonPairExample(ProjectCase):
@@ -310,7 +310,7 @@ class IonPairExample(ProjectCase):
             self.assertIn('| chloride_association (separated ions, gas phase) |',report)
             self.assertIn('| reaction_of_the_free_anions |',report)
             self.assertIn(expected,brief.splitlines())
-            self.assertIn('Are all barriers measured from the associated ion pair, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?',brief)
+            self.assertIn('Is every barrier measured from the associated ion pair or from a complex that contains it, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?',brief)
             fingerprint = review_digest(table)
             row['delta_g'] = 12.
             self.assertNotEqual(fingerprint,review_digest(table))

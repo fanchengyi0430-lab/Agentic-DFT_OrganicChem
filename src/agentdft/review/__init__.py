@@ -161,7 +161,7 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
                 lines.extend([table['conventions']['standard_state'], ''])
         if table.get('ion_pairing'):
             lines.extend([*pairing_lines(table,states),'',
-                          'Are all barriers measured from the associated ion pair, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?', ''])
+                          'Is every barrier measured from the associated ion pair or from a complex that contains it, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?', ''])
     if spin_lines:
         lines.extend(['## Open-shell evidence','',*spin_lines,''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',

@@ -316,6 +316,26 @@ class PathwayTests(PathwayCase):
         for path in (self.root/'results/report.md',packet/'REVIEW.md'):
             self.assertIn(UNRESOLVED_DIFFERENCES,path.read_text(encoding='utf8'))
 
+    def test_connected_reference_variants_match_both_sides_of_one_step(self):
+        from agentdft.energy.pathway import _difference_status
+        def step(key, reactant, product, ts, status):
+            return dict(id=key, reactant=reactant, product=product, planned_ts=ts, status=status,
+                        energy_reference={side:{'irc_end':None} for side in ('reactant','product')})
+        steps = [step('first','a|b + c','p','s','verified'),
+                 step('closed','a + c','p','t','unresolved'),
+                 step('other','x','q','u','verified'),
+                 step('partial','a + c','q','v','unresolved')]
+        def status(left, right):
+            row = {'from':left, 'to':right, 'states_used':[[left],[right]]}
+            _difference_status([row], steps, {}, {})
+            return row['status'], row.get('unresolved_steps', [])
+        self.assertEqual(status('p','c + a'), ('verified', []))
+        self.assertEqual(status('c + a','q'), ('unresolved', ['partial']))
+        self.assertEqual(status('t','p'), ('unresolved', ['closed']))
+        # Even a verified connection cannot clear an unresolved saddle reference.
+        steps.append(step('another','t','p','w','verified'))
+        self.assertEqual(status('t','p'), ('unresolved', ['closed']))
+
     def test_symmetry_fallback_identifies_its_source(self):
         from agentdft.codes.gaussian16.parser import parse
         frame = parse(f.GeneralGates().optimization())[-1]

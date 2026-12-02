@@ -139,7 +139,7 @@ The user's answer was the only intervention after the attended start. This is th
 - The lead stopped for a two-point cycle as instructed. The one-state pilot below verified the minimum on its first attempt. Revision 7 now tells the lead when it may choose the existing cycling recipe once.
 - It remains open whether a chloride-end stationary arrangement exists at this level and whether holding the cation in the guess would reach it once the constraints are released. These two chemistry questions are recorded in the [method review](../METHOD-REVIEW.md).
 - Under the bridging step the report says “No transition state was established for this step”. The state table verifies the transition state. Only the reactant-end connection is missing. The report now names the missing state when the transition state is verified.
-- The reaction-energy row for the ion pairs carries the step's unresolved status even though its reactants and products are verified.
+- The reaction-energy row for the ion pairs carries the step's unresolved status even though its reactants and products are verified. The row now reads `verified` when either placement connects those states and remains `unresolved` when neither connects.
 - An unattended chemistry question is visible only in `dft watch status`, `dft status` and the project files. This one waited 58 minutes.
 - As in both radical runs, the scheduler ownership check reported one error at the first tick after submission. It cleared at the next tick.
 
