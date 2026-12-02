@@ -68,7 +68,8 @@ def invoke_reviewer(ctrl, packet, config=None, timeout=1800, *, request=None):
 def detached(argv, cwd, stream, env):
     flags = dict(start_new_session=True)
     if os.name == 'nt':
-        flags = dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
+        # No DETACHED_PROCESS: it cancels CREATE_NO_WINDOW, and a console program the child starts then opens a visible window.
+        flags = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
     child = subprocess.Popen(argv, cwd=cwd, shell=False, stdin=subprocess.DEVNULL, stdout=stream, stderr=stream, env=env, **flags)
     Thread(target=child.wait, daemon=True).start()
     return child
