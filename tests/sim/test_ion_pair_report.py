@@ -1,4 +1,4 @@
-"""Rehearse a connected bridging path and a chloride-end guess that loses its placement."""
+"""Rehearse a connected bridging path and a chloride-end search that loses its placement once the held guess is released."""
 import json
 import sys
 from math import dist
@@ -68,17 +68,19 @@ def replay_logs(plan, protocol, folder, product_stops=0):
         rows = geometries['cplx_'+side+'_bridge'] = bridge.copy()
         at_distance(rows, 1, chloride)
         at_distance(rows, 2, bromide)
-    misplaced = geometries['ts_cl_end'] = geometry('ts_guess_cl_end')
-    # Translate the cation away from its placement, preserving both frozen bonds.
+    geometries['ts_cl_end'] = geometry('ts_guess_cl_end')
+    # The guess holds the cation. In the released search it leaves its placement:
+    # translate it there, preserving both reacting bonds.
+    misplaced = geometry('ts_guess_cl_end')
     for row in misplaced[6:]:
         row[3] = f'{float(row[3])+3:.10f}'
     species = {s['id']:s for s in plan['species']}
     for key, job in plan['jobs'].items():
         sid = job['species']
-        if 'cl_end' in key and key != 'guess_cl_end':
+        if 'cl_end' in key and key not in ('guess_cl_end', 'ts_cl_end'):
             continue
         kind = job['kind']
-        rows = geometries[sid]
+        rows = misplaced if key == 'ts_cl_end' else geometries[sid]
         charge = species[sid]['charge']
         header = route_for(job,protocol,plan)+'\n-----\n'+f'Charge = {charge} Multiplicity = 1\n'
         if sid in ATOMS:
@@ -95,8 +97,10 @@ def replay_logs(plan, protocol, folder, product_stops=0):
             log = (header + calc + orientation(geometries['cplx_'+side+'_bridge'])
                    + f'SCF Done: E(RM062X) = {energy-.01} A.U.\nThis type of calculation cannot be archived.\n' + NORMAL)
         else:
-            frozen = ('The following ModRedundant input section has been read:\nB 1 2 F\nB 1 3 F\n'
-                      if kind == 'constrained_freq' else '')
+            frozen = ''
+            if kind == 'constrained_freq':
+                pairs = ''.join('B %d %d F\n' % tuple(f['pair']) for f in job['roles']['frozen_pairs'])
+                frozen = 'The following ModRedundant input section has been read:\n' + pairs
             thermal = (f'- Thermochemistry -\nTemperature 298.15 Kelvin. Pressure 1 Atm.\n'
                        f"Rotational symmetry number {species[sid]['expected_symmetry_number']}.\n"
                        f'Thermal correction to Enthalpy= {h-energy:.9f}\nThermal correction to Gibbs Free Energy= {g-energy:.9f}\n'
@@ -136,15 +140,16 @@ class IonPairReport(ProjectCase):
         replay_logs(plan, protocol, self.root.parent, product_stops)
         initialize(self.root, EXAMPLE/'rehearsal-site.toml', plan_path=EXAMPLE/'plan.json', replay_dir=self.root.parent)
         self.ctrl = Controller(self.root)
-        failed = self.finish('guess_cl_end')
+        # The guess holds the cation by a third frozen distance and passes. The released search loses the placement.
+        self.assertEqual(self.finish('guess_cl_end')['verdict'], 'PASS')
+        failed = self.finish('ts_cl_end')
         check = read_json(self.root/'gates'/(failed['attempt']+'.json'))
         self.assertEqual((failed['verdict'], check['reasons']), ('HOLD', ['geometry_window']))
         reason = self.root.parent/'reason.txt'
         reason.write_text('The cation left the chloride-end window.', encoding='utf8')
-        for rung in (1,2):
-            self.command('search','advance','--step','substitution_cl_end','--rung',rung,
-                         '--because','no-reason-to-continue','--reason-file',reason)
-        reason.write_text('LEAN: STOP\nThe frozen guess lost the chloride-end placement. Close this search.', encoding='utf8')
+        self.command('search','advance','--step','substitution_cl_end','--rung',2,
+                     '--because','no-reason-to-continue','--reason-file',reason)
+        reason.write_text('LEAN: STOP\nThe released search lost the chloride-end placement. Close this search.', encoding='utf8')
         self.command('job','assess','--step','substitution_cl_end','--reason-file',reason)
         # Both directions must finish before either end minimum can start.
         jobs = [k for k in plan['jobs'] if 'cl_end' not in k and not k.startswith('cplx_')]
@@ -230,7 +235,7 @@ class IonPairReport(ProjectCase):
         self.assertIn('barrier unresolved.', chloride)
         self.assertNotIn('ΔG‡', chloride)
         self.assertIn('No transition state was established for this step, so no barrier is reported.', chloride.splitlines())
-        self.assertIn('The frozen guess lost the chloride-end placement. Close this search.', chloride.splitlines())
+        self.assertIn('The released search lost the chloride-end placement. Close this search.', chloride.splitlines())
         self.assertIn('Counterion placement cation_position: no difference is given, because chloride-end is not connected. '
                       "The lead's note under that step says how its search ended.", chloride.splitlines())
 

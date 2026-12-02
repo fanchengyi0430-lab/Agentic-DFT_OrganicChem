@@ -71,7 +71,9 @@ class IonPairExample(ProjectCase):
             cores,wall = allocation(load(SITE),resources)
             seconds += cores*wall
             if key.startswith('guess_'):
-                self.assertTrue(deck.endswith(b'\n\nB 1 2 F\nB 1 3 F\n\n'))
+                # The chloride-end guess also holds the cation by its distance to the bromide.
+                held = b'B 7 3 F\n' if key=='guess_cl_end' else b''
+                self.assertTrue(deck.endswith(b'\n\nB 1 2 F\nB 1 3 F\n'+held+b'\n'))
             if 'rung' in job:
                 rung = next(s for s in self.plan['steps'] if s['id']==job['step'])['rungs'][job['rung']-1]
                 self.assertEqual(rung['core_seconds'],rung['attempt_limit']*cores*wall)
@@ -116,9 +118,21 @@ class IonPairExample(ProjectCase):
             rows = xyz_rows((out/record['file']).read_bytes())
             seed = xyz_rows((EXAMPLE/record['source']).read_bytes())
             xyz = [list(map(float,r[1:])) for r in rows]
-            for i,(r,p) in enumerate(zip(seed,xyz)):
-                if i not in (1,2):
-                    self.assertEqual(p,list(map(float,r[1:])))
+            source = [list(map(float,r[1:])) for r in seed]
+            for i in (0,3,4,5):
+                self.assertEqual(xyz[i],source[i])
+            shifts = [[a-b for a,b in zip(p,q)] for p,q in zip(xyz[6:],source[6:])]
+            frozen = self.plan['jobs']['guess_'+path]['roles']['frozen_pairs']
+            if path=='cl_end':
+                # The cation moves as one rigid body, by less than 0.001 angstrom, onto the held distance.
+                self.assertLess(record['cation_shift_angstrom'],1e-3)
+                for shift in shifts:
+                    self.assertLess(math.dist(shift,shifts[0]),3e-8)
+                self.assertAlmostEqual(math.dist(xyz[6],xyz[2]),record['held_target_angstrom'],places=7)
+                self.assertEqual(frozen[2:],[dict(pair=record['held_pair'],target=record['held_target_angstrom'])])
+            else:
+                self.assertEqual(shifts,[[0.,0.,0.]]*17)
+                self.assertEqual(len(frozen),2)
             for i,target in enumerate(targets,1):
                 self.assertAlmostEqual(math.dist(xyz[0],xyz[i]),target,places=8)
             windows = self.plan['jobs']['guess_'+path]['roles']['geometry_windows']

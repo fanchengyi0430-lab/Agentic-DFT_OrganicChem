@@ -235,6 +235,17 @@ The reviewer raised three points about the plan, none about the chemistry:
 
 All three stand. They belong in one revision of the example plan, together with a start geometry for the chloride-end placement that holds. The same packet drew AGREE three times and DISAGREE once, so one plan review does not settle whether a plan is sound.
 
+### Plan revised, 2 December 2026
+
+The user decided to keep the chloride-end pathway with a start that holds the cation. The example plan changed in four places. No run has used the revised plan yet.
+
+1. **The chloride-end guess freezes a third distance,** N7–Br3 at 6.51 Å, its value in the starting structure. In all three runs the guess had frozen only the two reacting distances and the cation slid to the bridging position inside the guess, so the transition-state search never ran. The search still releases every frozen distance, and its windows on the two nitrogen–halogen distances are unchanged. Whether the placement survives the release is what the next run tests. `build_ts_guess.py` moves the cation as a rigid body by 0.0002 Å so that the starting distance is the frozen target.
+2. The protocol reason now says that the harmonic free energy is the reported value and answers the barrier question, and that the quasi-harmonic value beside it shows the dependence on the soft modes of the cation.
+3. It names `reaction_from_ion_pairs` as the reaction free energy asked for and `reaction_of_the_free_anions` as an additional comparison outside the pathway.
+4. Each step states the rule for the spectator groups of the mode check: the nitrogen and each methyl group whose carbon is more than 3.6 Å from both halogens in the starting structure. That gives two methyl groups in the bridging search and one in the chloride-end search, where three methyl groups lie against the chloride. The lists themselves did not change.
+
+The simulated run in the tests follows the new plan: the held guess passes and the released search loses the placement.
+
 ## Competing endo and exo pathways
 
 ### First run, 2 December 2026 (stopped by a defect of the log reader)
@@ -248,3 +259,7 @@ The first unattended run of the cyclopentadiene and maleic anhydride example sta
 Every barrier and reaction free energy of this plan is measured from cyclopentadiene + maleic anhydride. **Without a qualified cyclopentadiene the run cannot answer its question and does not pass.** When this record was written the run was idle with the question open and no energy table.
 
 The reader is corrected: the end mark of an archive record may be split by one line break. With the correction the same log passes the same pinned check. Of the 806 archive records in the 621 cluster logs kept from all runs, two are wrapped this way. The other is in an attempt of the first radical run that was held for an imaginary frequency. The corrected reader reads all 806.
+
+**How the run ended.** In the afternoon the user answered the question with "close this branch". The lead wrote the energy table, the watcher started the table review, and the report was published six minutes after the answer. The table verifies 11 of 13 states and resolves neither step. It gives the differences that do not need cyclopentadiene: the exo transition state lies 2.00 kcal/mol above the endo one, and the barriers from the two reactant complexes are 16.47 (endo) and 17.88 (exo) kcal/mol.
+
+The table review was DISAGREE. The review brief and the report say that the two steps "are not connected". Both reaction paths reached both sides and all four end minima passed; the steps are unresolved because their reference state has no qualified energy. The reviewer is right, and the wording is on the list of corrections. The reviewer confirmed the numbers.

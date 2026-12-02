@@ -1,6 +1,6 @@
 # Endo and exo Diels–Alder additions of cyclopentadiene to maleic anhydride
 
-**First cluster run on 2 December 2026: no barriers yet.** Both transition states, both reaction paths and all four end minima passed at their first attempt, and the reviewer agreed at every job checkpoint. The check of cyclopentadiene stopped on a defect of the log reader, which is corrected since. Every barrier of this plan is measured from cyclopentadiene + maleic anhydride, so the run gave no energy table. [Cluster tests after release 1](../../docs/releases/2026-12-01-after-release-1.md)
+**First cluster run on 2 December 2026: no barriers yet.** Both transition states, both reaction paths and all four end minima passed at their first attempt, and the reviewer agreed at every job checkpoint. The check of cyclopentadiene stopped on a defect of the log reader, which is corrected since. Every barrier of this plan is measured from cyclopentadiene + maleic anhydride, so the run gave none. After the user closed that branch, the report gave the exo transition state 2.00 kcal/mol above the endo one in free energy, and barriers of 16.47 (endo) and 17.88 (exo) kcal/mol from the two reactant complexes. The table review disagreed with the report’s wording that the steps “are not connected”: both paths are connected, and only the reference is missing. [Cluster tests after release 1](../../docs/releases/2026-12-01-after-release-1.md)
 
 ## The question
 

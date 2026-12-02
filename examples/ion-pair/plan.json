@@ -5,7 +5,7 @@
   "pilot": "ion-pair",
   "protocol_id": "m062x-631gd-6311pgdp-gas-tight",
   "protocol_revision": 2,
-  "protocol_reason": "Every species is a closed-shell main-group species of at most 23 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the level this tool was built and tested with. The entry has no solvent model, so the pathway is that of the associated ion pair in the gas phase and the separated ions appear only as ion-pairing energies. The geometry level has no diffuse functions, which is a known weakness for anions. The loosely held cation gives modes below 20 cm-1, for which the harmonic free energy of the protocol is unreliable: the quasi-harmonic value printed beside it is the one to read first for this system. The entry is a pilot entry and has not been validated for ion-pair barriers.",
+  "protocol_reason": "Every species is a closed-shell main-group species of at most 23 atoms in the gas phase, which is the class this protocol entry admits. M06-2X with a 6-31G(d) geometry and a 6-311+G(d,p) single point is the level this tool was built and tested with. The entry has no solvent model, so the pathway is that of the associated ion pair in the gas phase. The reaction free energy asked for is the row reaction_from_ion_pairs. The separated ions appear in the two ion-pairing energies and in one additional comparison, the row reaction_of_the_free_anions, which is the exchange between the free halides and is not part of the pathway. The geometry level has no diffuse functions, which is a known weakness for anions. The harmonic free energy is the value this protocol reports, and it answers the barrier question. The loosely held cation gives modes below 20 cm-1, for which the harmonic entropy is uncertain: the quasi-harmonic value printed beside it shows how much the answer depends on those modes. The entry is a pilot entry and has not been validated for ion-pair barriers.",
   "temperature_k": 298.15,
   "pressure_atm": 1,
   "cap_core_hours": 400,
@@ -942,7 +942,7 @@
       "role": "transition state",
       "origin": "agent-proposed",
       "contributor": "lead agent",
-      "source": "Substitution transition structure in which the cation stays at the chloride it arrived with, on the far side from the leaving bromide (agent). The starting geometry ts_guess_cl_end.xyz is the lead agent's: the highest point of a search with another program at M06-2X/def2-SVP, in which the cation afterwards left this position; the two reacting distances set by build_ts_guess.py and recorded in ts_guess_cl_end.xyz.json.",
+      "source": "Substitution transition structure in which the cation stays at the chloride it arrived with, on the far side from the leaving bromide (agent). The starting geometry ts_guess_cl_end.xyz is the lead agent's: the highest point of a search with another program at M06-2X/def2-SVP, in which the cation afterwards left this position; build_ts_guess.py sets the two reacting distances and moves the cation as a rigid body, by less than 0.001 angstrom, so that N7-Br3 is 6.51 angstrom; ts_guess_cl_end.xyz.json records all three.",
       "atoms": [
         "C",
         "Cl",
@@ -1410,7 +1410,8 @@
         "Backside substitution at the methyl carbon with inversion: chloride enters opposite to the leaving bromide (literature).",
         "The cation is loosely held: expect modes below 20 cm-1, long optimisations, and repeats after a missed convergence recheck. That alone is no reason to stop (agent).",
         "The cation bridges the two halogens and the halide-carbon-halide angle is bent to about 160 degrees (literature for alkali-metal halides: Harder, Streitwieser, Petty and Schleyer, J. Am. Chem. Soc. 1995, 117, 3253-3259).",
-        "Starting distances for the frozen guess: C1-Cl2 2.31 and C1-Br3 2.48 angstrom (agent)."
+        "Starting distances for the frozen guess: C1-Cl2 2.31 and C1-Br3 2.48 angstrom (agent).",
+        "Spectators in the mode check are N7 and each methyl group whose carbon is more than 3.6 angstrom from both halogens in the starting structure; a methyl group that lies against a halide follows it a little and is left unassigned. Here C9 (5.28 and 4.96 angstrom from Cl2 and Br3) and C11 (3.77 and 5.73) are spectators, and C8 and C10 (3.49 to 3.86) lie against both halides (agent)."
       ],
       "rungs": [
         {
@@ -1469,8 +1470,9 @@
         "Backside substitution at the methyl carbon with inversion: chloride enters opposite to the leaving bromide (literature).",
         "The cation is loosely held: expect modes below 20 cm-1, long optimisations, and repeats after a missed convergence recheck. That alone is no reason to stop (agent).",
         "The cation stays at the chloride end, on the far side from the bromide (agent).",
-        "Starting distances for the frozen guess: C1-Cl2 2.19 and C1-Br3 2.60 angstrom (agent).",
-        "In the lead's own search at a smaller basis set the cation left the chloride end and slid towards the bridging position. If the window on N7-Br3 fails here, this search has ended the same way: see \"A counterion that moves\" in the lead's instructions (agent)."
+        "Starting distances for the frozen guess: C1-Cl2 2.19 and C1-Br3 2.60 angstrom. The guess also freezes N7-Br3 at 6.51 angstrom, its value in the starting structure, so that the cation is held at the chloride end until the transition-state search releases all three distances. In three cluster runs that froze only the two reacting distances the cation slid to the bridging position inside the guess, and the search itself never ran (agent).",
+        "In the lead's own search at a smaller basis set the cation left the chloride end and slid towards the bridging position. The held guess cannot show this. If the window on N7-Br3 fails at the released transition-state search, that search has ended the same way: see \"A counterion that moves\" in the lead's instructions (agent).",
+        "Spectators in the mode check are N7 and each methyl group whose carbon is more than 3.6 angstrom from both halogens in the starting structure; a methyl group that lies against a halide follows it a little and is left unassigned. Here the cation sits with three methyl groups against the chloride (C8, C9 and C10, 3.45 to 3.50 angstrom from Cl2), so only C11 (5.17 and 7.63 angstrom from Cl2 and Br3) is a spectator. That is one group fewer than in the bridging search because the placement differs, not because the same motion is judged differently (agent)."
       ],
       "rungs": [
         {
@@ -2385,6 +2387,13 @@
               3
             ],
             "target": 2.6
+          },
+          {
+            "pair": [
+              7,
+              3
+            ],
+            "target": 6.51
           }
         ]
       },

@@ -1,4 +1,7 @@
-"""Set only the two reacting distances in the lead's workstation coordinates."""
+"""Set the two reacting distances in the lead's workstation coordinates.
+
+The chloride-end guess also holds the cation: the cation is moved as a rigid body along
+Br3 to N7 until that distance is the target the guess freezes."""
 import hashlib
 import json
 from itertools import combinations
@@ -12,13 +15,17 @@ HERE = Path(__file__).resolve().parent
 def main(folder):
     folder = Path(folder)
     folder.mkdir(parents=True,exist_ok=True)
-    for path,targets in [('bridge',[2.31,2.48]),('cl_end',[2.19,2.60])]:
+    for path,targets,held in [('bridge',[2.31,2.48],None),('cl_end',[2.19,2.60],6.51)]:
         source = HERE/f'lead_search_{path}.xyz'
         rows = [r.split() for r in source.read_text().splitlines()[2:]]
         xyz = [list(map(float,r[1:])) for r in rows]
         before = [dist(xyz[0],p) for p in xyz[1:3]]
         for i,target in enumerate(targets,1):
             xyz[i] = [c+(x-c)*target/before[i-1] for x,c in zip(xyz[i],xyz[0])]
+        if held:
+            held_before = dist(xyz[6],xyz[2])
+            shift = [(n-b)*(held/held_before-1) for n,b in zip(xyz[6],xyz[2])]
+            xyz[6:] = [[c+d for c,d in zip(p,shift)] for p in xyz[6:]]
         lines = ['23',f'{path}, frozen-distance starting structure from {source.name}']
         lines.extend('%-2s %14.8f %14.8f %14.8f' % (r[0],*p) for r,p in zip(rows,xyz))
         file = folder/f'ts_guess_{path}.xyz'
@@ -37,6 +44,9 @@ def main(folder):
                       n_cl_angstrom=d(7,2),n_br_angstrom=d(7,3),
                       cl_c_br_degrees=degrees(acos((a*a+b*b-d(2,3)**2)/(2*a*b))),
                       shortest_other_nonbonded=dict(atoms=pair,distance_angstrom=length))
+        if held:
+            record.update(held_pair=[7,3],held_target_angstrom=held,held_before_angstrom=held_before,
+                          cation_shift_angstrom=dist(shift,[0,0,0]))
         file.with_suffix('.xyz.json').write_bytes((json.dumps(record,indent=2)+'\n').encode())
 
 
