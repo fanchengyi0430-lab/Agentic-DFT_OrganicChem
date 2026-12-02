@@ -115,6 +115,8 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
             sections.append((title, 'The first transition state'))
         elif parent['kind'] == 'irc':
             sections.append(('the IRC before the end minima', 'The first IRC.'))
+        elif parent['kind'] == 'min' and parent.get('input', {}).get('type') == 'irc_end':
+            sections.append(('the optimised end of the path before its single point', 'An optimised end of the path'))
         else:
             sections.append(('job checkpoint', None))
     lines = ['# Independent review', '', ctrl.plan['question'], '']

@@ -164,6 +164,14 @@ class IonPairReport(ProjectCase):
                 self.assertEqual(reaction['unresolved_steps'], ['substitution_bridge','substitution_cl_end'])
             if key == 'cplx_p_bridge_irc_sp' and product_stops == 3:
                 continue
+            if key == 'cplx_r_bridge_irc_sp':
+                # The brief of an end-minimum checkpoint says what it releases and where the start geometry came from.
+                packet = Path(self.command('review','packet','--job',key)['packet'])
+                brief = (packet/'REVIEW.md').read_text(encoding='utf8')
+                self.assertIn('## the optimised end of the path before its single point', brief.splitlines())
+                self.assertIn('> **An optimised end of the path, before its single point.** Is it a minimum on the side', brief)
+                self.assertIn('at the log line `frame_line`', brief)
+                self.assertNotIn('## job checkpoint', brief)
             if plan['jobs'][key].get('reviewer_checkpoint'):
                 self.ctrl.review_checkpoint(key, 'AGREE. The simulated parent evidence qualifies.')
             if key == 'cplx_p_bridge_irc_min' and product_stops:

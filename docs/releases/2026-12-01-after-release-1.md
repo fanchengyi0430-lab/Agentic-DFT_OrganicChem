@@ -263,3 +263,33 @@ The reader is corrected: the end mark of an archive record may be split by one l
 **How the run ended.** In the afternoon the user answered the question with "close this branch". The lead wrote the energy table, the watcher started the table review, and the report was published six minutes after the answer. The table verifies 11 of 13 states and resolves neither step. It gives the differences that do not need cyclopentadiene: the exo transition state lies 2.00 kcal/mol above the endo one, and the barriers from the two reactant complexes are 16.47 (endo) and 17.88 (exo) kcal/mol.
 
 The table review was DISAGREE. The review brief and the report say that the two steps "are not connected". Both reaction paths reached both sides and all four end minima passed; the steps are unresolved because their reference state has no qualified energy. The reviewer is right, and the wording is on the list of corrections. The reviewer confirmed the numbers.
+
+### Second run, 2 December 2026 (exo barrier reviewed, endo checkpoint disagreed)
+
+The second run used the same plan from a clone with the corrected reader. The user approved it that afternoon; the attended session wrote the approval line and registered the watcher on the user’s word. Nobody acted on the project after the first six submissions.
+
+**Cyclopentadiene passed its check, and all 25 attempts submitted passed at the first attempt.** The frequencies and the rotation and translation residuals of every state are those of the first run. Seven of the eight job checkpoints were answered AGREE.
+
+**The checkpoint of the endo reactant-end minimum was answered DISAGREE.** The reviewer made two observations:
+
+1. The reverse path ended with a corrector stop, and the tool rightly used the last completed point. The end optimisation started from the last geometry at which Gaussian had computed an energy for that point. Gaussian also prints a corrected structure for the same point, and the two differ by 0.0002 Å in one coordinate. The reviewer held that the input came from before the final correction.
+2. The lowest vibration of the optimised complex is 18.5 cm⁻¹ and the largest rotation and translation residual is 10.1 cm⁻¹, so the softest mode is uncertain.
+
+Both observations are correct. The first run’s reviewer had agreed at the same checkpoint on the same evidence: the same start frame and the same residual. The lead withheld the single point of that complex, let the exo branch finish, and opened a question for the user.
+
+The user answered “close this branch”. **That answer is why the run does not pass:** a decision recorded from an attended session after the start is manual help under the release test. The disagreement alone would not have failed it. It released no job, and the test accepts a branch that the lead closes within its authority with a valid unresolved result. The lead wrote the energy table, the watcher started its review, and the report was published seven minutes after the answer. **The table review was AGREE.** The run took 1 hour 32 minutes and 24.1 of 300 core-hours and verified 12 of 13 states.
+
+| Difference, gas phase at 298.15 K and 1 atm (kcal/mol) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic | Status |
+|---|---:|---:|---:|---:|---|
+| Exo transition state from cyclopentadiene + maleic anhydride | 6.51 | 7.64 | **20.91** | 21.07 | verified |
+| Exo adduct from cyclopentadiene + maleic anhydride | −33.42 | −29.76 | **−15.50** | −15.35 | verified |
+| Exo reactant complex from cyclopentadiene + maleic anhydride | −7.16 | −6.00 | 3.02 | 4.45 | verified |
+| Exo transition state from its reactant complex | 13.67 | 13.63 | 17.88 | 16.62 | verified |
+| Endo transition state from cyclopentadiene + maleic anhydride | 4.52 | 5.58 | 18.90 | 19.10 | unresolved |
+| Endo adduct from cyclopentadiene + maleic anhydride | −32.90 | −29.31 | −15.18 | −14.92 | unresolved |
+| Exo transition state minus endo transition state | 1.98 | 2.06 | 2.00 | 1.98 | unresolved |
+| Exo adduct minus endo adduct | −0.52 | −0.44 | −0.32 | −0.43 | verified |
+
+The exo step is resolved: its barrier and reaction free energy are a reviewed result. The endo rows compare verified states, and the table marks them unresolved because the endo step lacks the single point of its reactant complex. The run therefore does not say which barrier is lower. While this run was going, the attended session ran the offline test suite and a workstation calculation on the same computer. Five of the watcher’s 92 intervals were longer than 90 seconds, the longest 115 seconds; earlier runs stayed under 97.
+
+The tool had stated neither point, and the brief of that checkpoint asked the reviewer no question of its own. The reviewer’s instructions (revision 12) now have a paragraph for the optimised end of a path, which the brief quotes: what the checkpoint verifies, that the start geometry is the last one Gaussian computed an energy for and not the corrected structure, why that is sufficient for an optimisation start, and that an uncertain soft mode is to be stated and weighed at the energy table and does not by itself hold a single point.
