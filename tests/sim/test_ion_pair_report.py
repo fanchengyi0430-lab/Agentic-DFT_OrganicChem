@@ -212,6 +212,11 @@ class IonPairReport(ProjectCase):
             for document in (report, (packet/'REVIEW.md').read_text(encoding='utf8')):
                 self.assertIn('No qualified energy for: product complex of the bridging path, IRC end.', document)
             self.assertEqual(end[-1]['lead_decision']['decision'], 'close')
+            # The lead closed the product end directly. Its row is unresolved and stays blank.
+            rows = {r['name']:r for r in table['differences']}
+            product = rows['bridging_product_complex_vs_products']
+            self.assertEqual((product['status'], product['delta_g']), ('unresolved', None))
+            self.assertEqual(rows['bridging_reactant_complex_vs_ion_pair']['status'], 'verified')
             return
         self.assertIn('The calculations verified 12 of 15 states. Step substitution_bridge is resolved. '
                       'Step substitution_cl_end is unresolved. No barrier is given for an unresolved step.', report.splitlines())
@@ -233,7 +238,9 @@ class IonPairReport(ProjectCase):
         self.assertEqual(csv['reaction_from_ion_pairs']['status'], 'verified')
         self.assertEqual(csv['chloride_end_barrier_from_ion_pair']['status'], 'unresolved')
         self.assertEqual(csv['chloride_end_minus_bridging_barrier']['status'], 'unresolved')
-        self.assertEqual(csv['chloride_end_reactant_complex_vs_ion_pair']['status'], 'awaiting states')
+        # The chloride-end search is closed, so its complexes are not awaited.
+        for name in ('chloride_end_reactant_complex_vs_ion_pair', 'chloride_end_product_complex_vs_products'):
+            self.assertEqual((csv[name]['status'], csv[name]['delta_g']), ('unresolved', ''))
         self.assertIn('| reaction_from_ion_pairs | tetramethylammonium chloride + bromomethane | '
                       'tetramethylammonium bromide + chloromethane | -3.98 | -3.57 | -3.31 | -3.31 | verified |', report.splitlines())
         svg = ElementTree.parse(results/'energy-diagram.svg')

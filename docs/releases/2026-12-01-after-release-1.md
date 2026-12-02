@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. Neither cation placement gave a connected step. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -201,3 +201,24 @@ In an attended one-state pilot, the product end started at step 83 on the origin
 At the frequency geometry both forces passed and both displacements missed. The predicted energy change of −3.1 × 10⁻⁸ hartree exceeded the 10⁻⁹ hartree waiver in magnitude. The ordinary `freq_recheck` repeat from the last geometry passed every check in four steps and five minutes. This verified one minimum in the pilot. The barrier still needs a connected full run.
 
 Recovery table revision 8 and lead revision 20 allow a minimum with the intended bonds and placement to restart from its lowest-energy step, first on the same route and then, if it stops at the limit again, with `RecalcFC=20`. The lead closes a spent branch directly. The pilot supports the first restart on this surface. The second route still awaits a cluster run.
+
+### Third run, 2 December 2026 (step connected, table review disagreed)
+
+The third unattended run used the same plan with recovery table revision 8 and lead revision 20. It took 2 hours 53 minutes, made 25 attempts and used 22.9 of 400 core-hours. Nobody acted on the project after the first six submissions and no question was opened. The user was away. Before leaving, the user had delegated the approval line and the registration of the watcher to the attended session for that night.
+
+Both end minima of the bridging path converged at their first attempt, after about 79 and 115 steps of the 138 allowed. Neither restart recipe was needed, so `lowest_step` and `oscillating` still have no cluster run under an unattended lead. The lead repeated the first transition-state attempt and the first attempt of each IRC direction within the recovery table.
+
+| Difference, gas phase, 298.15 K, 1 atm | ΔG harmonic, kcal/mol | ΔG quasi-harmonic, kcal/mol |
+|---|---:|---:|
+| Bridging transition state from tetramethylammonium chloride + bromomethane | 25.53 | 26.32 |
+| Bridging transition state from the reactant complex | 24.53 | 24.24 |
+| Bridging transition state from the product complex | 28.61 | 27.94 |
+| Reactant complex from tetramethylammonium chloride + bromomethane | 1.00 | 2.08 |
+| Product complex from tetramethylammonium bromide + chloromethane | 0.23 | 1.68 |
+| Reaction, ion pair and methyl halide on each side | −3.31 | −3.31 |
+
+The run verified 12 of 15 states. The chloride-end frozen guess again lost its placement, with N···Br at 4.65 Å against a window of 6.0 to 8.0 Å and two imaginary frequencies. The lead closed that search, so the effect of cation placement remains unresolved. The energies equal those obtained earlier by combining the second run's states with the product-end pilot.
+
+The plan review, the transition-state review, the reaction-path review and both end-minimum reviews were AGREE. **The table review was DISAGREE, so the run does not pass.** The reviewer confirmed every number. Its one objection was that two rows comparing the chloride-end complexes carried the label `awaiting states` although that search was closed.
+
+The label is corrected. A row is now marked `unresolved` when its missing state belongs to a closed step or lies behind a job the lead closed. It keeps `awaiting states` only while the work is still pending.

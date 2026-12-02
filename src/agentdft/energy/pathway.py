@@ -7,7 +7,7 @@ import math
 import re
 
 from ..codes.gaussian16.parser import H2K, parse, quasi_rrho_shift
-from ..graph import GATES
+from ..graph import GATES, dependents
 from ..io import DATA, digest, encoded, publish, read_json
 from .diagram import review_digest
 
@@ -435,7 +435,12 @@ def project_table(ctrl, db):
     from ..controller.questions import questions
     from ..search import allowances, closures
     _, unresolved = closures(ctrl,allowances(ctrl,db),questions(ctrl,db))
-    table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved)
+    # A job the lead closed, and every job behind it, will not deliver its state.
+    gone = dependents(ctrl.jobs, [job for job, record in records.items() if record.get('closed')])
+    closed_states = [key for key, row in states.items() if row.get('g') is None
+                     and (row.get('small_job') in gone or row.get('sp_job') in gone)]
+    table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved,
+                           closed_states)
     review = _table_review(db, review_digest(table))
     if review and review['matches']:
         table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
@@ -463,7 +468,7 @@ def _reference_variant(expr, reference):
     return all(assign(i, set()) for i in range(len(groups)))
 
 
-def _difference_status(rows, steps, states, irc_ends):
+def _difference_status(rows, steps, states, irc_ends, closed_states=()):
     verified, unresolved = [], {}
     for step in steps:
         roles = {side:[step[side]] for side in ('reactant','product')}
@@ -491,17 +496,27 @@ def _difference_status(rows, steps, states, irc_ends):
         return any(matches(row['from'], roles[a]) and matches(row['to'], roles[b])
                    for a,b in (('reactant','product'), ('product','reactant')))
 
+    closed = {step['id']: set(step['missing_states']) for step in steps if step.get('closed')}
+    gone = set(closed_states)
     for row in rows:
         connected = any(spans(row, roles) for roles in verified)
         missing = [step_id for step_id, roles in unresolved.items()
                    if any(matches(row[k], roles.get('ts', ())) for k in ('from','to'))
                    or (not connected and spans(row, roles))]
-        row['status'] = 'unresolved' if missing else ('verified' if row['states_used'] else 'awaiting states')
+        status = 'unresolved' if missing else ('verified' if row['states_used'] else 'awaiting states')
+        if status == 'awaiting states':
+            # A state of a closed branch will not arrive. The row is unresolved, not awaited.
+            lacking = {k for side in ('from','to') for group in terms(row[side]) for k in group
+                       if states.get(k, {}).get('g') is None}
+            missing = [step_id for step_id, absent in closed.items() if absent & lacking]
+            if missing or lacking & gone:
+                status = 'unresolved'
+        row['status'] = status
         if missing:
             row['unresolved_steps'] = missing
 
 
-def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=()):
+def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=(), closed_states=()):
     """Assemble reference expressions and comparisons from the individual state energies."""
     config = plan.get('energy', {})
     states = {k:dict(row) for k,row in states.items()}
@@ -574,7 +589,7 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
         by_step = {s['id']:s for s in steps}
         table['competitions'] = [competition_table(c,states,by_step) for c in competitions]
         unresolved = set(unresolved) | {k for k in competing if by_step[k]['status'] != 'verified'}
-    _difference_status(table['differences'], steps, states, irc_ends or {})
+    _difference_status(table['differences'], steps, states, irc_ends or {}, closed_states)
     if unresolved:
         saddles = {k for s in steps if s['id'] in unresolved and s['planned_ts'] for group in terms(s['planned_ts'])
                    for k in group if states.get(k,{}).get('frequency_kind') == 'ts'}
