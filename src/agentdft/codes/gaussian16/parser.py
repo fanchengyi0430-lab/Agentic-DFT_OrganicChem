@@ -54,6 +54,11 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+# Gaussian wraps an archive record at 70 characters, wherever that falls. The
+# record ends with a backslash and '@', and the wrap can fall between the two.
+ARCHIVE_END = re.compile(r'\\(?:\r?\n[ \t]*)?@')
+
+
 def _complete_native_archive_spans(text):
     """Exclude only complete, parseable native archives, never cross a job boundary.
 
@@ -64,10 +69,10 @@ def _complete_native_archive_spans(text):
     starts = list(re.finditer(r'^[ \t]*1\\1\\', text, re.M))
     spans = []
     for index, start in enumerate(starts):
-        end = text.find(r'\@', start.end())
+        found = ARCHIVE_END.search(text, start.end())
+        end = found.end() if found else -1
         if end < 0 or (index + 1 < len(starts) and starts[index + 1].start() < end):
             continue
-        end += 2
         segment = text[start.start():end]
         # Native records are contiguous wrapped lines, not execution headers.
         if re.search(r'\n[ \t]*\r?\n|^[ \t]*-{5,}[ \t]*$|'
@@ -86,7 +91,7 @@ def _complete_native_archive_spans(text):
 def archives(text, first_line=None):
     """Read complete native archive records; do not reinterpret their chemistry."""
     result = []
-    for match in re.finditer(r'^\s*1\\1\\.*?\\@', text, re.M | re.S):
+    for match in re.finditer(r'^\s*1\\1\\.*?' + ARCHIVE_END.pattern, text, re.M | re.S):
         pieces = [line.strip() for line in match[0].splitlines()]
         compact = ''.join(pieces)
         ends = list(accumulate(map(len, pieces)))

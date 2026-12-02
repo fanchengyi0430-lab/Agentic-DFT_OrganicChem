@@ -249,6 +249,22 @@ class GeneralGates(unittest.TestCase):
         self.assertTrue(links[1]['modes'][0]['complete'])
         self.assertIn('Atom AN', raw.decode().splitlines()[links[1]['modes'][0]['vector_lines'][0]-2])
 
+    def test_archive_end_mark_wrapped_onto_its_own_line(self):
+        # Gaussian wraps a record at 70 characters. The wrap can fall between the last backslash and '@'.
+        raw = self.optimization()
+        whole = self.gate('transition_state', raw)
+        self.assertEqual(whole['disposition'], 'PASS', whole['reasons'])
+        counts = [len(link['archives']) for link in parse(raw)]
+        for newline in (b'\n', b'\r\n'):
+            for wrapped in (raw.replace(b'\\@\n', b'\\' + newline + b' @\n'),
+                            (b'\\' + newline + b' @\n').join(raw.rsplit(b'\\@\n', 1))):
+                self.assertNotEqual(wrapped, raw)
+                links = parse(wrapped)
+                self.assertEqual([len(link['archives']) for link in links], counts)
+                self.assertEqual(links[-1]['archives'][-1]['HF'], -20)
+                result = self.gate('transition_state', wrapped)
+                self.assertEqual((result['disposition'], result['reasons']), ('PASS', []))
+
     def test_same_minimum(self):
         raw = self.optimization()
         self.roles['parent_bonds'] = []

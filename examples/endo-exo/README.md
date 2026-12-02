@@ -1,6 +1,6 @@
 # Endo and exo Diels–Alder additions of cyclopentadiene to maleic anhydride
 
-**Prepared for a first cluster run.** The drawing, starting structures and plan are ready for review. There are no Gaussian logs or measured barriers for this example.
+**First cluster run on 2 December 2026: no barriers yet.** Both transition states, both reaction paths and all four end minima passed at their first attempt, and the reviewer agreed at every job checkpoint. The check of cyclopentadiene stopped on a defect of the log reader, which is corrected since. Every barrier of this plan is measured from cyclopentadiene + maleic anhydride, so the run gave no energy table. [Cluster tests after release 1](../../docs/releases/2026-12-01-after-release-1.md)
 
 ## The question
 

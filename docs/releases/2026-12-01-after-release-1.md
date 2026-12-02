@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. The competing endo/exo example still awaits its first cluster run. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. A fourth run was prepared and not started, because the configured reviewer disagreed with its plan. The competing endo/exo example had its first run on 2 December: every job passed except the cyclopentadiene reference, whose check stopped on a defect of the log reader. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -222,3 +222,29 @@ The run verified 12 of 15 states. The chloride-end frozen guess again lost its p
 The plan review, the transition-state review, the reaction-path review and both end-minimum reviews were AGREE. **The table review was DISAGREE, so the run does not pass.** The reviewer confirmed every number. Its one objection was that two rows comparing the chloride-end complexes carried the label `awaiting states` although that search was closed.
 
 The label is corrected. A row is now marked `unresolved` when its missing state belongs to a closed step or lies behind a job the lead closed. It keeps `awaiting states` only while the work is still pending.
+
+### Fourth run prepared, 2 December 2026 (not started: plan review disagreed)
+
+A fourth project was created with the same plan from a clone that has the label correction. The configured reviewer answered its plan review with DISAGREE, so the run was not approved and nothing was submitted. The packet was byte for byte the one three earlier reviewers had agreed with. No second review of it was requested.
+
+The reviewer raised three points about the plan, none about the chemistry:
+
+1. The plan's protocol reason tells the reader to use the quasi-harmonic free energy first. The protocol reports the harmonic value, with the quasi-harmonic one beside it. The plan should say which value answers the question.
+2. The plan says the separated ions enter only the ion-pairing energies, yet it also requests the row `reaction_of_the_free_anions`. That row should be named as an additional comparison.
+3. The bridging transition-state search limits the share of one cation methyl group in the imaginary mode. The chloride-end search has no such limit.
+
+All three stand. They belong in one revision of the example plan, together with a start geometry for the chloride-end placement that holds. The same packet drew AGREE three times and DISAGREE once, so one plan review does not settle whether a plan is sound.
+
+## Competing endo and exo pathways
+
+### First run, 2 December 2026 (stopped by a defect of the log reader)
+
+The first unattended run of the cyclopentadiene and maleic anhydride example started from a reviewed plan with a cap of 300 core-hours. The user was away and had delegated the approval line and the registration of the watcher to the attended session for that night. Nobody acted on the project after the first six submissions.
+
+**Twenty-four of the 25 jobs passed at their first attempt:** maleic anhydride, both independently prepared adducts, both frozen guesses, both transition states, all four IRC directions, all four end minima and nine single points. The configured reviewer answered all six job checkpoints with AGREE: each transition state before its IRC, each IRC pair before the end optimisations, and each pair of end minima before their single points. None of the end minima stopped at a saddle point, so `follow_imaginary` was not needed. The run used 24.7 of 300 core-hours in 1 hour 38 minutes.
+
+**The cyclopentadiene job ended normally and its check returned ERROR (`inconsistent_log`).** Both Gaussian steps converged and all 27 frequencies are positive. Gaussian wraps an archive record at 70 characters, and in this log the wrap fell between the final backslash and the closing `@`. The reader looked for the two characters side by side, did not see the frequency step's record, and the comparison of that step with its archive had nothing to compare. The check refused to qualify a log it could not read consistently, which is what it is for. The lead found the wrapped end mark, spent no retry and opened a question for the user. The other jobs continued. The single point of cyclopentadiene was never submitted.
+
+Every barrier and reaction free energy of this plan is measured from cyclopentadiene + maleic anhydride. **Without a qualified cyclopentadiene the run cannot answer its question and does not pass.** When this record was written the run was idle with the question open and no energy table.
+
+The reader is corrected: the end mark of an archive record may be split by one line break. With the correction the same log passes the same pinned check. Of the 806 archive records in the 621 cluster logs kept from all runs, two are wrapped this way. The other is in an attempt of the first radical run that was held for an imaginary frequency. The corrected reader reads all 806.
