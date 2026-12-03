@@ -21,10 +21,18 @@ from agentdft.project import initialize
 from agentdft.site.onboarding import CONNECTION, policy
 from agentdft.transport.ssh import AccessError
 from agentdft.watch import acknowledge, tick
-from tests.support import ProjectCase
+from tests.support import ProjectCase, wait_for_workers
 
 
 class WatchRequests(ProjectCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(wait_for_workers())
+
+    def wait_for_leads(self):
+        for receipt in (self.root/'reviews').glob('events-*.launch.json'):
+            self.wait_for_exit(read_json(receipt))
+
     def configure(self, role, code):
         path = self.root.parent/(role+'.json')
         path.write_text(json.dumps([sys.executable,'-B','-X','utf8','-c',code,'{prompt}']))
@@ -128,6 +136,7 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
             evidence = [json.loads(r[0]) for r in db.execute("SELECT evidence FROM decisions WHERE actor='reviewer'")]
             self.assertEqual(len(evidence),2)
             self.assertTrue(all(packet['sha256'] in e and 'configured reviewer' in e[-1] for e in evidence))
+        self.addCleanup(self.wait_for_leads)
         delivery = self.command('watch','tick','--wake')
         self.assertEqual(delivery['wake'],'launched')
         packet = read_json(self.root/delivery['packet'])
@@ -420,11 +429,14 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         python = Path(sys.executable)
         windowless = python.with_name('pythonw.exe')
         args = [str(windowless if windowless.is_file() else python),'-B','-c',
-                'import runpy,sys;sys.stdin=sys.stdout=sys.stderr=None;sys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],run_name="__main__")',
+                'import runpy,sys\nfrom tests.support import wait_for_workers\n'
+                'sys.stdin=sys.stdout=sys.stderr=None\nsys.argv=sys.argv[1:]\n'
+                'with wait_for_workers(): runpy.run_path(sys.argv[0],run_name="__main__")',
                 str(DATA/'dft'),'watch','tick','--project',str(c.root)]
         subprocess.run(args,check=True,timeout=30)
         state,detail = self.wait_review(request)
         self.assertEqual((state,detail['answer']),('done','CANNOT TELL'))
+        self.addCleanup(self.wait_for_leads)
         subprocess.run([*args,'--wake'],check=True,timeout=30)
         lines = (c.root/'watch/tick.log').read_bytes().splitlines()
         self.assertEqual((json.loads(lines[0])['review_launches'],json.loads(lines[-1])['wake']),(1,'launched'))
@@ -432,20 +444,6 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         while not (c.root/'lead-finished').exists() and time.monotonic()<deadline:
             time.sleep(0.05)
         self.assertTrue((c.root/'lead-finished').exists())
-        if os.name == 'nt':
-            # The venv launcher keeps the wake log open until it observes its child's exit.
-            import _winapi
-            receipt, = (c.root/'reviews').glob('events-*.launch.json')
-            try:
-                handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, read_json(receipt)['pid'])
-            except OSError as exc:
-                if exc.winerror != 87:  # An exited process may already have disappeared.
-                    raise
-            else:
-                try:
-                    self.assertEqual(_winapi.WaitForSingleObject(handle, 10000), _winapi.WAIT_OBJECT_0)
-                finally:
-                    _winapi.CloseHandle(handle)
 
     def test_migrate_copy_of_version_four_with_live_event_claim(self):
         c = self.start()

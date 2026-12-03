@@ -400,3 +400,5 @@ These repairs have offline tests only.
 - Pathways that share a zero give the IRC-end offset for each path in its own diagram panel.
 - The watcher records starts and lock contention, and each completed tick gives its duration.
 - Plans can include Gaussian input and output files as evidence for the reviewer.
+- On 3 December the user decided that the lead closes the branch without a question when a job ended normally and its check cannot read the output. A close by the lead in this case has only offline tests.
+- The user also chose a desktop notice when the watcher sees an open question. Delivery has only offline tests apart from one Windows toast shown by hand on the development computer.

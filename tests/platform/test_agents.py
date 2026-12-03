@@ -1,5 +1,4 @@
 from contextlib import redirect_stdout
-from datetime import datetime
 from io import StringIO
 import json
 import os
@@ -13,7 +12,6 @@ from unittest.mock import patch
 from agentdft import cli
 from agentdft.agent.config import CHECK_PROMPT
 from agentdft.io import read_json
-from agentdft.watch.lead import process_state
 from tests.support import ProjectCase
 
 
@@ -118,11 +116,3 @@ class AgentSettings(ProjectCase):
         self.assertEqual(args,[sys.executable,'dft','watch','tick','--project',str(c.root),'--wake'])
         for command in ('tick','definitions'):
             self.assertIn('not allowed',self.call('watch',command,'--wake','--wake-argv','file',ok=False)['error'])
-
-    def wait_for_exit(self, receipt):
-        deadline = time.monotonic() + 60
-        launched = datetime.fromisoformat(receipt['time'])
-        while process_state(receipt['pid'], launched) not in ('ended', 'another process'):
-            if time.monotonic() >= deadline:
-                self.fail('The launched lead did not exit within 60 seconds.')
-            time.sleep(0.05)

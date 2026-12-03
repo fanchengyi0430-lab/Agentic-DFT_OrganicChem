@@ -174,6 +174,8 @@ def parser():
     defs.add_argument('--executable', type=Path, required=True)
     defs.add_argument('--prefix', action='append', default=[])
     install = action(watch,'install')
+    for p in (install, defs, tick):
+        p.add_argument('--no-notice', action='store_true', help='turn off desktop notices for open questions')
     install.add_argument('--lease-seconds',type=int)
     install.add_argument('--wake',action='store_true')
     install.add_argument('--max-running',type=int)
@@ -204,7 +206,8 @@ def dispatch(a):
                 (a.command == 'review' and action == 'run' and a.request is not None)):
             raise ValueError(WATCHER_ONLY)
     if a.command == 'watch' and action == 'tick':
-        return tick(a.project, configured_lead=a.wake, lease_seconds=a.lease_seconds, max_running=a.max_running, wake_file=a.wake_argv)
+        return tick(a.project, configured_lead=a.wake, lease_seconds=a.lease_seconds, max_running=a.max_running,
+                    wake_file=a.wake_argv, no_notice=a.no_notice)
     if a.command == 'review' and action == 'run' and a.request is not None:
         if a.agent_argv is not None or a.timeout_seconds != 1800:
             raise ValueError('a review request uses the configured reviewer and its fixed timeout')
@@ -314,7 +317,7 @@ def dispatch(a):
         return tick(ctrl, inbox=True)
     if a.command == 'watch':
         if action=='install':
-            return registration(ctrl,action,wake=a.wake,lease_seconds=a.lease_seconds,max_running=a.max_running)
+            return registration(ctrl,action,wake=a.wake,lease_seconds=a.lease_seconds,max_running=a.max_running,no_notice=a.no_notice)
         if action=='uninstall':
             return registration(ctrl,action)
         if action=='status':
@@ -323,7 +326,8 @@ def dispatch(a):
         if a.action == 'ack':
             return acknowledge(ctrl, a.event, a.token, a.handoff)
         if a.action == 'definitions':
-            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds, wake=a.wake, max_running=a.max_running)
+            return generate(a.output, a.project, a.executable, a.prefix, a.wake_argv, a.lease_seconds, wake=a.wake,
+                            max_running=a.max_running, no_notice=a.no_notice)
     if a.command == 'sim':
         if ctrl.live:
             raise ValueError('simulation clock requires simulator')

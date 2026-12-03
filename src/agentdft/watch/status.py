@@ -6,6 +6,7 @@ import sys
 from ..energy.diagram import review_digest
 from ..energy.pathway import project_table, review_line
 from ..io import digest, encoded, publish, read_json
+from .notices import notice_status
 from .registration import command_line
 from .stopped import stop_progress
 
@@ -191,4 +192,5 @@ def status(ctrl, registration, *, platform=None):
     elif registration['registered'] is False and not finished:
         advice = 'The watcher is not registered; nothing will be collected or submitted until it is, or until an attended session runs dft resume.'
     return dict(**registration,last_tick=last,**start_history(ctrl.root),last_successful_observation=observed,jobs_running=running,
-                requests_waiting=waiting,finished=finished,advice=advice,**stopped)
+                requests_waiting=waiting,finished=finished,advice=advice,**stopped,
+                **notice_status(ctrl.root, platform or sys.platform))

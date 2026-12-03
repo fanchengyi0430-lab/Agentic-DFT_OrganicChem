@@ -11,12 +11,15 @@ from ..io import publish
 from ..project import project_id
 
 
-def generate(folder, project, executable, prefix=(), wake_file=None, lease_seconds=None, *, wake=False, max_running=None):
+def generate(folder, project, executable, prefix=(), wake_file=None, lease_seconds=None, *, wake=False, max_running=None,
+             no_notice=False):
     folder = Path(folder)
     project = Path(project).resolve()
     if not Path(executable).is_absolute():
         raise ValueError('watch definition requires an absolute launcher')
     args = [*map(str, prefix), 'watch', 'tick', '--project', str(project)]
+    if no_notice:
+        args.append('--no-notice')
     if wake_file:
         args.extend(['--wake-argv', str(Path(wake_file).resolve())])
     elif wake:

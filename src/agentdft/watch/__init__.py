@@ -12,6 +12,7 @@ from ..controller import Controller, SchedulerStatusError, TERMINAL, WATCHER_ONL
 from ..io import DATA, encoded, publish
 from ..ledger.locking import writer
 from .lead import check_lead, process_state
+from .notices import question_notices
 from .requests import launch_reviews, submissions
 from .status import history, removal, tick_completion
 from .stopped import status_errors, tick_stopped
@@ -162,7 +163,7 @@ def _log(root, result, started, seconds):
                      o.get('state')!='ACCESS_REQUIRED' and 'deferred' not in o),None)
     if result['observations']:
         line['last_observation'] = dict(time=line['time'],result=observed) if observed else None
-    line.update({k:result[k] for k in ('notice','published','stopped','idle_event','stopped_question',
+    line.update({k:result[k] for k in ('notice','question_notices','published','stopped','idle_event','stopped_question',
                                        'lead_ended','lead_question') if k in result})
     failures = [o for o in result['observations'] if 'error' in o]
     if failures:
@@ -205,7 +206,7 @@ def local_resume(ctrl):
 
 
 def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3600, max_running=None, wake_file=None,
-         lead_probe=process_state):
+         lead_probe=process_state, no_notice=False):
     root = ctrl.root if isinstance(ctrl, Controller) else Path(ctrl).resolve()
     start_clock = time.monotonic()
     started = datetime.now(timezone.utc).isoformat()
@@ -229,7 +230,7 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
                 return result
             if wake_file:
                 wake = json.loads(wake_file.read_bytes())
-            _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running, lead_probe)
+            _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running, lead_probe, no_notice)
         return result
     except Exception as exc:
         result['error'] = str(exc)
@@ -239,7 +240,7 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
             _log(root, result, started, time.monotonic() - start_clock)
 
 
-def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running, lead_probe):
+def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running, lead_probe, no_notice):
     if max_running is not None and (type(max_running) != int or max_running < 0):
         raise ValueError('max-running must be a nonnegative integer')
     if type(lease_seconds) != int or lease_seconds <= 0:
@@ -317,6 +318,9 @@ def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running
             check_lead(ctrl, db, result, lead_probe)
         finished = tick_completion(ctrl,result)
         tick_stopped(ctrl,result,finished)
+        notices = question_notices(ctrl, no_notice)
+        if notices:
+            result['question_notices'] = notices
     if access_failed() and not ids and not needs_access:
         publish(probe, encoded(ctrl.transport.now))
     result.update(events=queued(ctrl), budget=ctrl.budget())

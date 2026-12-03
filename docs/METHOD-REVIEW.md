@@ -207,6 +207,8 @@ Questions
 
 45. **Closing a pathway after a checkpoint objection.** Should the unattended lead close the pathway on one reviewer’s objection when no permitted repair remains, without asking the user, given that the same end-minimum evidence drew AGREE in one run, DISAGREE in the next and AGREE in a third? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
 
+46. **Closing a branch after a reading error.** Should an unattended lead close the branch without asking the user when a job ended normally and the tool cannot read its output? In the first endo/exo run the lead asked the user, whose only workable choice was to close the branch. [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
+
 ## How your answers are recorded
 
 Send back this file with your answers written under the questions, or a separate note that uses the question numbers. Say whether you agree to be named in the repository.

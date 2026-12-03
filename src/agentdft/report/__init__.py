@@ -33,10 +33,24 @@ def decision_block(decision):
             *['  > ' + line if line else '  >' for line in decision['reason'].splitlines()], '']
 
 
+def _reading_error(checked):
+    checks = checked.get('checks', [])
+    if not any(c['check'] == 'completed steps' and c['ok'] for c in checks):
+        return False
+    # A measured disagreement also returns inconsistent_log. Only a missing value
+    # establishes a reading error without needing the lead's diagnosis in the reason.
+    for c in checks:
+        if not c['ok'] and (c['value'] is None or isinstance(c['value'], dict) and
+                            'difference' in c['value'] and c['value']['difference'] is None):
+            return True
+    return any(not c['ok'] and c['check'] in ('complete geometry records', 'optimization table recorded')
+               for c in checks)
+
+
 def verdict_history(controller, db, lead_history=None):
     lines = ['## Verdicts and lead decisions', '']
     entries = []
-    for attempt in db.execute("""SELECT a.id,a.task,t.kind,f.path FROM attempts a JOIN tasks t ON t.id=a.task
+    for attempt in db.execute("""SELECT a.id,a.task,a.state,t.kind,f.path FROM attempts a JOIN tasks t ON t.id=a.task
                                  JOIN verdict_refs v ON a.id=v.attempt JOIN artifacts f ON v.artifact=f.id
                                  ORDER BY a.rowid"""):
         ident = attempt['id']
@@ -51,14 +65,22 @@ def verdict_history(controller, db, lead_history=None):
             entry = dict(attempt=ident, job=attempt['task'], verdict=gate, disposition=checked['disposition'], status=status,
                          path=path, sha256=fingerprint, reasons=checked['reasons'])
             lines.append(f"- [{attempt['task']}, {gate.replace('_', ' ')}](../{path}): **{status}** — `{ident}`")
+            lead = controller._lead(db, ident, gate)
             if checked['reasons']:
-                lines.append('  ' + ', '.join(checked['reasons']))
+                reasons = ', '.join(checked['reasons'])
+                summary = f'ended normally; its check could not read the output ({reasons}); closed by the lead'
+                if (lead and lead['decision'] == 'close' and status == 'ERROR' and attempt['state'] == 'COMPLETED'
+                        and set(checked['reasons']) <= {'inconsistent_log', 'invalid_evidence',
+                                                        'incomplete_optimization_table', 'stability_not_reported'}
+                        and summary not in lead['reason'] and _reading_error(checked)):
+                    lines.append(f'  The job {summary}.')
+                else:
+                    lines.append('  ' + reasons)
             for error in gaussian_diagnostics(checked):
                 lines.append('  ' + error['text'].strip())
                 if limit := error.get('step_limit'):
                     requested = f" (the route asked for {limit['requested']})" if 'requested' in limit else ''
                     lines.append(f"  Stopped at Gaussian's limit of {limit['applied']} steps{requested}.")
-            lead = controller._lead(db, ident, gate)
             if lead:
                 entry['lead_decision'] = dict(lead)
                 block = lead_history.block(lead) if lead_history else decision_block(lead)

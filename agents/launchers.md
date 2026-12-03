@@ -92,5 +92,5 @@ The native installer puts the program at `~/.local/bin/claude`. The arguments ar
 ## Before a real project depends on it
 
 1. `dft agent check --try` for both roles.
-2. A simulated wake-up: a replayed project with queued events, one `dft watch tick --project P --wake`, and a look at what the lead recorded and requested (`dft status`, the `reviews/wake-*.log` file) and whether it acknowledged.
-3. If the watcher will run from the operating system's scheduler, register it for the simulated project first and confirm in `watch/tick.log` that it ticks every minute.
+2. Set `AGENTDFT_NOTICE=off` in the environment that runs the simulated ticks. On a replayed project with queued events, run `dft watch tick --project P --wake` and check what the lead recorded and requested (`dft status`, the `reviews/wake-*.log` file) and whether it acknowledged.
+3. If the watcher will run from the operating system's scheduler, register it for the simulated project first with `dft watch install --no-notice` and confirm in `watch/tick.log` that it ticks every minute.

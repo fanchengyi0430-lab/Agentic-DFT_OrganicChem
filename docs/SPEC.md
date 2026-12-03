@@ -159,6 +159,8 @@ dft resume --project .
 dft report --project .
 ```
 
+Desktop notices for open questions are on by default. Add `--no-notice` to `dft watch install` for all scheduled ticks or to `dft watch tick` for one invocation. Set `AGENTDFT_NOTICE=off` in the environment that runs a rehearsal.
+
 The approval command consumes the user's actual response and checked digest. An agent-generated assertion of assent is invalid. `next` reports ready work and reasons for blocked work. It delegates execution to the controller's narrow interface in §11.
 
 ## 10. Continuity

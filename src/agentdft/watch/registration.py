@@ -30,7 +30,8 @@ def command_line(argv, platform):
                     "'"+arg.replace("'","''")+"'" for arg in argv)
 
 
-def registration(ctrl, action, *, platform=None, uid=None, home=None, wake=False, lease_seconds=None, max_running=None):
+def registration(ctrl, action, *, platform=None, uid=None, home=None, wake=False, lease_seconds=None, max_running=None,
+                 no_notice=False):
     platform = platform or sys.platform
     label = 'org.agentdft.watch.'+ctrl.project
     folder = ctrl.root/'watch'
@@ -48,7 +49,8 @@ def registration(ctrl, action, *, platform=None, uid=None, home=None, wake=False
         raise ValueError('watch registration requires Windows or macOS')
     argv = commands[action]
     if action=='install':
-        generate(folder,ctrl.root,Path(sys.executable),('-B',DATA/'dft'),lease_seconds=lease_seconds,wake=wake,max_running=max_running)
+        generate(folder,ctrl.root,Path(sys.executable),('-B',DATA/'dft'),lease_seconds=lease_seconds,wake=wake,
+                 max_running=max_running,no_notice=no_notice)
         if platform=='darwin':
             publish(plist,(folder/'watch-agent.plist').read_bytes())
     try:

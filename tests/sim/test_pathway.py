@@ -15,7 +15,7 @@ from agentdft.energy.diagram import review_digest
 from agentdft.energy.pathway import difference, effective_barrier, pathways, state_energy
 from agentdft.io import DATA, EXAMPLE, digest, read_json
 from agentdft.review import answer_word, build_packet, record
-from tests.support import ProjectCase
+from tests.support import ProjectCase, wait_for_workers
 from tests.sim import test_plan_execution as replay
 from tests.unit import test_general_gates as f
 
@@ -150,6 +150,69 @@ class CheckpointClosureTests(PathwayCase):
 
 
 class PathwayTests(PathwayCase):
+    def test_lead_closes_unreadable_reference_and_finishes(self):
+        from agentdft.agent.config import configure
+        from agentdft.watch import tick
+        from agentdft.watch.status import status
+
+        plan, logs = self.pathway_inputs()
+        # Remove only the last archive end mark before replay. Both Gaussian steps still end normally.
+        before, mark, tail = logs['a'].rpartition(b'\\@')
+        self.assertTrue(mark)
+        logs['a'] = before + tail
+        line = len(before.splitlines())
+        (self.root.parent/'changes.csv').write_text('name,from,to\nreaction,a,b\nproduct from saddle,s,b\n')
+        self.ctrl = replay.PlanExecutionTests.open_project(self, plan, logs, b'3\nmodel\nC 0 0 0\nC 1 0 0\nC 0 1 0\n')
+        result = self.finish('a')
+        attempt = result['attempt']
+        self.assertEqual((result['state'], result['verdict']), ('COMPLETED', 'ERROR'))
+        gate = read_json(self.root/'gates'/(attempt+'.json'))
+        self.assertEqual(gate['reasons'], ['inconsistent_log'])
+        self.assertEqual(len([link['normal'] for link in gate['locations']['links']]), 2)
+        reason = self.root.parent/'reason.txt'
+        reason.write_text(f'Both steps ended normally. The check returned inconsistent_log at output.log line {line}. '
+                          'The reactant chair and the reaction difference depend on this record. '
+                          'Repair the reader and recheck the kept output in an attended session.')
+        args = ('--attempt', attempt, '--verdict', 'minimum', '--reason-file', reason)
+        with self.assertRaisesRegex(ValueError, 'retry requires a RETRY verdict'):
+            self.lead('decide', '--kind', 'retry', *args)
+        self.lead('decide', '--kind', 'close', *args)
+        for step in plan['steps']:
+            reason.write_text(f"The {step['id']} step needs an attended recheck of its reference energy.")
+            self.lead('job', 'assess', '--step', step['id'], '--reason-file', reason)
+        for job in ('s', 'b'):
+            self.lead('cluster', 'submit', '--job', job)
+        self.assertEqual(len(tick(self.ctrl)['advanced']), 2)
+        self.ctrl.transport.advance(20)
+        self.assertEqual(len(tick(self.ctrl)['advanced']), 1)
+        self.lead('cluster', 'submit', '--job', 'ssp')
+        self.assertEqual(len(tick(self.ctrl)['advanced']), 1)
+        self.ctrl.transport.advance(20)
+        tick(self.ctrl)
+        self.lead('energies')
+        table = read_json(self.root/'results/energy-table.json')
+        self.assertTrue(all(s['status']=='unresolved' and s['barrier'] is None for s in table['steps']))
+        missing, independent = table['differences']
+        self.assertIsNone(missing['delta_g'])
+        self.assertIsNotNone(independent['delta_g'])
+        argv = self.root.parent/'reviewer.json'
+        argv.write_text(json.dumps([sys.executable, '-B', '-c', "print('AGREE')", '{prompt}']))
+        configure('reviewer', argv)
+        packet = self.lead('review', 'packet', '--table')['packet']
+        request = self.lead('review', 'run', '--packet', packet)['request']
+        with wait_for_workers():
+            self.assertEqual(tick(self.ctrl)['review_launches'], [request])
+        tick(self.ctrl)
+        self.assertTrue(status(self.ctrl, dict(registered=False))['finished'])
+        self.assertNotIn('questions', self.lead('status'))
+        report = (self.root/'results/report.md').read_text(encoding='utf8')
+        self.assertIn('ended normally; its check could not read the output (inconsistent_log); closed by the lead', report)
+        self.assertIn(f'output.log line {line}', report)
+        for step in plan['steps']:
+            self.assertIn(f"The {step['id']} step needs an attended recheck", report)
+        self.assertIn('AGREE', report)
+        self.assertIn(f"{independent['delta_g']:.2f}", report)
+
     def cycling_minimum(self, *, cycle_again=False):
         plan, logs = self.pathway_inputs()
         route = logs['a'].decode().splitlines()[0]
