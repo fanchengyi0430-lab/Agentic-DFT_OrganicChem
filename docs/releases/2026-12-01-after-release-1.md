@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. A fourth run was prepared and not started, because the configured reviewer disagreed with its plan. After the plan was revised, the fourth run passed on 2 December. The competing endo/exo example had its first run on 2 December: every job passed except the cyclopentadiene reference, whose check stopped on a defect of the log reader. Its third run, from 2 to 3 December, connected both pathways with every job passed and every review AGREE. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. A fourth run was prepared and not started, because the configured reviewer disagreed with its plan. After the plan was revised, the fourth run passed on 2 December. The competing endo/exo example had its first run on 2 December: every job passed except the cyclopentadiene reference, whose check stopped on a defect of the log reader. Its third run, from 2 to 3 December, passed: both pathways are connected, every job passed and every review was AGREE. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -345,7 +345,7 @@ The user decided “Yes, lead closes”. After DISAGREE or CANNOT TELL at a job 
 
 In both endo/exo runs the transition states, both directions of each reaction path and all end minima had passed their checks. The first run lacked a qualified reference energy and the second lacked the single point of the endo reactant complex. The report and the table review brief now say that those checks passed and name the missing energy with its cause. They keep the words “not connected” for a step whose transition state, reaction path or end minimum did not pass.
 
-### Third run, 2 to 3 December 2026 (pass conditions met, one departure recorded)
+### Third run, 2 to 3 December 2026 (passed)
 
 The third unattended run used the same plan from a fresh clone at `ec54b89`, with lead revision 21, reviewer revision 13 and recovery table revision 8. The user approved it in chat, and the attended session wrote the approval line and registered the watcher on the user's word. Nobody acted on the project after the first six submissions, and no question was opened.
 
@@ -387,5 +387,7 @@ Departures from the procedure:
 
 1. The attended session wrote the approval line and registered the watcher, on the user's word given in chat at that moment. The procedure has the user do both.
 2. The attended session removed the watcher after the run, on the user's standing instruction. The procedure has the user do it.
+
+The user was shown these departures and counted the run as passed.
 
 Not exercised in this run: `dft review close`, since no reviewer objected, and the `lowest_step`, `oscillating` and `follow_imaginary` recipes, since nothing failed.
