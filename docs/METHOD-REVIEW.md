@@ -172,7 +172,7 @@ The first release covers closed-shell main-group reactions and is tested on a Cl
 
 | Class | Test reaction | What the menu lacks today |
 |---|---|---|
-| Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference, which the report now states with its sensitivity (example prepared, not run) |
+| Competing pathways | endo and exo addition of cyclopentadiene to maleic anhydride | nothing known; the result depends on a small energy difference, which the report now states with its sensitivity (the example ran on the cluster in December 2026: both pathways connected, the endo transition state 2.00 kcal/mol below the exo one) |
 | Ion pairs and explicit counterions | halide substitution on a methyl halide with a tetraalkylammonium counterion | a solvent model, diffuse functions in the geometry step |
 | Radicals and open shells | ring closure of the 5-hexenyl radical | a first cluster run with the prepared unrestricted doublet pilot |
 
@@ -203,9 +203,9 @@ Questions
 
 43. **End minima of loose ion-pair complexes.** Given that each end converged in only one of the two full runs, should these end minima be optimised to tight criteria at all? Should force constants be recalculated along the optimisation from the outset?
 
-44. **Which geometry of a path's last point starts the end optimisation?** For each point of a reaction path Gaussian computes an energy at one or more geometries and then prints a corrected structure, at which it computes no energy. The tool starts the end optimisation from the last computed geometry of the last completed point. In the second endo/exo run the two differed by 0.0002 Å in one coordinate, and a reviewer disagreed at that checkpoint. Is the computed geometry an acceptable start, or should the corrected structure be used? At the same checkpoint the lowest vibration of the optimised complex was 18.5 cm⁻¹ beside a largest residual of 10.1 cm⁻¹ (question 40). The reviewer's instructions now say that such a soft mode is stated and weighed with the energy table and does not by itself hold the single point at that geometry. Is that the right place for it? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
+44. **Which geometry of a path's last point starts the end optimisation?** For each point of a reaction path Gaussian computes an energy at one or more geometries and then prints a corrected structure, at which it computes no energy. The tool starts the end optimisation from the last computed geometry of the last completed point. In the second endo/exo run the two differed by 0.0002 Å in one coordinate, and a reviewer disagreed at that checkpoint. Is the computed geometry an acceptable start, or should the corrected structure be used? At the same checkpoint the lowest vibration of the optimised complex was 18.5 cm⁻¹ beside a largest residual of 10.1 cm⁻¹ (question 40). The reviewer's instructions now say that such a soft mode is stated and weighed with the energy table and does not by itself hold the single point at that geometry. In the third run the reviewer named both facts and agreed. Is that the right place for it? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
 
-45. **Closing a pathway after a checkpoint objection.** Should the unattended lead close the pathway on one reviewer’s objection when no permitted repair remains, without asking the user, given that the same end-minimum evidence drew AGREE in one run and DISAGREE in the next? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
+45. **Closing a pathway after a checkpoint objection.** Should the unattended lead close the pathway on one reviewer’s objection when no permitted repair remains, without asking the user, given that the same end-minimum evidence drew AGREE in one run, DISAGREE in the next and AGREE in a third? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
 
 ## How your answers are recorded
 

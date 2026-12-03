@@ -1,6 +1,25 @@
 # Endo and exo Diels–Alder additions of cyclopentadiene to maleic anhydride
 
-**Two cluster runs on 2 December 2026: the exo barrier is reviewed, the endo barrier is not yet.** In the first run both transition states, both reaction paths and all four end minima passed at their first attempt, and the reviewer agreed at every job checkpoint. The check of cyclopentadiene stopped on a defect of the log reader, which is corrected since. Every barrier of this plan is measured from cyclopentadiene + maleic anhydride, so that run gave none. After the user closed that branch, the report gave the exo transition state 2.00 kcal/mol above the endo one in free energy, and barriers of 16.47 (endo) and 17.88 (exo) kcal/mol from the two reactant complexes. The table review disagreed with the report’s wording that the steps “are not connected”: both paths are connected, and only the reference is missing. A second run the same day passed every job it submitted, cyclopentadiene included. The reviewer disagreed at the checkpoint of the endo reactant-end minimum, and the user closed that branch. The reviewed table of that run gives the exo barrier, 20.91 kcal/mol from cyclopentadiene + maleic anhydride, and the exo reaction free energy, −15.50 kcal/mol. The endo transition state lies 2.00 kcal/mol below the exo one, a difference of verified states that the table marks unresolved because the endo step is not complete. A passing run is still owed. [Cluster tests after release 1](../../docs/releases/2026-12-01-after-release-1.md)
+**Three cluster runs on 2 and 3 December 2026. The third connected both pathways: from cyclopentadiene + maleic anhydride the endo barrier is 18.90 kcal/mol and the exo barrier 20.91 kcal/mol.** In the first run both transition states, both reaction paths and all four end minima passed at their first attempt, and the reviewer agreed at every job checkpoint. The check of cyclopentadiene stopped on a defect of the log reader, which is corrected since. Every barrier of this plan is measured from cyclopentadiene + maleic anhydride, so that run gave none. After the user closed that branch, the report gave the exo transition state 2.00 kcal/mol above the endo one in free energy, and barriers of 16.47 (endo) and 17.88 (exo) kcal/mol from the two reactant complexes. The table review disagreed with the report’s wording that the steps “are not connected”: both paths are connected, and only the reference is missing. A second run the same day passed every job it submitted, cyclopentadiene included. The reviewer disagreed at the checkpoint of the endo reactant-end minimum, and the user closed that branch. The reviewed table of that run gives the exo barrier, 20.91 kcal/mol from cyclopentadiene + maleic anhydride, and the exo reaction free energy, −15.50 kcal/mol. The endo transition state lies 2.00 kcal/mol below the exo one, a difference of verified states that the table of that run marked unresolved because its endo step was not complete. A third run from 2 to 3 December passed all 26 jobs at the first attempt with nobody acting from the approval to the reviewed report. Every review was AGREE, the endo reactant-end checkpoint included. [Cluster tests after release 1](../../docs/releases/2026-12-01-after-release-1.md)
+
+## What the third run gave
+
+Gas phase, 298.15 K and 1 atm, kcal/mol, from cyclopentadiene + maleic anhydride unless a row says otherwise. All 13 states are verified and both steps are connected.
+
+| Difference | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |
+|---|---:|---:|---:|---:|
+| Endo transition state | 4.52 | 5.58 | **18.90** | 19.10 |
+| Exo transition state | 6.51 | 7.64 | **20.91** | 21.07 |
+| Exo transition state minus endo transition state | 1.98 | 2.06 | **2.00** | 1.98 |
+| Endo adduct | −32.90 | −29.31 | **−15.18** | −14.92 |
+| Exo adduct | −33.42 | −29.76 | **−15.50** | −15.35 |
+| Exo adduct minus endo adduct | −0.52 | −0.44 | −0.32 | −0.43 |
+| Endo reactant complex | −8.40 | −7.19 | 2.43 | 3.49 |
+| Exo reactant complex | −7.16 | −6.00 | 3.02 | 4.45 |
+| Endo transition state from its reactant complex | 12.92 | 12.77 | 16.47 | 15.61 |
+| Exo transition state from its reactant complex | 13.67 | 13.63 | 17.88 | 16.62 |
+
+The endo transition state is the lower one by 2.00 kcal/mol, and the exo adduct is the more stable one by 0.32 kcal/mol. The report states the sensitivity beside the difference. If both additions were irreversible and the difference exact, the endo adduct would form about 29 times as fast as the exo adduct at 298.15 K. A change of 0.5 kcal/mol in the difference changes that ratio by a factor of about 2.3, and this level of theory has not been validated for differences this small. In all three runs every end minimum converged to a minimum at its first attempt, so `follow_imaginary` was not needed. All four reaction-path directions ended at Gaussian's corrector limit and passed the path rule on their completed points.
 
 ## The question
 

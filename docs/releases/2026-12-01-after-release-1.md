@@ -2,7 +2,7 @@
 
 The 5-hexenyl radical ring closure passed on 1 December 2026. It is the first open-shell pathway to run from a drawing to a reviewed report on the cluster with nobody acting after the attended start. This record draws on the run's report, state and differences tables, and the supervising agent's account of the watcher. [Radical ring-closure example](../../examples/radical-closure/README.md)
 
-The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. A fourth run was prepared and not started, because the configured reviewer disagreed with its plan. The competing endo/exo example had its first run on 2 December: every job passed except the cyclopentadiene reference, whose check stopped on a defect of the log reader. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
+The ion-pair substitution ran twice on 1 December. Each run lost one end of the bridging reaction path. A third run on 2 December connected the bridging step, and its table review disagreed over one row label. The chloride-end placement gave no transition state in any run. A fourth run was prepared and not started, because the configured reviewer disagreed with its plan. After the plan was revised, the fourth run passed on 2 December. The competing endo/exo example had its first run on 2 December: every job passed except the cyclopentadiene reference, whose check stopped on a defect of the log reader. Its third run, from 2 to 3 December, connected both pathways with every job passed and every review AGREE. The two reactions of release 1 have their own [test record](2026-11-29-release-1.md).
 
 ## Radical ring closure
 
@@ -344,3 +344,48 @@ The offline rehearsal from the next clone showed a side effect the same evening.
 The user decided “Yes, lead closes”. After DISAGREE or CANNOT TELL at a job checkpoint, the lead reads the objection and makes a permitted repair if one is available. Otherwise it closes the blocked jobs, records its assessment of each affected step and continues to the reviewed report without a question. The report gives the reviewer's objection and the lead's reason. This change has only offline tests.
 
 In both endo/exo runs the transition states, both directions of each reaction path and all end minima had passed their checks. The first run lacked a qualified reference energy and the second lacked the single point of the endo reactant complex. The report and the table review brief now say that those checks passed and name the missing energy with its cause. They keep the words “not connected” for a step whose transition state, reaction path or end minimum did not pass.
+
+### Third run, 2 to 3 December 2026 (pass conditions met, one departure recorded)
+
+The third unattended run used the same plan from a fresh clone at `ec54b89`, with lead revision 21, reviewer revision 13 and recovery table revision 8. The user approved it in chat, and the attended session wrote the approval line and registered the watcher on the user's word. Nobody acted on the project after the first six submissions, and no question was opened.
+
+**All 26 jobs passed at the first attempt.** The run took 1 hour 25 minutes from the approval to the report and used 25.0 of 300 core-hours. The watcher woke the lead 15 times and started nine reviews: eight at job checkpoints, covering the twelve jobs that wait for a reviewer, and one of the energy table. All nine answers were AGREE. Nothing failed, so the lead made no recovery decision.
+
+| Difference, gas phase at 298.15 K and 1 atm (kcal/mol) | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic |
+|---|---:|---:|---:|---:|
+| Endo transition state from cyclopentadiene + maleic anhydride | 4.52 | 5.58 | **18.90** | 19.10 |
+| Exo transition state from cyclopentadiene + maleic anhydride | 6.51 | 7.64 | **20.91** | 21.07 |
+| Exo transition state minus endo transition state | 1.98 | 2.06 | **2.00** | 1.98 |
+| Endo adduct from cyclopentadiene + maleic anhydride | −32.90 | −29.31 | **−15.18** | −14.92 |
+| Exo adduct from cyclopentadiene + maleic anhydride | −33.42 | −29.76 | **−15.50** | −15.35 |
+| Exo adduct minus endo adduct | −0.52 | −0.44 | −0.32 | −0.43 |
+| Endo reactant complex from cyclopentadiene + maleic anhydride | −8.40 | −7.19 | 2.43 | 3.49 |
+| Exo reactant complex from cyclopentadiene + maleic anhydride | −7.16 | −6.00 | 3.02 | 4.45 |
+| Endo transition state from its reactant complex | 12.92 | 12.77 | 16.47 | 15.61 |
+| Exo transition state from its reactant complex | 13.67 | 13.63 | 17.88 | 16.62 |
+| Endo transition state from its adduct (reverse) | 37.42 | 34.89 | 34.08 | 34.02 |
+| Exo transition state from its adduct (reverse) | 39.93 | 37.39 | 36.41 | 36.43 |
+
+The table verifies 13 of 13 states and resolves both steps, and all twelve differences are verified. Every number that the second run also reported is the same to 0.01 kcal/mol. The endo transition state lies 2.00 kcal/mol below the exo one, and the exo adduct lies 0.32 kcal/mol below the endo adduct. The report gives the sensitivity beside the difference: if both additions were irreversible and the difference exact, the endo adduct would form about 29 times as fast as the exo adduct at 298.15 K.
+
+All four directions of the two reaction paths ended at Gaussian's corrector limit and passed the path rule on their completed points. None of the end minima stopped at a saddle point, so `follow_imaginary` was again not needed.
+
+**The checkpoint that drew DISAGREE in the second run drew AGREE.** The reviewer of the endo reactant-end minimum named the start geometry, the last one at which Gaussian computed an energy for the last completed point, and the lowest vibration of 18.5 cm⁻¹ beside a residual of 10.1 cm⁻¹. It recorded the entropy of that complex as uncertain and agreed. The table reviewer repeated the point and noted that the barriers from the separated reactants do not use the complex.
+
+| Pass condition | Met |
+|---|---|
+| All jobs passed, or a held branch was closed by the lead within its authority with a valid unresolved result | yes: 26 of 26 jobs passed, and no branch was closed |
+| Every job checkpoint reached and the energy table answered by the configured reviewer through the watcher, every releasing answer AGREE | yes |
+| Report and diagram exist, carry the table review and give the barriers and the reaction free energies | yes |
+| Spending within the cap | yes: 25.0 of 300 core-hours |
+| A tick every minute, apart from gaps the record explains | yes: 88 tick lines, one for each minute from registration to removal |
+| No manual help after the approval | yes |
+
+Four tick intervals were longer than 95 seconds, the longest 109 seconds. Each ends at a tick that collected outputs, and a tick stamps its line when it ends. The attended session ran no test suite, workstation calculation or build during this run.
+
+Departures from the procedure:
+
+1. The attended session wrote the approval line and registered the watcher, on the user's word given in chat at that moment. The procedure has the user do both.
+2. The attended session removed the watcher after the run, on the user's standing instruction. The procedure has the user do it.
+
+Not exercised in this run: `dft review close`, since no reviewer objected, and the `lowest_step`, `oscillating` and `follow_imaginary` recipes, since nothing failed.
