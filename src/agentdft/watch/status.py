@@ -54,7 +54,7 @@ def _settled(ctrl,db):
     from ..search import allowances, closures
     records = ctrl._records(db)
     ladders = allowances(ctrl,db)
-    closed, _ = closures(ctrl,ladders,questions(ctrl,db))
+    closed, _ = closures(ctrl, db, ladders, questions(ctrl, db))
     settled = set(closed)
     for key,job in ctrl.jobs.items():
         state = readiness(ctrl.jobs,key,records,set(),0,0)

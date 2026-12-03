@@ -10,7 +10,7 @@ from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
 from .recovery import GRID_LABELS, IMAGINARY, grid_setting, recover, same_input
 from . import questions
-from ..search import allowances, closures, constraint
+from ..search import CHECKPOINT_CLOSE, allowances, closures, constraint
 from ..ledger import Ledger, unattended
 from ..notices import large_files
 from ..schedulers.slurm import render as slurm
@@ -163,7 +163,7 @@ class Controller:
         costs = {k:self.cost(k,records) for k in self.jobs}
         asked = questions.questions(self, db)
         ladders = allowances(self, db)
-        closed, _ = closures(self,ladders,asked)
+        closed, _ = closures(self, db, ladders, asked)
         states = {}
         for key, job in self.jobs.items():
             states[key] = readiness(self.jobs, key, records, reviews, budget['remaining'], costs[key])
@@ -232,7 +232,7 @@ class Controller:
                 return {'ready': [key for key, state in states.items() if state == 'ready'], **({'waiting':waiting} if waiting else {})}
             asked = questions.questions(self,db)
             ladders = allowances(self,db)
-            closed, unresolved = closures(self,ladders,asked)
+            closed, unresolved = closures(self, db, ladders, asked)
             assessed = {r[0] for r in db.execute("SELECT scope FROM decisions WHERE question='Assess closed step'")}
             requests = [dict(row) for row in db.execute('SELECT id,kind,target,state,result FROM requests ORDER BY id')]
             for row in requests:
@@ -248,12 +248,68 @@ class Controller:
                     'attempts': {key: {k: record[k] for k in ('count', 'attempt', 'state', 'disposition') if k in record}
                                  for key, record in records.items()}}
 
+    def require_open_checkpoints(self, db, jobs):
+        closed, _ = closures(self, db, allowances(self, db), questions.questions(self, db))
+        for job in jobs:
+            if job in closed:
+                raise ValueError(f'{job}: checkpoint is closed')
+
+    def close_checkpoint(self, jobs, reason):
+        from ..review import checkpoint_answer_file
+        if not jobs or not reason.strip():
+            raise ValueError('one or more checkpoint jobs and a written reason are required')
+        with self.ledger.transaction() as db:
+            records = self._records(db)
+            states = self._job_states(db, records)
+            opened = {key:q['id'] for q in questions.questions(self, db) if q['state'] == 'open' for key in q['jobs']}
+            reviews = {}
+            for job in dict.fromkeys(jobs):
+                if not self.jobs.get(job, {}).get('reviewer_checkpoint'):
+                    raise ValueError(f'{job}: not a planned reviewer checkpoint')
+                if job in records:
+                    raise ValueError(f'{job}: already has an attempt')
+                if states[job] in ('closed', 'skipped'):
+                    raise ValueError(f'{job}: already {states[job]}')
+                if job in opened:
+                    raise ValueError(f'{job}: named in open question {opened[job]}')
+                review = db.execute("""SELECT * FROM decisions WHERE actor='reviewer' AND question='Job checkpoint'
+                                       AND scope=? ORDER BY rowid DESC LIMIT 1""", (job,)).fetchone()
+                if not review:
+                    raise ValueError(f'{job}: no recorded job checkpoint review')
+                word = review['decision'].upper().replace('-', ' ')
+                if word not in ('DISAGREE', 'CANNOT TELL'):
+                    raise ValueError(f'{job}: latest job checkpoint answer is {word}')
+                reviews[job] = (review, word)
+
+            fingerprint = digest(self.ledger.verified(db, self.root/'plan/plan.json'))
+            decisions, affected = [], set()
+            for job, (review, word) in reviews.items():
+                detail = questions.branch(self, db, [job])
+                affected.update(detail['jobs'])
+                detail.update(review=review['id'], plan_sha256=fingerprint,
+                              answer_file=checkpoint_answer_file(self, db, review))
+                effect = f"closed by the lead after the reviewer's {word} at the checkpoint of {job}"
+                decisions.append(self.ledger.decision(db, 'lead', CHECKPOINT_CLOSE, [detail], 'close',
+                                                      reason.strip(), job, effect))
+            self._withdraw_closed_requests(db, affected)
+            return dict(decisions=decisions)
+
+    def _withdraw_closed_requests(self, db, affected):
+        for row in db.execute("SELECT * FROM requests WHERE state IN ('pending','launched') AND result IS NULL").fetchall():
+            targets = [row['target']]
+            if row['kind'] == 'review':
+                manifest = self.ledger.verified(db, self.root/row['target']/'manifest.json')
+                targets = json.loads(manifest)['jobs']
+            if stopped := affected.intersection(targets):
+                self.ledger.finish_request(db, row['id'], 'refused', dict(reason='Checkpoint closed: ' + ', '.join(sorted(stopped))))
+
     def review_checkpoint(self, job, reason):
         from ..review import answer_word
         answer = answer_word(reason)
         if not self.jobs[job].get('reviewer_checkpoint'):
             raise ValueError('planned reviewer checkpoint and reason required')
         with self.ledger.transaction() as db:
+            self.require_open_checkpoints(db, [job])
             prior = db.execute("SELECT 1 FROM decisions WHERE actor='reviewer' AND question='Job checkpoint' AND scope=?", (job,)).fetchone()
             if not prior and self._job_states(db)[job] != 'waiting for reviewer checkpoint':
                 raise ValueError('checkpoint is not due')

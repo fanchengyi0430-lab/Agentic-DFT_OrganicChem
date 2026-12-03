@@ -434,13 +434,19 @@ def project_table(ctrl, db):
             irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
     from ..controller.questions import questions
     from ..search import allowances, closures
-    _, unresolved = closures(ctrl,allowances(ctrl,db),questions(ctrl,db))
+    closed, unresolved = closures(ctrl, db, allowances(ctrl, db), questions(ctrl, db), describe_rungs=True)
     # A job the lead closed, and every job behind it, will not deliver its state.
-    gone = dependents(ctrl.jobs, [job for job, record in records.items() if record.get('closed')])
+    for job, record in records.items():
+        if record.get('closed'):
+            for key in dependents(ctrl.jobs, [job]):
+                closed.setdefault(key, f"the lead closed {job} after its {record['disposition']} verdict")
     closed_states = [key for key, row in states.items() if row.get('g') is None
-                     and (row.get('small_job') in gone or row.get('sp_job') in gone)]
+                     and (row.get('small_job') in closed or row.get('sp_job') in closed)]
     table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved,
                            closed_states)
+    for step in table['steps']:
+        if step['status'] == 'unresolved':
+            _connection_evidence(step, ctrl.jobs, records, states, closed)
     review = _table_review(db, review_digest(table))
     if review and review['matches']:
         table['review'] = 'energy table reviewed by a fresh reviewer: ' + review['decision'].upper().replace('-', ' ')
@@ -448,6 +454,43 @@ def project_table(ctrl, db):
     elif review:
         table['review'] = 'the energy table changed after its review'
     return table
+
+
+def _connection_evidence(step, jobs, records, states, closed):
+    """Read the geometry checks independently of single points and reference energies."""
+    if not step['planned_ts']:
+        return
+    saddles = {states[k].get('small_job') for group in terms(step['planned_ts']) for k in group
+               if k in states and states[k]['frequency_kind'] == 'ts'}
+    passed = {k for k in records if records[k].get('passed')}
+    if not saddles.intersection(passed):
+        return
+    step['ts_passed'] = True
+    ends = {}
+    for key in passed:
+        job = jobs[key]
+        if job['kind'] != 'min' or job['input']['type'] != 'irc_end' or job['parent'] not in passed:
+            continue
+        irc = jobs[job['parent']]
+        if irc['parent'] not in saddles or irc.get('step', step['id']) != step['id']:
+            continue
+        # The IRC gate records the same two passing direction attempts for either parent.
+        pair = frozenset(side['attempt'] for side in records[job['parent']]['measurements']['sides'])
+        ends.setdefault(pair, set()).add(job['input']['side'])
+    step['path_connected'] = any(sides == {'reactant', 'product'} for sides in ends.values())
+    if step['path_connected']:
+        reasons = {}
+        references = {k for side in ('reactant', 'product') for group in terms(step[side]) for k in group}
+        for key in step['missing_states']:
+            state = states[key]
+            cause = next((closed[j] for j in (state['small_job'], state['sp_job']) if j in closed), '')
+            if not cause and state.get('stability', {}).get('status') not in (None, 'PASS', 'not planned'):
+                cause = state['fill_from']
+            if not cause and key in references:
+                cause = 'reference state without a qualified energy'
+            if cause:
+                reasons[key] = cause
+        step['missing_energy_reasons'] = reasons
 
 
 def _reference_variant(expr, reference):

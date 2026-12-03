@@ -80,7 +80,7 @@ Develop in a new repository and external project directories. The same data excl
 
 The user owns the question and cap. The lead makes every scientific and operational decision between approval and report, including retries, branch closure and interpretation. Only the controller commits cluster actions or cost. Gates, controller, watcher and reporter apply written rules. Record each judgement once with evidence and conditions for reuse in later sessions. [R-03, R-08–R-12, R-22–R-24]
 
-The lead invokes a fresh sub-agent of its own tool to review the plan before the user sees it, the first eligible transition state (TS) of **each step** before its IRC, the project's first IRC, and the final energy table. An intrinsic reaction coordinate (IRC) follows a TS downhill towards its endpoints. Give the reviewer the question, drawings, factual plan or results, rules and linked evidence. Start without inherited chat history and mount only the packet and named evidence. Exclude the lead's reasoning and decision log. The reviewer returns `checkpoint_id, evidence_hashes, findings, disposition, reasons` with read-only access and no cluster authority. Materially changed evidence reopens review. Disagreement requires repair or an unresolved disposition. A rejected candidate cannot advance to IRC. [R-07, R-12, R-23–R-24]
+The lead invokes a fresh sub-agent of its own tool to review the plan before the user sees it, each job checkpoint the plan marks, and the final energy table. A plan can mark a transition state (TS) before its intrinsic reaction coordinate (IRC), an IRC before end optimisations, or an optimised end before its single point. The IRC follows a TS downhill towards its endpoints. Give the reviewer the question, drawings, factual plan or results, rules and linked evidence. Start without inherited chat history and mount only the packet and named evidence. Exclude the lead's reasoning and decision log. The reviewer returns `checkpoint_id, evidence_hashes, findings, disposition, reasons` with read-only access and no cluster authority. Materially changed evidence reopens review. If a job checkpoint draws DISAGREE or CANNOT TELL and a permitted attempt cannot address the objection, the lead closes its blocked jobs and assesses the affected steps without asking the user. A rejected candidate cannot advance to IRC. [R-07, R-12, R-23–R-24]
 
 Escalate only when projected spend exceeds the cap, when computing the proposed branch would replace or contradict a user-supplied species or change the approved mechanism, or when the cluster/login needs the user. The user approved access interruptions as the third escalation reason. Record the affected branches, evidence, cost and options including closure. Wait for explicit authorization there. Continue unaffected branches within their authority. A waiver of a failed scientific gate is never an escalation option. Disclose an in-scope proposed intermediate in the plan addendum and report without a new approval prompt. [R-06, R-08–R-11, R-25]
 
@@ -152,6 +152,7 @@ dft plan approve --file plan/plan.json --user-confirmation-file plan/approval.tx
 dft next --project .
 dft gate check --attempt ATTEMPT
 dft review packet --checkpoint CHECKPOINT
+dft review close --job JOB --reason-file FILE
 dft decide --file reviews/decision.json
 dft watch install --project .
 dft resume --project .

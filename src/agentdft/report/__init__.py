@@ -83,18 +83,22 @@ def write(controller, flags=(), *, db=None):
             return write_pathway(controller, db, history, entries, flags)
         asked = questions(controller,db)
         if controller.plan['steps'] and not flags:
-            from .pathway import step_history
+            from .pathway import lead_decisions, step_history
             from ..search import allowances, closures
             ladders = allowances(controller,db)
-            _, unresolved = closures(controller,ladders,asked)
-            decisions = list(db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid"))
+            _, unresolved = closures(controller, db, ladders, asked)
+            decisions = lead_decisions(db)
             lines = ['# Pathway report','',controller.plan['question'],'','This plan supplies no energy table.','']
             for step in controller.plan['steps']:
                 key = step['id']
                 lines.append('## Step ' + key)
                 step_history(lines,dict(step,status='unresolved'),ladders.get(key,[]),key in unresolved,decisions,set())
                 lines.append('')
-            lines.extend([*history,*reviewer_checkpoints(db),''])
+            lines.extend(history)
+            for d in decisions:
+                if 'checkpoint_note' in d:
+                    lines.extend([d['checkpoint_note'], '', *d['checkpoint_answer'], '', *decision_block(d)])
+            lines.extend([*reviewer_checkpoints(db),''])
             question_section(lines,asked)
             path = controller.root/'results/report.md'
             publish(path,'\n'.join(lines).encode())

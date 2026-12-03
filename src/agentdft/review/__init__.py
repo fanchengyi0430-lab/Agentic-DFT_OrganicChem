@@ -48,6 +48,7 @@ def _irc_partner(jobs, key):
 
 
 def _ancestors(ctrl, db, jobs):
+    ctrl.require_open_checkpoints(db, jobs)
     sources = set()
     for job in jobs:
         definition = ctrl.jobs.get(job, {})
@@ -284,6 +285,8 @@ def verify(ctrl, db, folder):
     path = _inside(folder/'manifest.json', ctrl.root)
     raw = ctrl.ledger.verified(db, path)
     manifest = json.loads(raw)
+    if manifest['checkpoint'] == 'job':
+        ctrl.require_open_checkpoints(db, manifest['jobs'])
     listed = {f['path']:f for f in manifest['files']}
     found = set()
     for item in folder.rglob('*'):
@@ -298,6 +301,27 @@ def verify(ctrl, db, folder):
     if found != listed.keys():
         raise ValueError('packet files missing')
     return folder, manifest, [path.relative_to(ctrl.root).as_posix(), digest(raw)]
+
+
+def checkpoint_answer_file(ctrl, db, review):
+    raw = review['reason'].encode('utf-8')
+    manifest = next((p for p in json.loads(review['evidence'])
+                     if isinstance(p, str) and p.startswith('reviews/packets/')), None)
+    if manifest:
+        packet = Path(manifest).parent
+        name = packet.name
+        for row in db.execute("SELECT id,result FROM requests WHERE kind='review' AND state='done' AND target=?",
+                              (packet.as_posix(),)):
+            if review['id'] in json.loads(row['result']).get('decisions', []):
+                name += f"-request-{row['id']}"
+                break
+        path = _inside(ctrl.root/'reviews/answers'/(name+'.md'), ctrl.root)
+        if path.is_file() and path.read_bytes() == raw:
+            return path.relative_to(ctrl.root).as_posix()
+    # Hand-recorded and older answers need a project-local copy of the ledger text.
+    path = _inside(ctrl.root/'reviews/answers'/f'checkpoint-{digest(raw)}.md', ctrl.root)
+    publish(path, raw)
+    return path.relative_to(ctrl.root).as_posix()
 
 
 def record(ctrl, folder, text, *, expected_packet=None, reviewer_program=None, request=None):

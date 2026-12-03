@@ -205,6 +205,8 @@ Questions
 
 44. **Which geometry of a path's last point starts the end optimisation?** For each point of a reaction path Gaussian computes an energy at one or more geometries and then prints a corrected structure, at which it computes no energy. The tool starts the end optimisation from the last computed geometry of the last completed point. In the second endo/exo run the two differed by 0.0002 Å in one coordinate, and a reviewer disagreed at that checkpoint. Is the computed geometry an acceptable start, or should the corrected structure be used? At the same checkpoint the lowest vibration of the optimised complex was 18.5 cm⁻¹ beside a largest residual of 10.1 cm⁻¹ (question 40). The reviewer's instructions now say that such a soft mode is stated and weighed with the energy table and does not by itself hold the single point at that geometry. Is that the right place for it? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
 
+45. **Closing a pathway after a checkpoint objection.** Should the unattended lead close the pathway on one reviewer’s objection when no permitted repair remains, without asking the user, given that the same end-minimum evidence drew AGREE in one run and DISAGREE in the next? [Endo/exo cluster record](releases/2026-12-01-after-release-1.md#competing-endo-and-exo-pathways)
+
 ## How your answers are recorded
 
 Send back this file with your answers written under the questions, or a separate note that uses the question numbers. Say whether you agree to be named in the repository.

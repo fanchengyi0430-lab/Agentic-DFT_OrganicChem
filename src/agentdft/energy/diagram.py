@@ -15,7 +15,8 @@ def review_digest(table):
         excluded.update(('budget', 'reviewed_at', 'lead_decisions', 'verdict_history'))
     payload = {k: v for k, v in table.items() if k not in excluded}
     if 'steps' in payload:
-        payload['steps'] = [{k:v for k,v in step.items() if k != 'energy_reference'} for step in payload['steps']]
+        annotations = {'energy_reference', 'ts_passed', 'path_connected', 'missing_energy_reasons'}
+        payload['steps'] = [{k:v for k,v in step.items() if k not in annotations} for step in payload['steps']]
     if 'paths' in payload:
         payload['paths'] = [dict(path, highest_span={k:v for k,v in path['highest_span'].items() if k != 'energy_reference'})
                             if path.get('highest_span') else path for path in payload['paths']]

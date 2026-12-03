@@ -54,6 +54,8 @@ def launch_reviews(ctrl, launched):
         token = uuid4().hex
         try:
             with ctrl.ledger.transaction() as db:
+                if not db.execute("SELECT 1 FROM requests WHERE id=? AND state='pending'", (row['id'],)).fetchone():
+                    continue
                 _, _, evidence = verify(ctrl, db, ctrl.root/row['target'])
                 if evidence[-1] != row['fingerprint']:
                     raise ValueError('review packet differs from requested fingerprint')
@@ -67,8 +69,9 @@ def launch_reviews(ctrl, launched):
             launched.append(row['id'])
         except (OSError, ValueError, KeyError) as exc:
             with ctrl.ledger.transaction() as db:
-                state = 'refused' if isinstance(exc, ReviewerUnavailable) else 'failed'
-                ctrl.ledger.finish_request(db, row['id'], state, dict(reason=str(exc)))
+                if db.execute("SELECT 1 FROM requests WHERE id=? AND state IN ('pending','launched')", (row['id'],)).fetchone():
+                    state = 'refused' if isinstance(exc, ReviewerUnavailable) else 'failed'
+                    ctrl.ledger.finish_request(db, row['id'], state, dict(reason=str(exc)))
 
 
 def run_review(project, key):

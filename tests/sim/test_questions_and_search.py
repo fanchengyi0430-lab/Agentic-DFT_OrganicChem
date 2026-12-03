@@ -19,8 +19,8 @@ from tests.sim.test_pathway import PathwayCase
 
 
 class QuestionsAndSearch(PathwayCase):
-    def project(self, *, cap=10, rungs=None, energy=True):
-        plan, logs = self.pathway_inputs()
+    def project(self, *, cap=10, rungs=None, energy=True, checkpoints=()):
+        plan, logs = self.pathway_inputs(checkpoints=checkpoints)
         plan['steps'] = plan['steps'][:1]
         plan['energy']['paths'] = plan['energy']['paths'][:1]
         if not energy:
@@ -362,10 +362,13 @@ class QuestionsAndSearch(PathwayCase):
         self.assertIn('| 1. frozen-distance guess | 2 of 3 | 0.08 of 10 | left | Use the guess that passed. |',self.report())
 
     def test_success_skips_later_rung(self):
-        c = self.project(cap=20,rungs=[('guided guess',2,14400),('alternative',1,7200)])
+        c = self.project(cap=20,rungs=[('guided guess',2,14400),('alternative',1,7200)],checkpoints=('s',))
+        c.review_checkpoint('first', 'AGREE')
         self.finish('first')
         self.assertEqual([r['state'] for r in c.job_status()['rungs']['primary']],['succeeded','not needed'])
         self.assertEqual(c.job_status()['jobs']['s'],'skipped')
+        with self.assertRaisesRegex(ValueError, 'already skipped'):
+            c.close_checkpoint(['s'], 'The first rung succeeded.')
 
     def test_search_report_before_energy_jobs_are_planned(self):
         self.project(cap=20,rungs=[('guided guess',2,14400)],energy=False)

@@ -1,17 +1,23 @@
 """Rehearse a connected bridging path and a chloride-end search that loses its placement once the held guess is released."""
 import json
+import os
 import sys
 from math import dist
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from agentdft.agent import invoke_reviewer
+from agentdft.agent.config import configure
 from agentdft.codes.gaussian16.inputs import route_for, xyz_rows
 from agentdft.codes.gaussian16.parser import Z_BY_SYMBOL
 from agentdft.controller import Controller
+from agentdft.controller.questions import show
 from agentdft.energy.pathway import csv_rows
 from agentdft.io import DATA, read_json
 from agentdft.project import initialize
+from agentdft.watch import tick
+from agentdft.watch.requests import run_review
 from tests.support import ProjectCase
 from tests.unit.test_general_gates import NORMAL, TABLE, archive
 
@@ -59,16 +65,16 @@ def at_distance(rows, index, target):
     rows[index] = [rows[index][0], *(f'{a + scale*(b-a):.10f}' for a,b in zip(origin,atom))]
 
 
-def replay_logs(plan, protocol, folder, product_stops=0):
+def replay_logs(plan, protocol, folder, product_stops=0, *, both_placements=False):
     def geometry(name):
         return xyz_rows((EXAMPLE/(name+'.xyz')).read_bytes())
     geometries = {k:geometry(k) for k in [*ATOMS, 'nme4', 'mebr', 'mecl', 'nme4cl', 'nme4br']}
-    bridge = geometries['ts_bridge'] = geometry('ts_guess_bridge')
-    for side, chloride, bromide in [('r', 3.49, 1.96), ('p', 1.78, 3.50)]:
-        rows = geometries['cplx_'+side+'_bridge'] = bridge.copy()
-        at_distance(rows, 1, chloride)
-        at_distance(rows, 2, bromide)
-    geometries['ts_cl_end'] = geometry('ts_guess_cl_end')
+    for placement in ('bridge', 'cl_end'):
+        saddle = geometries['ts_'+placement] = geometry('ts_guess_'+placement)
+        for side, chloride, bromide in [('r', 3.49, 1.96), ('p', 1.78, 3.50)]:
+            rows = geometries[f'cplx_{side}_{placement}'] = saddle.copy()
+            at_distance(rows, 1, chloride)
+            at_distance(rows, 2, bromide)
     # The guess holds the cation. In the released search it leaves its placement:
     # translate it there, preserving both reacting bonds.
     misplaced = geometry('ts_guess_cl_end')
@@ -77,16 +83,16 @@ def replay_logs(plan, protocol, folder, product_stops=0):
     species = {s['id']:s for s in plan['species']}
     for key, job in plan['jobs'].items():
         sid = job['species']
-        if 'cl_end' in key and key not in ('guess_cl_end', 'ts_cl_end'):
+        if not both_placements and 'cl_end' in key and key not in ('guess_cl_end', 'ts_cl_end'):
             continue
         kind = job['kind']
-        rows = misplaced if key == 'ts_cl_end' else geometries[sid]
+        rows = misplaced if key == 'ts_cl_end' and not both_placements else geometries[sid]
         charge = species[sid]['charge']
         header = route_for(job,protocol,plan)+'\n-----\n'+f'Charge = {charge} Multiplicity = 1\n'
         if sid in ATOMS:
             energy = ATOMS[sid]
         else:
-            energy, h, g, frequency = MOLECULES['ts_bridge' if sid == 'ts_cl_end' else sid]
+            energy, h, g, frequency = MOLECULES[sid.replace('cl_end', 'bridge')]
         frame = orientation(rows)
         calc = frame + f'SCF Done: E(RM062X) = {energy} A.U.\n'
         record = archive(rows, energy).replace('0,1\\', f'{charge},1\\')
@@ -94,7 +100,7 @@ def replay_logs(plan, protocol, folder, product_stops=0):
             log = header + calc + record + NORMAL
         elif kind == 'irc':
             side = 'r' if job['input']['direction']=='Forward' else 'p'
-            log = (header + calc + orientation(geometries['cplx_'+side+'_bridge'])
+            log = (header + calc + orientation(geometries['cplx_'+side+'_'+sid.removeprefix('ts_')])
                    + f'SCF Done: E(RM062X) = {energy-.01} A.U.\nThis type of calculation cannot be archived.\n' + NORMAL)
         else:
             frozen = ''
@@ -133,6 +139,143 @@ class IonPairReport(ProjectCase):
 
     def test_lead_closes_product_end_after_both_restarts(self):
         self.rehearse(product_stops=3)
+
+    def watcher_review(self, packet):
+        request = self.lead('review','run','--packet',packet)['request']
+        # Run the claimed worker synchronously so the test needs no polling.
+        with patch('agentdft.agent.detached') as launch:
+            cycle = tick(self.ctrl)
+        self.assertEqual(cycle['review_launches'], [request])
+        if cycle['advanced']:
+            self.ctrl.transport.advance(18)
+            for job in cycle['advanced']:
+                self.assertEqual(self.ctrl.poll(job['attempt'])['verdict'], 'PASS')
+        token = launch.call_args.args[-1]['AGENTDFT_REVIEW_CLAIM']
+        with patch.dict(os.environ, AGENTDFT_REVIEW_CLAIM=token):
+            return run_review(self.root, request)
+
+    def test_watcher_finishes_after_lead_closes_an_end_checkpoint(self):
+        plan = read_json(EXAMPLE/'plan.json')
+        protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        replay_logs(plan, protocol, self.root.parent, both_placements=True)
+        initialize(self.root, EXAMPLE/'rehearsal-site.toml', plan_path=EXAMPLE/'plan.json', replay_dir=self.root.parent)
+        self.ctrl = Controller(self.root)
+        blocked = 'cplx_r_cl_end_irc_sp'
+        objection = "DISAGREE. The lowest vibration is comparable to the residual."
+        reviewer = self.root.parent/'reviewer.json'
+        script = (f"from pathlib import Path; print({objection!r} if Path.cwd().name.startswith('job-') "
+                  "else 'AGREE. The bridging barrier uses the verified states.')")
+        reviewer.write_text(json.dumps([sys.executable, '-B', '-c', script, '{prompt}']))
+        configure('reviewer', reviewer)
+        reason = self.root.parent/'reason.txt'
+        # Keep both placements in this simulation. Numbers on the chloride-end
+        # path reuse the bridging energies solely to exercise the table.
+        while True:
+            jobs = self.ctrl.job_status()['jobs']
+            due = [k for k,state in jobs.items() if state == 'waiting for reviewer checkpoint']
+            ready = [k for k,state in jobs.items() if state == 'ready']
+            if not due and not ready:
+                break
+            for key in due:
+                if key == blocked:
+                    packet = Path(self.command('review','packet','--job',key)['packet'])
+                    answer_file = Path(self.watcher_review(packet)['answer_file'])
+                    reason.write_text('No permitted retry applies to the passed minimum.')
+                    self.lead('review','close','--job',key,'--reason-file',reason)
+                    status = self.command('status')
+                    self.assertIn('step substitution_cl_end is unresolved: record an assessment with dft job assess',
+                                  status['unresolved'])
+                    reason.write_text('LEAN: CONTINUE\nCheck the entropy of the soft mode in an attended session.')
+                    self.lead('job','assess','--step','substitution_cl_end','--reason-file',reason)
+                else:
+                    self.ctrl.review_checkpoint(key, 'AGREE. The parent qualifies.')
+            for key in ready:
+                self.finish(key)
+        status = self.ctrl.job_status()
+        self.assertEqual(status['jobs'].pop(blocked), 'closed')
+        self.assertEqual(set(status['jobs'].values()), {'passed'})
+        self.assertNotIn('questions', status)
+        self.assertNotIn(blocked, status['attempts'])
+        self.assertEqual(self.command('next')['ready'], [])
+        self.assertFalse([r for r in status['requests'] if r['state'] in ('pending','launched')])
+        effect = f"closed by the lead after the reviewer's DISAGREE at the checkpoint of {blocked}"
+        self.assertEqual(status['closed'][blocked], effect)
+        packet = Path(self.command('review','packet','--table')['packet'])
+        self.assertEqual(self.watcher_review(packet)['answer'], 'AGREE')
+        result = tick(self.ctrl)
+        self.assertIn('finished', result['notice'])
+        self.assertEqual(result['advanced'], [])
+        self.assertEqual(result['review_launches'], [])
+        self.assertNotIn('questions', self.ctrl.job_status())
+        table = read_json(self.root/'results/energy-table.json')
+        steps = {s['id']:s for s in table['steps']}
+        self.assertAlmostEqual(steps['substitution_bridge']['barrier'], 25.53, places=2)
+        self.assertTrue(steps['substitution_cl_end']['path_connected'])
+        self.assertIsNone(steps['substitution_cl_end']['barrier'])
+        comparison, = table['competitions']
+        self.assertEqual(comparison['status'], 'unresolved')
+        self.assertTrue(all(b['difference'] is None for b in comparison['branches']))
+        rows = {r['name']:r for r in csv_rows((self.root/'results/differences.csv').read_bytes())}
+        for name in ('chloride_end_minus_bridging_barrier', 'chloride_end_barrier_from_ion_pair'):
+            self.assertEqual(rows[name]['status'], 'unresolved')
+            self.assertNotEqual(rows[name]['delta_g'], '')
+        self.assertEqual(rows['chloride_end_reactant_complex_vs_ion_pair']['status'], 'unresolved')
+        report = (self.root/'results/report.md').read_text(encoding='utf8')
+        for document in (report, (packet/'REVIEW.md').read_text(encoding='utf8')):
+            self.assertIn('The transition state, both directions of its reaction path and both end minima passed their checks.', document)
+            self.assertIn('reactant complex of the chloride-end path, IRC end lacks a qualified energy', document)
+            self.assertIn(effect, document)
+            self.assertNotIn('not connected', document)
+        step_section = report.split('- substitution_cl_end (',1)[1].split('## Ordered paths')[0]
+        self.assertIn('Check the entropy of the soft mode', step_section)
+        self.assertIn('> ' + objection, step_section)
+        for section in (step_section, report.split('## Lead decision history')[1]):
+            self.assertIn(effect, section)
+            self.assertIn(answer_file.relative_to(self.root).as_posix(), section)
+        self.command('report','--plain-decisions')
+        plain = (self.root/'results/decisions.md').read_text(encoding='utf8')
+        self.assertIn(effect, plain)
+        self.assertIn(objection, plain)
+        self.assertIn(answer_file.relative_to(self.root).as_posix(), plain)
+
+    def test_connected_path_with_missing_reference_energy(self):
+        plan = read_json(EXAMPLE/'plan.json')
+        protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        replay_logs(plan, protocol, self.root.parent)
+        initialize(self.root, EXAMPLE/'rehearsal-site.toml', plan_path=EXAMPLE/'plan.json', replay_dir=self.root.parent)
+        self.ctrl = Controller(self.root)
+        # Leave one reference single point outstanding. Use the connected bridge
+        # and the unstarted chloride-end path to check mixed competition wording.
+        reference = 'nme4cl_sp'
+        while True:
+            jobs = self.ctrl.job_status()['jobs']
+            available = [k for k,v in jobs.items() if 'cl_end' not in k and k != reference
+                         and v in ('ready', 'waiting for reviewer checkpoint')]
+            if not available:
+                break
+            for job in available:
+                if jobs[job] == 'waiting for reviewer checkpoint':
+                    self.ctrl.review_checkpoint(job, 'AGREE')
+                self.finish(job)
+        def brief():
+            packet = Path(self.command('review','packet','--table')['packet'])
+            return (packet/'REVIEW.md').read_text(encoding='utf8')
+        name = 'tetramethylammonium chloride lacks a qualified energy'
+        self.assertIn(name + ' (reference state without a qualified energy)', brief())
+        reason, choice = self.root.parent/'reason.txt', self.root.parent/'choice.txt'
+        reason.write_text('One reference single point remains.')
+        choice.write_text('Compute the reference\n1 core-hour')
+        number = self.command('escalation','open','--kind','chemistry','--job',reference,
+                              '--found-file',reason,'--choice-file',choice)['question']
+        reason.write_text(show(self.ctrl, number).splitlines()[-1])
+        self.command('escalation','answer','--id',number,'--user-confirmation-file',reason)
+        self.command('report')
+        for document in (brief(), (self.root/'results/report.md').read_text(encoding='utf8')):
+            self.assertIn(f"{name} (closed by the user's answer to question {number})", document)
+            self.assertIn('The transition state, both directions of its reaction path and both end minima passed their checks.', document)
+            self.assertIn('chloride-end is not connected.', document)
+            self.assertNotIn('bridging is not connected', document)
+            self.assertNotIn('the step is not connected', document)
 
     def rehearse(self, product_stops):
         plan = read_json(EXAMPLE/'plan.json')

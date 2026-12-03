@@ -4,10 +4,24 @@ import json
 import re
 from pathlib import PurePosixPath
 from ..energy.diagram import review_digest
+from ..search import CHECKPOINT_CLOSE
 
 
 def wording(ref, group, code):
     return ref[group].get(code, f'(no plain wording on file for {code})')
+
+
+def checkpoint_note(db, decision):
+    detail, = json.loads(decision['evidence'])
+    return (f"The job was {decision['successor_condition']}. "
+            f"The reviewer's answer is in `{detail['answer_file']}`.")
+
+
+def checkpoint_answer(db, decision):
+    """The reviewer's whole answer as a block quote: it can hold several paragraphs, a list or a code block."""
+    detail, = json.loads(decision['evidence'])
+    answer = db.execute('SELECT reason FROM decisions WHERE id=?', (detail['review'],)).fetchone()[0]
+    return ['> ' + line if line.strip() else '>' for line in answer.strip().splitlines()]
 
 
 def checkpoint(ctrl, d):
@@ -196,6 +210,8 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
             # A hand-recorded answer dates the review, not a separate request.
             words = [] if d['id'] in requested else [wording(ref,'checkpoints',ck)]
             add(when,'the reviewer agent',[*words,wording(ref,'decisions',kind)],record,d['reason'])
+        elif d['question'] == CHECKPOINT_CLOSE:
+            add(when, 'the lead agent', [checkpoint_note(db, d)], record, d['reason'])
         elif d['question']=='Leave search rung':
             add(when,'the lead agent',[f"The lead agent left rung {evidence[0]} of step {scope}."],record,d['reason'])
         elif d['question'] in ('Question for the user','Update cap question','Answer question'):

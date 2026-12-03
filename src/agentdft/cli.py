@@ -119,6 +119,10 @@ def parser():
     select.add_argument('--point', type=int, required=True)
     select.add_argument('--reason-file', type=Path, required=True)
     reviews = commands.add_parser('review').add_subparsers(dest='action', required=True)
+    close = action(reviews, 'close')
+    close.description = "Close jobs as the lead after a reviewer's checkpoint objection."
+    close.add_argument('--job', action='append', required=True, help='blocked checkpoint job (repeat for more jobs)')
+    close.add_argument('--reason-file', required=True, type=Path, help='written reason the objection cannot be repaired')
     packet = action(reviews, 'packet').add_mutually_exclusive_group(required=True)
     packet.add_argument('--plan', action='store_true')
     packet.add_argument('--table', action='store_true')
@@ -271,7 +275,7 @@ def dispatch(a):
                 from .energy.pathway import project_table
                 from .search import allowances, closures
                 from .controller.questions import questions
-                _, unresolved = closures(ctrl,allowances(ctrl,db),questions(ctrl,db))
+                _, unresolved = closures(ctrl, db, allowances(ctrl, db), questions(ctrl, db))
                 if a.step in unresolved:
                     if reason.splitlines()[0] not in ('LEAN: CONTINUE','LEAN: STOP'):
                         raise ValueError('the first line must be exactly LEAN: CONTINUE or LEAN: STOP')
@@ -295,6 +299,8 @@ def dispatch(a):
         return approve(ctrl, a.user_confirmation_file, a.cap_core_hours)
     if a.command == 'review':
         from .review import answer_text, build_packet, record
+        if a.action == 'close':
+            return ctrl.close_checkpoint(a.job, a.reason_file.read_text(encoding='utf-8-sig'))
         if a.action == 'packet':
             return build_packet(ctrl, 'plan' if a.plan else 'table' if a.table else 'job', a.job or [])
         if a.action == 'record':

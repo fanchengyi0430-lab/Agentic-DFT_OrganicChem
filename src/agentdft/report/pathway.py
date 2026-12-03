@@ -2,12 +2,13 @@
 import json
 import re
 from decimal import Decimal
-from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line, terms
+from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line
 from ..graph import dependents
 from ..io import publish
 from ..ledger import LEAD_ANSWER, REVIEW_PROGRAM
 from ..controller.questions import hours, questions
-from ..search import allowances, closures
+from ..search import CHECKPOINT_CLOSE, allowances, closures
+from .decisions import checkpoint_answer, checkpoint_note
 from . import bind_report, decision_block, question_section
 
 
@@ -95,7 +96,18 @@ def report_steps(ctrl, db, table):
             for s in steps]
 
 
+# What the checks found. A reviewer may still have objected to one of these structures, so this is not called connected.
+PATH_CHECKED = 'The transition state, both directions of its reaction path and both end minima passed their checks.'
+
+
 def unresolved_reason(step, states):
+    if step.get('path_connected'):
+        sentences = ['barrier unresolved. ' + PATH_CHECKED]
+        reasons = step['missing_energy_reasons']
+        for key in step['missing_states']:
+            cause = f" ({reasons[key]})" if key in reasons else ''
+            sentences.append(f"{expression_name(states, key)} lacks a qualified energy{cause}.")
+        return ' '.join(sentences)
     missing = ', '.join(expression_name(states, key) for key in step['missing_states'])
     yet = '' if step.get('closed') else ' yet'
     return 'barrier unresolved.' + (f" No qualified energy{yet} for: {missing}." if missing else '')
@@ -142,6 +154,19 @@ def competition_lines(table, states):
         prefix = f"{'Counterion placement' if placement else 'Competition'} {c['name']}: "
         missing = c['unresolved']
         if missing:
+            connected = {s['id'] for s in table['steps'] if s.get('path_connected')}
+            if any(b['step'] in connected for b in c['branches'] if b['label'] in missing):
+                reasons = []
+                for branch in c['branches']:
+                    if branch['label'] not in missing:
+                        continue
+                    step = next(s for s in table['steps'] if s['id'] == branch['step'])
+                    if branch['step'] in connected:
+                        reasons.append(f"{branch['label']} — {unresolved_reason(step, states)}")
+                    else:
+                        reasons.append(f"{branch['label']} is not connected.")
+                yield prefix + "no difference is given. " + ' '.join(reasons)
+                continue
             names = ', '.join(missing[:-1]) + ' and ' + missing[-1] if len(missing) > 1 else missing[0]
             text = prefix + f"no difference is given, because {names} {'are' if len(missing) > 1 else 'is'} not connected."
             yield text + (" The lead's note under that step says how its search ended." if placement else '')
@@ -198,6 +223,15 @@ def _cell(s):
     return str(s).replace('|', '\\|').replace('\n', ' ')
 
 
+def lead_decisions(db):
+    decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
+    for decision in decisions:
+        if decision['question'] == CHECKPOINT_CLOSE:
+            decision['checkpoint_note'] = checkpoint_note(db, decision)
+            decision['checkpoint_answer'] = checkpoint_answer(db, decision)
+    return decisions
+
+
 def step_history(lines, step, ladder, unresolved, decisions, displayed, *, states=None):
     labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     if ladder:
@@ -210,17 +244,17 @@ def step_history(lines, step, ladder, unresolved, decisions, displayed, *, state
                          f"{hours(r['core_seconds'])} | {r['state']} | {reason} |")
     else:
         lines.extend(['','Search allowances were not tracked for this step.'])
-    planned_ts = step.get('planned_ts')
-    if (unresolved and states and planned_ts and
-            any(states[key]['status'] == 'verified' and states[key].get('frequency_kind') == 'ts'
-                for group in terms(planned_ts) for key in group if key in states)):
-        paragraph = 'The transition state is verified.'
-        missing = [f'“{expression_name(states, key)}”' for key in step['missing_states']]
-        if missing:
-            paragraph += ' The state table lacks a qualified energy for ' + ' and '.join(missing) + '.'
-        lines.extend(['', paragraph + ' No barrier is reported because the step is not connected.'])
-    elif unresolved:
-        lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
+    if unresolved and not step.get('path_connected'):
+        if states is None:
+            lines.extend(['', 'This step is unresolved. No barrier is reported.'])
+        elif step.get('ts_passed'):
+            paragraph = 'The transition state is verified.'
+            missing = [f'“{expression_name(states, key)}”' for key in step['missing_states']]
+            if missing:
+                paragraph += ' The state table lacks a qualified energy for ' + ' and '.join(missing) + '.'
+            lines.extend(['', paragraph + ' No barrier is reported because the step is not connected.'])
+        else:
+            lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
     if unresolved:
         assessments = [d for d in decisions if d['scope']==step['id'] and d['question']=='Assess closed step']
         if assessments:
@@ -233,6 +267,10 @@ def step_history(lines, step, ladder, unresolved, decisions, displayed, *, state
         else:
             lines.append('No assessment has been recorded yet.')
     for decision in decisions:
+        if decision['question'] == CHECKPOINT_CLOSE:
+            detail, = json.loads(decision['evidence'])
+            if step['id'] in detail['steps']:
+                lines.extend(['', decision['checkpoint_note'], '', *decision['checkpoint_answer']])
         if decision['scope'] == step['id'] and decision['question'] in labels:
             label = labels[decision['question']]
             if label == 'Lead assessment' and (step['status']=='verified' or unresolved):
@@ -262,7 +300,7 @@ def spin_summary(states):
 
 def write_pathway(ctrl, db, history, entries, flags=()):
     table = project_table(ctrl, db)
-    decisions = [dict(row) for row in db.execute("SELECT * FROM decisions WHERE actor='lead' ORDER BY rowid")]
+    decisions = lead_decisions(db)
     table.update(verdict_history=entries, lead_decisions=decisions)
     decisions = _group_handoffs(decisions)
     conventions, budget = table['conventions'], table['budget']
@@ -330,7 +368,7 @@ def write_pathway(ctrl, db, history, entries, flags=()):
         lines.extend([line,''])
     displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     ladders, asked = allowances(ctrl,db), questions(ctrl,db)
-    _, unresolved = closures(ctrl,ladders,asked)
+    _, unresolved = closures(ctrl, db, ladders, asked)
     for step in report_steps(ctrl, db, table):
         lines.extend([step_line(step,states), *step_notes[step['id']]])
         step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed,states=states)
@@ -379,6 +417,9 @@ def write_pathway(ctrl, db, history, entries, flags=()):
         if 'events' in d:
             events = ', '.join(map(str, sorted(d['events'])))
             lines.extend([f"- {when} — {d['actor']}, {d['question']} (events {events}).", *decision_block(d)])
+            continue
+        if d['question'] == CHECKPOINT_CLOSE:
+            lines.append(f"- {when} — {d['checkpoint_note']} [Lead’s reason](#decision-{d['id']})")
             continue
         first = re.split(r'(?<=[.!?])\s+|\n\s*\n', d['reason'], maxsplit=1)[0]
         lines.append(f"- {when} — {d['actor']}, {d['decision']} ({d['scope']}). "

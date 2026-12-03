@@ -78,6 +78,77 @@ class PathwayCase(ProjectCase):
         return plan
 
 
+class CheckpointClosureTests(PathwayCase):
+    def test_latest_answer_controls_atomic_unattended_close(self):
+        self.open_pathway(checkpoints=('s','asp'))
+        self.finish('a')
+        reason = self.root.parent/'reason.txt'
+        args = ('review','close','--job','s','--job','asp','--reason-file',reason)
+        reason.write_text('No permitted repair addresses the objection.')
+        with self.assertRaisesRegex(ValueError, 's: no recorded'):
+            self.lead(*args)
+        with self.assertRaisesRegex(ValueError, 'not a planned reviewer checkpoint'):
+            self.ctrl.close_checkpoint(['a'], 'Stop here.')
+        self.ctrl.review_checkpoint('s', 'CANNOT TELL. The supplied evidence is insufficient.')
+        self.ctrl.review_checkpoint('asp', 'DISAGREE. Check the soft mode.')
+        self.ctrl.review_checkpoint('asp', 'AGREE. Updated evidence qualifies.')
+        with self.assertRaisesRegex(ValueError, 'asp: latest job checkpoint answer is AGREE'):
+            self.lead(*args)
+        self.assertNotIn('closed', self.ctrl.job_status())
+        packet = build_packet(self.ctrl, 'job', ['asp'])['packet']
+        # These requests were queued before the lead acted.
+        self.lead('cluster','submit','--job','asp')
+        self.lead('review','run','--packet',packet)
+        review = self.ctrl.review_checkpoint('asp', 'DISAGREE. The objection stands.')
+        with self.assertRaisesRegex(ValueError, '--reason-file'):
+            self.lead('review','close','--job','asp')
+        reason.write_text('  ')
+        with self.assertRaisesRegex(ValueError, 'written reason'):
+            self.lead(*args)
+        reason.write_text('No permitted repair addresses the objection.')
+        decisions = self.lead(*args)['decisions']
+        self.assertEqual(len(decisions), 2)
+        with self.ctrl.ledger.reading() as db:
+            row = db.execute('SELECT * FROM decisions WHERE id=?', (decisions[1],)).fetchone()
+        detail, = json.loads(row['evidence'])
+        self.assertEqual((row['actor'],row['decision'],row['scope']), ('lead','close','asp'))
+        self.assertEqual(detail['review'], review['decision'])
+        self.assertEqual(detail['plan_sha256'], digest((self.root/'plan/plan.json').read_bytes()))
+        status = self.ctrl.job_status()
+        self.assertEqual(status['closed']['s'], "closed by the lead after the reviewer's CANNOT TELL at the checkpoint of s")
+        self.assertEqual(status['closed']['s'], status['closed']['ssp'])
+        self.assertTrue(all(status['jobs'][k] == 'closed' for k in ('s','ssp','asp')))
+        self.assertTrue(all(r['state'] == 'refused' for r in status['requests']))
+        self.assertIn('step primary is unresolved: record an assessment with dft job assess', status['unresolved'])
+        with self.assertRaisesRegex(ValueError, 'already closed'):
+            self.lead(*args)
+        with self.assertRaisesRegex(ValueError, 'checkpoint is closed'):
+            self.lead('review','run','--packet',packet)
+        with self.assertRaisesRegex(ValueError, 'checkpoint is closed'):
+            build_packet(self.ctrl, 'job', ['asp'])
+        with self.assertRaisesRegex(ValueError, 'checkpoint is closed'):
+            record(self.ctrl, packet, 'AGREE')
+        with self.assertRaisesRegex(ValueError, 'checkpoint is closed'):
+            self.ctrl.review_checkpoint('asp','AGREE')
+
+    def test_open_question_and_existing_attempt_refuse_closure(self):
+        self.open_pathway(checkpoints=('asp','ssp'))
+        self.finish('a')
+        self.finish('s')
+        self.ctrl.review_checkpoint('ssp', 'AGREE')
+        self.finish('ssp')
+        self.ctrl.review_checkpoint('ssp', 'CANNOT TELL')
+        with self.assertRaisesRegex(ValueError, 'already has an attempt'):
+            self.ctrl.close_checkpoint(['ssp'], 'Stop here.')
+        self.ctrl.review_checkpoint('asp', 'DISAGREE')
+        reason, choice = self.root.parent/'reason.txt', self.root.parent/'choice.txt'
+        reason.write_text('The user has a choice.')
+        choice.write_text('Use the other branch\n0 additional core-hours')
+        self.lead('escalation','open','--kind','chemistry','--job','asp','--found-file',reason,'--choice-file',choice)
+        with self.assertRaisesRegex(ValueError, 'named in open question'):
+            self.lead('review','close','--job','asp','--reason-file',reason)
+
+
 class PathwayTests(PathwayCase):
     def cycling_minimum(self, *, cycle_again=False):
         plan, logs = self.pathway_inputs()

@@ -56,7 +56,10 @@ def constraint(job, ladders, cost):
         return 'rung allowance used'
 
 
-def closures(ctrl, ladders, questions):
+CHECKPOINT_CLOSE = 'Close job checkpoint'
+
+
+def closures(ctrl, db, ladders, questions, *, describe_rungs=False):
     closed, unresolved = {}, set()
     for q in questions:
         if q.get('closed'):
@@ -65,8 +68,14 @@ def closures(ctrl, ladders, questions):
     for step, ladder in ladders.items():
         if ladder[-1]['state'] == 'left':
             roots = [k for k,j in ctrl.jobs.items() if j.get('step') == step and j['kind'] in ('ts','irc')]
-            closed.update(dict.fromkeys(dependents(ctrl.jobs, roots), ladder[-1]['reason']))
+            reason = (f'the lead left the last search rung of {step}' if describe_rungs else ladder[-1]['reason'])
+            closed.update(dict.fromkeys(dependents(ctrl.jobs, roots), reason))
             unresolved.add(step)
+    for row in db.execute("""SELECT evidence,successor_condition FROM decisions
+                             WHERE actor='lead' AND question=? AND decision='close' ORDER BY rowid""", (CHECKPOINT_CLOSE,)):
+        detail, = json.loads(row['evidence'])
+        closed.update(dict.fromkeys(detail['jobs'], row['successor_condition']))
+        unresolved.update(detail['steps'])
     return closed, unresolved
 
 
@@ -80,7 +89,7 @@ def advance(ctrl, step, number, because, reason):
         if not 1 <= number <= len(ladder) or any(r['state'] not in ('left','completed') for r in ladder[:number-1]):
             raise ValueError('only the current planned rung can be left')
         rung = ladder[number-1]
-        closed, unresolved = closures(ctrl, ladders, questions(ctrl, db))
+        closed, unresolved = closures(ctrl, db, ladders, questions(ctrl, db))
         if rung['state'] != 'open' or step in unresolved:
             raise ValueError('this search rung is no longer open')
         records = ctrl._records(db)
