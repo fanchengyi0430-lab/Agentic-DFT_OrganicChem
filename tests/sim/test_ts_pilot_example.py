@@ -372,7 +372,7 @@ class PilotRehearsal(ProjectCase):
             self.assertNotIn('|', ' '.join(labels))
         self.assertFalse(any((results/n).exists() for n in ('si','structures','decisions.md')))
         original = {p.name:p.read_bytes() for p in results.iterdir() if p.is_file()}
-        pins = {'report.md':'b9d3755e8fbf9afea0af3f0377602aea5765b549267733461b141ca91fafc996',
+        pins = {'report.md':'cb75ea9b0993993b482b695d794656e803e9471415b9786f30379905f2bc471d',
                 'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
                 'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
         for name in pins.keys() & original.keys():

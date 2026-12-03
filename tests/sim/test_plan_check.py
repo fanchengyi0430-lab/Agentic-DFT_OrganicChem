@@ -2,6 +2,8 @@ import contextlib
 import io
 import json
 import shutil
+import stat
+from pathlib import Path
 
 from agentdft import cli
 from agentdft.io import DATA, EXAMPLE, SIM_SITE, digest, read_json
@@ -34,6 +36,31 @@ class PlanCheck(ProjectCase):
                 expected = ['guess','ts','irc_f','irc_r','ave_irc_min','pent_irc_min'] if path.parent.name=='ts-pilot' else []
                 self.assertEqual(result['warnings'],[k+': no resource ceiling above the planned request, so this job cannot be repeated with more time or memory.' for k in expected])
                 initialize(folder/'project',site,plan_path=plan)
+
+    def test_gaussian_sources_are_pinned_evidence(self):
+        folder = self.root.parent
+        path = folder/'plan.json'
+        sources = {'earlier.gjf': b'Input evidence\r\n', 'earlier.log': b'Output evidence\r\n'}
+        plan = dict(read_json(EXAMPLE/'plan.json'), pilot='offline', structure_sources=list(sources))
+        path.write_text(json.dumps(plan))
+        shutil.copyfile(EXAMPLE/'ethylene.xyz', folder/'ethylene.xyz')
+        for name, data in sources.items():
+            (folder/name).write_bytes(data)
+        self.assertTrue(self.check(path)['ok'])
+        initialize(self.root, plan_path=path)
+        packet = Path(self.command('review','packet','--plan')['packet'])
+        files = {f['path']:f for f in read_json(packet/'manifest.json')['files']}
+        for name, data in sources.items():
+            target = 'plan/sources/'+name
+            self.assertEqual(files[target], dict(path=target, size=len(data), sha256=digest(data)))
+            self.assertEqual((packet/target).read_bytes(), data)
+            self.assertFalse((packet/target).stat().st_mode & stat.S_IWUSR)
+        with (folder/'earlier.log').open('ab') as stream:
+            stream.truncate(64 * 1024 * 1024 + 1)
+        errors = self.check(path, rc=2)['errors']
+        self.assertIn('structure source exceeds 64 MiB: earlier.log.', [e['message'] for e in errors])
+        path.write_text(json.dumps(dict(plan, structure_sources=['earlier.chk'])))
+        self.assertIn('invalid structure source path.', [e['message'] for e in self.check(path, rc=2)['errors']])
 
     def test_errors_are_collected_and_init_agrees(self):
         folder = self.root.parent

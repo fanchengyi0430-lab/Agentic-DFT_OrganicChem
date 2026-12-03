@@ -58,7 +58,7 @@ class PlanExecutionTests(ProjectCase):
             (folder/'linked').symlink_to(self.root.parent, target_is_directory=True)
         plan = self.plan()
         for names, error in [(['absent.xyz'], 'missing'), (['drawing.mol']*2, 'repeated'),
-                             (['one/two/three/a.md'], 'invalid'), (['a.log'], 'invalid'), (['../outside.json'], 'invalid'),
+                             (['one/two/three/a.md'], 'invalid'), (['a.chk'], 'invalid'), (['../outside.json'], 'invalid'),
                              (['linked/outside.json'], 'inside the plan folder'), (['directory.json'], 'regular file'),
                              ([1], 'invalid'), ('drawing.mol', 'must be a list'), (['a.md']*65, 'at most 64')]:
             with self.subTest(names=names):

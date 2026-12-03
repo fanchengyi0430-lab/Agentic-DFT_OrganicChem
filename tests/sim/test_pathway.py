@@ -654,22 +654,27 @@ class PathwayTests(PathwayCase):
     def test_report_groups_handoffs_without_changing_the_decisions(self):
         self.open_pathway()
         with self.ctrl.ledger.transaction() as db:
-            for event, second, text in [(5,'00.100','Checked both.'),(7,'00.200','Separate note.'),
-                                        (9,'00.900','Checked both.'),(12,'01.000','Checked both.')]:
-                key = self.ctrl.ledger.decision(db,'lead','Accept event handoff',[event,'request-1'],'acknowledge',
-                                                text,'request-1','resume from this handoff')
+            # A single delivery can be acknowledged across a one-second timestamp boundary.
+            db.executemany("INSERT INTO events(id,state,acknowledged,token) VALUES(?,'done',1,'batch')",
+                           [(i,) for i in (5, 8, 9, 10)])
+            for event, second, text, job in [(5,'00.100','Checked the jobs.','a'), (7,'00.200','Separate note.','s'),
+                                             (8,'00.300','Checked the jobs.','asp'), (9,'00.400','Checked the jobs.','b'),
+                                             (10,'01.000','Checked the jobs.','bsp'), (12,'01.000','Checked the jobs.','s')]:
+                key = self.ctrl.ledger.decision(db,'lead','Accept event handoff',[event,job],'acknowledge',
+                                                text,job,'resume from this handoff')
                 db.execute('UPDATE decisions SET recorded_at=? WHERE id=?',('2026-01-01 00:00:'+second,key))
         self.command('report')
         report = (self.root/'results/report.md').read_text(encoding='utf8')
         self.assertEqual(report.count('Accept event handoff'),3)
-        self.assertEqual(report.count('Checked both.'),2)
+        self.assertEqual(report.count('Checked the jobs.'),2)
         self.assertEqual(report.count('Separate note.'),1)
-        for events in ('5, 9','7','12'):
+        self.assertIn('(events 5, 8, 9, 10) — a, asp, b, bsp.',report)
+        for events in ('7','12'):
             self.assertIn(f'events {events}',report)
         decisions = read_json(self.root/'results/energy-table.json')['lead_decisions']
-        self.assertEqual([json.loads(d['evidence'])[0] for d in decisions],[5,7,9,12])
+        self.assertEqual([json.loads(d['evidence'])[0] for d in decisions],[5,7,8,9,10,12])
         with self.ctrl.ledger.transaction() as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Accept event handoff'").fetchone()[0],4)
+            self.assertEqual(db.execute("SELECT count(*) FROM decisions WHERE question='Accept event handoff'").fetchone()[0],6)
 
     def test_sums_alternatives_and_largest_preceding_rise(self):
         from agentdft.codes.gaussian16.parser import H2K

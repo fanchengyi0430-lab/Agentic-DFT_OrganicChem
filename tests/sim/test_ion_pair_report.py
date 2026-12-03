@@ -131,6 +131,43 @@ def replay_logs(plan, protocol, folder, product_stops=0, *, both_placements=Fals
 
 
 class IonPairReport(ProjectCase):
+    def test_rung_preview_fits_a_cell(self):
+        from agentdft.report.pathway import _preview
+        self.assertEqual(_preview('The lead wrote “stop.” More detail follows.'), 'The lead wrote “stop.”')
+        self.assertEqual(_preview('A'*160+' and more.\n\nNext paragraph.'), 'A'*159+'…')
+        self.assertEqual(_preview('The search\nstopped. More detail follows.'), 'The search stopped.')
+
+    def test_one_closing_reason_for_the_job_both_rungs_and_assessment(self):
+        plan = read_json(EXAMPLE/'plan.json')
+        protocol = read_json(DATA/'references/protocols'/(plan['protocol_id']+'.json'))
+        replay_logs(plan, protocol, self.root.parent)
+        initialize(self.root, EXAMPLE/'rehearsal-site.toml', plan_path=EXAMPLE/'plan.json', replay_dir=self.root.parent)
+        self.ctrl = Controller(self.root)
+        failed = self.finish('guess_cl_end', ['job_fails'])
+        body = 'The held guess stopped. Neither rung offers a further search. Close this placement.'
+        raw = 'LEAN: STOP\n' + body
+        reason = self.root.parent/'reason.txt'
+        reason.write_text(raw)
+        self.command('decide','--attempt',failed['attempt'],'--verdict','constrained',
+                     '--kind','close','--reason-file',reason)
+        for number in (1, 2):
+            self.command('search','advance','--step','substitution_cl_end','--rung',number,
+                         '--because','no-reason-to-continue','--reason-file',reason)
+        self.command('job','assess','--step','substitution_cl_end','--reason-file',reason)
+        self.command('report','--plain-decisions')
+        results = self.root/'results'
+        report = (results/'report.md').read_text(encoding='utf8')
+        self.assertNotIn('LEAN: STOP', report)
+        self.assertEqual(report.count("The lead agent's assessment: further search does not look worthwhile."), 1)
+        self.assertEqual(report.count(body), 1)
+        history = report.split('## Lead decision history')[1]
+        for item in ('guess_cl_end', 'substitution_cl_end, rung 1', 'substitution_cl_end, rung 2', body):
+            self.assertIn(item, history)
+        cells = [line.split(' | ')[-1] for line in report.splitlines() if ' | left | ' in line]
+        self.assertEqual(cells, ['The held guess stopped. (full reason under Lead decision history) |']*2)
+        self.assertEqual([d['reason'] for d in read_json(results/'energy-table.json')['lead_decisions']], [raw]*4)
+        self.assertIn('> LEAN: STOP\n> '+body, (results/'decisions.md').read_text(encoding='utf8'))
+
     def test_bridge_connects_and_chloride_end_closes(self):
         self.rehearse(product_stops=0)
 
@@ -229,6 +266,7 @@ class IonPairReport(ProjectCase):
         step_section = report.split('- substitution_cl_end (',1)[1].split('## Ordered paths')[0]
         self.assertIn('Check the entropy of the soft mode', step_section)
         self.assertIn('> ' + objection, step_section)
+        self.assertEqual(report.count(objection), 1)
         for section in (step_section, report.split('## Lead decision history')[1]):
             self.assertIn(effect, section)
             self.assertIn(answer_file.relative_to(self.root).as_posix(), section)
@@ -263,14 +301,17 @@ class IonPairReport(ProjectCase):
         name = 'tetramethylammonium chloride lacks a qualified energy'
         self.assertIn(name + ' (reference state without a qualified energy)', brief())
         reason, choice = self.root.parent/'reason.txt', self.root.parent/'choice.txt'
-        reason.write_text('One reference single point remains.')
+        reason.write_text('LEAN: STOP\nOne reference single point remains.')
         choice.write_text('Compute the reference\n1 core-hour')
         number = self.command('escalation','open','--kind','chemistry','--job',reference,
                               '--found-file',reason,'--choice-file',choice)['question']
         reason.write_text(show(self.ctrl, number).splitlines()[-1])
         self.command('escalation','answer','--id',number,'--user-confirmation-file',reason)
         self.command('report')
-        for document in (brief(), (self.root/'results/report.md').read_text(encoding='utf8')):
+        report = (self.root/'results/report.md').read_text(encoding='utf8')
+        self.assertEqual(report.count('One reference single point remains.'), 1)
+        self.assertNotIn('LEAN: STOP', report)
+        for document in (brief(), report):
             self.assertIn(f"{name} (closed by the user's answer to question {number})", document)
             self.assertIn('The transition state, both directions of its reaction path and both end minima passed their checks.', document)
             self.assertIn('chloride-end is not connected.', document)
@@ -386,7 +427,7 @@ class IonPairReport(ProjectCase):
         self.assertIn('barrier unresolved.', chloride)
         self.assertNotIn('ΔG‡', chloride)
         self.assertIn('No transition state was established for this step, so no barrier is reported.', chloride.splitlines())
-        self.assertIn('The released search lost the chloride-end placement. Close this search.', chloride.splitlines())
+        self.assertIn('The released search lost the chloride-end placement. Close this search.', chloride)
         self.assertIn('Counterion placement cation_position: no difference is given, because chloride-end is not connected. '
                       "The lead's note under that step says how its search ended.", chloride.splitlines())
 

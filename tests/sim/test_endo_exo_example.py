@@ -206,7 +206,7 @@ class MadeUpCompetitionTable(EndoExoProject):
         with (EXAMPLE/'states.csv').open(encoding='utf8',newline='') as f:
             for row in csv.DictReader(f):
                 k,sp = row['state'],self.species[row['species']]
-                level = {'ts_endo':10.004,'ts_exo':10.004+gap}.get(k,0.0)
+                level = {'ts_endo':10.004,'ts_exo':10.004+gap,'cplx_endo_irc':2.43,'cplx_exo_irc':3.02}.get(k,0.0)
                 states[k] = dict(id=k,name=row['name'],atoms=sp['atoms'],charge=0,small_job=row['small_job'],
                                  origin=sp['origin'],status='verified',warnings=[],
                                  frequency_kind='ts' if k.startswith('ts_') else 'min',
@@ -291,7 +291,7 @@ class MadeUpCompetitionTable(EndoExoProject):
         self.assertAlmostEqual(table['competitions'][0]['branches'][1]['difference'],1.996)
 
     @unittest.skipUnless(importlib.util.find_spec('matplotlib'),'requires the diagram extra')
-    def test_diagram_labels_both_saddles_and_distinguishes_lines(self):
+    def test_diagram_labels_both_saddles_and_their_irc_offsets(self):
         path = self.root.parent/'made-up.svg'
         with patch.dict(os.environ,MPLCONFIGDIR=str(self.root.parent/'fonts')):
             render(self.table(),path,from_project=True)
@@ -299,10 +299,14 @@ class MadeUpCompetitionTable(EndoExoProject):
         ns = {'svg':'http://www.w3.org/2000/svg'}
         labels = [node.text for node in tree.findall('.//svg:text',ns)]
         self.assertIn('endo TS 2.00 kcal/mol below exo TS',' '.join(labels))
+        self.assertIn('Zero is cyclopentadiene + maleic anhydride.', labels)
         styles = []
-        for k in PATHS:
-            self.assertEqual(labels.count(k),2)  # Panel title and saddle label.
+        for panel, k, gap in zip(('axes_1','axes_2'), PATHS, ('2.43', '3.02')):
+            self.assertEqual(labels.count(k),1)
+            self.assertIn(k+' TS', labels)
+            axis = tree.find(f".//*[@id='{panel}']")
+            self.assertIn(f'The IRC end lies {gap} kcal/mol above it.', list(axis.itertext()))
             group = next(n for n in tree.iter() if n.get('id','').startswith('connection-'+k+'-'))
             style = group.find('svg:path',ns).get('style')
             styles.append(next(s for s in style.split(';') if 'stroke-dasharray' in s))
-        self.assertNotEqual(*styles)
+        self.assertEqual(*styles)

@@ -383,9 +383,34 @@ with patch('agentdft.controller.named',side_effect=PermissionError), patch('agen
         self.assertGreater(path.stat().st_size,400000)
         self.assertEqual(lines[0],previous.strip())
         normal,error,busy = map(json.loads,lines[-3:])
-        self.assertEqual(normal,dict(time=normal['time'],busy=False,observations=0,submissions=0,review_launches=0,wake='none'))
+        self.assertEqual(normal,dict(time=normal['time'],started=normal['started'],seconds=normal['seconds'],
+                                     busy=False,observations=0,submissions=0,review_launches=0,wake='none'))
+        starts = [json.loads(line) for line in (c.root/'watch/tick-starts.log').read_bytes().splitlines()]
+        self.assertEqual([line['started'] for line in (normal,error,busy)], [s['time'] for s in starts])
+        self.assertGreaterEqual(normal['seconds'], 0)
+        self.assertEqual(normal['seconds'], round(normal['seconds'], 2))
         self.assertIn('max-running',error['error'])
         self.assertTrue(busy['busy'])
+
+    def test_start_precedes_lock_and_contention_has_no_completion(self):
+        c = self.start()
+        folder = c.root/'watch'
+        path = folder/'tick-starts.log'
+        def check_start(root, **kwargs):
+            if kwargs.get('filename') == '.tick.lock':
+                start = json.loads(path.read_bytes())
+                self.assertEqual((start['event'], start['pid']), ('started', os.getpid()))
+            return writer(root, **kwargs)
+        with writer(folder, filename='.tick.lock'), patch('agentdft.watch.writer', side_effect=check_start):
+            self.assertTrue(tick(c)['busy'])
+        start, held = map(json.loads, path.read_bytes().splitlines())
+        self.assertEqual(held, dict(start, event='lock held'))
+        self.assertFalse((folder/'tick.log').exists())
+        # If the diagnostic cannot be opened, the tick still runs.
+        path.unlink()
+        path.mkdir()
+        self.assertFalse(tick(c)['busy'])
+        self.assertEqual(len((folder/'tick.log').read_bytes().splitlines()), 1)
 
     def test_windowless_tick_starts_both_detached_programs(self):
         c = self.start()

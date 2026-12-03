@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+from datetime import datetime
 from io import StringIO
 import json
 import os
@@ -12,6 +13,7 @@ from unittest.mock import patch
 from agentdft import cli
 from agentdft.agent.config import CHECK_PROMPT
 from agentdft.io import read_json
+from agentdft.watch.lead import process_state
 from tests.support import ProjectCase
 
 
@@ -88,12 +90,17 @@ class AgentSettings(ProjectCase):
             result = self.command('watch','tick','--wake','--lease-seconds',5)
             self.assertEqual(result['wake'],'launched')
             receipt = read_json((c.root/result['packet']).with_suffix('.launch.json'))
+            self.addCleanup(self.wait_for_exit, receipt)
             log = c.root/receipt['log']
-            for _ in range(100):
-                prompt = log.read_text(encoding='utf-8')
-                if 'acknowledgement is how' in prompt:
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                raw = log.read_bytes() if log.exists() else b''
+                if b'acknowledgement is how' in raw:
+                    prompt = raw.decode('utf-8')
                     break
                 time.sleep(0.05)
+            else:
+                self.fail('The launched lead did not write the wake prompt within 60 seconds.')
             if reviewer:
                 dft = next(s.removeprefix('Run the command as: ') for s in prompt.splitlines() if s.startswith('Run the command as: '))
                 expected = (f'A reviewer program is configured on this computer. Request it with `{dft} review run '
@@ -111,3 +118,11 @@ class AgentSettings(ProjectCase):
         self.assertEqual(args,[sys.executable,'dft','watch','tick','--project',str(c.root),'--wake'])
         for command in ('tick','definitions'):
             self.assertIn('not allowed',self.call('watch',command,'--wake','--wake-argv','file',ok=False)['error'])
+
+    def wait_for_exit(self, receipt):
+        deadline = time.monotonic() + 60
+        launched = datetime.fromisoformat(receipt['time'])
+        while process_state(receipt['pid'], launched) not in ('ended', 'another process'):
+            if time.monotonic() >= deadline:
+                self.fail('The launched lead did not exit within 60 seconds.')
+            time.sleep(0.05)

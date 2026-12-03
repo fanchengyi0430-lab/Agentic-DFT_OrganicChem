@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from uuid import uuid4
 
 from ..controller import Controller, SchedulerStatusError, TERMINAL, WATCHER_ONLY
@@ -138,10 +139,23 @@ def acknowledge(ctrl, ids, token, handoff):
     return {'acknowledged': ids}
 
 
-def _log(root, result):
+def _log_start(root, started, event):
+    folder = root/'watch'
+    try:
+        if not folder.is_dir() and (root/'ledger.sqlite').is_file():
+            folder.mkdir(exist_ok=True)
+        with writer(folder, wait=True, filename='.starts.lock'):
+            with (folder/'tick-starts.log').open('ab') as stream:
+                stream.write((json.dumps(dict(time=started, pid=os.getpid(), event=event))+'\n').encode())
+    except OSError:
+        pass  # A missing start record must not prevent collection or submission.
+
+
+def _log(root, result, started, seconds):
     folder = root/'watch'
     folder.mkdir(exist_ok=True)
-    line = dict(time=datetime.now(timezone.utc).isoformat(), busy=result['busy'], observations=len(result['observations']),
+    line = dict(time=datetime.now(timezone.utc).isoformat(), started=started, seconds=round(seconds, 2),
+                busy=result['busy'], observations=len(result['observations']),
                 submissions=len(result['advanced']), review_launches=len(result['review_launches']), wake=result.get('wake', 'none'))
     error = result.get('error') or next((o['escalation'] for o in result['observations'] if 'escalation' in o), None)
     observed = next((o for o in reversed(result['observations']) if 'error' not in o and not o.get('escalation') and
@@ -193,7 +207,12 @@ def local_resume(ctrl):
 def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3600, max_running=None, wake_file=None,
          lead_probe=process_state):
     root = ctrl.root if isinstance(ctrl, Controller) else Path(ctrl).resolve()
+    start_clock = time.monotonic()
+    started = datetime.now(timezone.utc).isoformat()
+    if not inbox:
+        _log_start(root, started, 'started')
     result = dict(busy=False, observations=[], events=[], advanced=[], review_launches=[])
+    lock_held = False
     try:
         if not isinstance(ctrl, Controller):
             ctrl = Controller(root)
@@ -203,6 +222,9 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
             raise ValueError(WATCHER_ONLY)
         with writer(root/'watch', filename='.tick.lock') as acquired:
             if not acquired:
+                lock_held = True
+                if not inbox:
+                    _log_start(root, started, 'lock held')
                 result['busy'] = True
                 return result
             if wake_file:
@@ -213,8 +235,8 @@ def tick(ctrl, wake=None, *, configured_lead=False, inbox=False, lease_seconds=3
         result['error'] = str(exc)
         raise
     finally:
-        if not inbox and (root/'ledger.sqlite').is_file():
-            _log(root, result)
+        if not inbox and not lock_held and (root/'ledger.sqlite').is_file():
+            _log(root, result, started, time.monotonic() - start_clock)
 
 
 def _tick(ctrl, result, wake, configured_lead, inbox, lease_seconds, max_running, lead_probe):

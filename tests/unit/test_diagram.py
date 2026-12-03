@@ -61,6 +61,27 @@ class DiagramTests(unittest.TestCase):
         self.assertIn('s1   ΔG Reactant → Product = −2.0', labels)
         self.assertIn('s1   ΔG‡ Reactant → Saddle = 9.5', labels)
 
+    def test_missing_irc_energy_in_one_panel_or_the_only_path(self):
+        t = self.table
+        chosen = dict(id='a', name='Reactant')
+        ref = dict(chosen=chosen, expression='a + partner', irc_end=None, gap_kcal=None)
+        known = dict(ref, irc_end=dict(id='complex'), gap_kcal=-2.43)
+        # With only one qualified end the assembled table can carry its gap at the zero.
+        t['zero_reference'] = known
+        for step, side in zip(t['steps'], (known,ref)):
+            step['energy_reference'] = dict(reactant=side)
+        tree = self.svg()
+        labels = lambda group: list(group.itertext())
+        self.assertIn('Zero is Reactant.', labels(tree.getroot()))
+        self.assertIn('The IRC end lies 2.43 kcal/mol below it.', labels(tree.find(".//*[@id='axes_1']")))
+        self.assertIn('The IRC end has no qualified energy.', labels(tree.find(".//*[@id='axes_2']")))
+        t['zero_reference'] = ref
+        t['paths'] = t['paths'][:1]
+        t['steps'] = t['steps'][:1]
+        t['steps'][0]['energy_reference']['reactant'] = ref
+        t['review']['table_sha256'] = review_digest(t)
+        self.assertIn('Zero is Reactant. The IRC end has no qualified energy.', labels(self.svg().getroot()))
+
     def test_all_unresolved_has_no_numeric_axis(self):
         t = self.table
         t['states'] = [dict(s, status='unresolved', delta_g=None) for s in t['states'] if s['id'] != 'ts']

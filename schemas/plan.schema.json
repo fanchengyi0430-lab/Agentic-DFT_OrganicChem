@@ -105,13 +105,13 @@
       }
     },
     "structure_sources": {
-      "description": "Files beside the plan that record the supplied structures and their preparation.",
+      "description": "Structure evidence beside the plan, up to 64 MiB per file. Gaussian inputs and logs are evidence for review only.",
       "type": "array",
       "maxItems": 64,
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\\.(cdxml|json|md|mol|svg|xyz|xyz\\.json)$"
+        "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\\.(cdxml|gjf|json|log|md|mol|svg|xyz|xyz\\.json)$"
       }
     },
     "steps": {

@@ -12,7 +12,7 @@ from .decisions import checkpoint_answer, checkpoint_note
 from . import bind_report, decision_block, question_section
 
 
-def reviewer_checkpoints(db):
+def reviewer_checkpoints(db, objections=None):
     groups = {}
     for row in db.execute("""SELECT *, json_extract(evidence,'$[#-1]') AS source FROM decisions WHERE actor='reviewer'
                              AND question IN ('Job checkpoint', 'Energy table', 'Plan') ORDER BY rowid"""):
@@ -28,22 +28,34 @@ def reviewer_checkpoints(db):
             if source == LEAD_ANSWER or (isinstance(source, str) and source.startswith(REVIEW_PROGRAM + ' (')):
                 target += ', ' + source
             targets.append(f'{target} ({when})')
-        lines.extend(['- ' + ', '.join(targets), *decision_block(reviews[0])])
+        lines.append('- ' + ', '.join(targets))
+        quoted = next((r['id'] for r in reviews if objections and r['id'] in objections.values()), None)
+        if quoted:
+            lines.append(f"  [Full answer under the step](#decision-{quoted})")
+        else:
+            lines.extend(decision_block(reviews[0]))
     return lines
 
 
-def _group_handoffs(decisions):
+def _group_handoffs(decisions, db):
     rows, groups = [], {}
+    claims = dict(db.execute('SELECT id,token FROM events WHERE acknowledged=1 AND token IS NOT NULL'))
+    # A redelivered event can have several handoffs. Its current claim identifies only the last one.
+    latest = {json.loads(d['evidence'])[0]:d['id'] for d in decisions if d['question'] == 'Accept event handoff'}
     for d in decisions:
         if d['question'] != 'Accept event handoff':
             rows.append(d)
             continue
         second = d['recorded_at'][:19] if d['recorded_at'] else d['id']
-        key = (d['actor'], d['question'], d['reason'], second)
+        event = json.loads(d['evidence'])[0]
+        batch = claims.get(event, second) if latest[event] == d['id'] else second
+        key = (d['reason'], batch)
         if key not in groups:
-            groups[key] = []
-            rows.append(dict(d, events=groups[key]))
-        groups[key].append(json.loads(d['evidence'])[0])
+            groups[key] = dict(d, events=[], scopes=[])
+            rows.append(groups[key])
+        groups[key]['events'].append(event)
+        if d['scope'] not in groups[key]['scopes']:
+            groups[key]['scopes'].append(d['scope'])
     return rows
 
 
@@ -232,16 +244,87 @@ def lead_decisions(db):
     return decisions
 
 
-def step_history(lines, step, ladder, unresolved, decisions, displayed, *, states=None):
+def _reason(text):
+    return '\n'.join(line for line in text.splitlines() if line.strip() not in ('LEAN: STOP', 'LEAN: CONTINUE')).strip()
+
+
+def _preview(reason):
+    sentence = re.match(r""".*?(?:[.!?]["'”’)]*(?=\s|$)|\n\s*\n|$)""", reason, re.S)
+    first = ' '.join(sentence[0].split())
+    if len(first) > 160:
+        return first[:159].rstrip() + '…'
+    return first if first != ' '.join(reason.split()) else ''
+
+
+class LeadHistory:
+    """Choose one place in the report for each reason. The ledger rows stay intact."""
+    def __init__(self, db):
+        self.records = lead_decisions(db)
+        self.rows = _group_handoffs(self.records, db)
+        groups = {}
+        for row in self.rows:
+            reason = _reason(row['reason'])
+            # Handoffs already identify the batch of events acknowledged together.
+            key = (reason, row['id'] if 'events' in row else None)
+            groups.setdefault(key, []).append(row)
+        self.groups = groups.values()
+        self.shared = {d['id']:group[0]['id'] for group in self.groups if len(group)>1 for d in group}
+        self.shown = set()
+        self.objections = {}
+
+    def block(self, decision):
+        key = decision['id']
+        if key in self.shared:
+            return [f"  [Full reason under Lead decision history](#decision-{self.shared[key]})"]
+        self.shown.add(key)
+        return decision_block(dict(decision, reason=_reason(decision['reason'])))
+
+    def history(self, entries):
+        jobs = {e['attempt']:e['job'] for e in entries}
+        lines = ['', '## Lead decision history', '']
+        for group in self.groups:
+            for d in group:
+                when = d['recorded_at'] + ' UTC' if d['recorded_at'] else 'time unrecorded'
+                scope = d['scope']
+                if 'events' in d:
+                    events = ', '.join(map(str, sorted(d['events'])))
+                    targets = ', '.join(jobs.get(scope, scope) for scope in d['scopes'])
+                    label = f"{d['actor']}, {d['question']} (events {events}) — {targets}"
+                elif 'checkpoint_note' in d:
+                    label = d['checkpoint_note'].rstrip('.')
+                else:
+                    if d['question'] == 'Leave search rung':
+                        scope += f", rung {json.loads(d['evidence'])[0]}"
+                    if scope in jobs:
+                        scope = f"{jobs[scope]}, {scope}"
+                    label = f"{d['actor']}, {d['decision']} ({scope})"
+                lines.append(f"- {when} — {label}.")
+            first = group[0]
+            reason = _reason(first['reason'])
+            if first['id'] in self.shown:
+                preview = _preview(reason)
+                link = f"[Full reason](#decision-{first['id']})"
+                lines[-1] += ' ' + (preview + ' ' if preview else '') + link
+            else:
+                lines.extend(decision_block(dict(first, reason=reason)))
+        return lines
+
+
+def step_history(lines, step, ladder, unresolved, lead, *, states=None):
     labels = {'Assess unresolved step': 'Lead assessment', 'Lead note on resolved step': 'Lead note'}
     if ladder:
         lines.extend(['','| Rung | Attempts used of allowed | Core-hours used of allowed | Outcome | Reason |',
                       '|---|---:|---:|---|---|'])
         for n,r in enumerate(ladder,1):
-            reason = _cell(r['reason'])
+            reason = ''
+            if r['reason']:
+                whole = ' '.join(_reason(r['reason']).split())
+                summary = _preview(_reason(r['reason']))
+                # A reason of one short sentence is its own summary and needs no pointer.
+                reason = whole if not summary else summary + ' (full reason under Lead decision history)'
             used = hours(r['spent'] + r['reserved'])
             lines.append(f"| {n}. {_cell(r['name'])} | {r['attempts']} of {r['attempt_limit']} | {used} of "
-                         f"{hours(r['core_seconds'])} | {r['state']} | {reason} |")
+                         f"{hours(r['core_seconds'])} | {r['state']} | {_cell(reason)} |")
     else:
         lines.extend(['','Search allowances were not tracked for this step.'])
     if unresolved and not step.get('path_connected'):
@@ -256,28 +339,33 @@ def step_history(lines, step, ladder, unresolved, decisions, displayed, *, state
         else:
             lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
     if unresolved:
-        assessments = [d for d in decisions if d['scope']==step['id'] and d['question']=='Assess closed step']
+        assessments = [d for d in lead.rows if d['scope']==step['id'] and d['question']=='Assess closed step']
         if assessments:
             d = assessments[-1]
-            first, _, body = d['reason'].partition('\n')
-            finding = 'looks worthwhile' if first == 'LEAN: CONTINUE' else 'does not look worthwhile'
-            lines.extend([f"The lead agent's assessment: further search {finding}.",
-                          '',body, f'<a id="decision-{d["id"]}"></a>'])
-            displayed.add(d['id'])
+            first = (d['reason'].strip().splitlines() or [''])[0].strip()
+            if first in ('LEAN: CONTINUE', 'LEAN: STOP'):
+                finding = 'looks worthwhile' if first == 'LEAN: CONTINUE' else 'does not look worthwhile'
+                lines.append(f"The lead agent's assessment: further search {finding}.")
+            lines.extend(['', *lead.block(d)])
         else:
             lines.append('No assessment has been recorded yet.')
-    for decision in decisions:
+    for decision in lead.rows:
         if decision['question'] == CHECKPOINT_CLOSE:
             detail, = json.loads(decision['evidence'])
             if step['id'] in detail['steps']:
-                lines.extend(['', decision['checkpoint_note'], '', *decision['checkpoint_answer']])
+                lines.extend(['', decision['checkpoint_note'], ''])
+                answer = tuple(decision['checkpoint_answer'])
+                if answer in lead.objections:
+                    lines.append(f"[Full reviewer answer](#decision-{lead.objections[answer]})")
+                else:
+                    lead.objections[answer] = detail['review']
+                    lines.extend([f'<a id="decision-{detail["review"]}"></a>', '', *answer])
         if decision['scope'] == step['id'] and decision['question'] in labels:
             label = labels[decision['question']]
             if label == 'Lead assessment' and (step['status']=='verified' or unresolved):
                 label = ('Lead note (recorded while the search was still going)' if unresolved else
                          'Lead note (recorded before the step was connected)')
-            lines.extend(['', '  ' + label, *decision_block(decision)])
-            displayed.add(decision['id'])
+            lines.extend(['', '  ' + label, *lead.block(decision)])
 
 
 def spin_summary(states):
@@ -298,11 +386,9 @@ def spin_summary(states):
         yield f"The unpaired electron sits on the planned atom in {sum(r['passed'] for r in located)} of {len(located)} minima."
 
 
-def write_pathway(ctrl, db, history, entries, flags=()):
+def write_pathway(ctrl, db, history, entries, lead, flags=()):
     table = project_table(ctrl, db)
-    decisions = lead_decisions(db)
-    table.update(verdict_history=entries, lead_decisions=decisions)
-    decisions = _group_handoffs(decisions)
+    table.update(verdict_history=entries, lead_decisions=lead.records)
     conventions, budget = table['conventions'], table['budget']
     states = {s['id']:s for s in table['states']}
     step_notes, other_notes = imaginary_notes(table['steps'], states)
@@ -366,12 +452,11 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     lines.append('')
     for line in pairing_lines(table,states):
         lines.extend([line,''])
-    displayed = {e['lead_decision']['id'] for e in entries if 'lead_decision' in e}
     ladders, asked = allowances(ctrl,db), questions(ctrl,db)
     _, unresolved = closures(ctrl, db, ladders, asked)
     for step in report_steps(ctrl, db, table):
         lines.extend([step_line(step,states), *step_notes[step['id']]])
-        step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,decisions,displayed,states=states)
+        step_history(lines,step,ladders.get(step['id'],[]),step['id'] in unresolved,lead,states=states)
     for line in competition_lines(table, states):
         lines.extend(['', line])
     lines += ['', '## Ordered paths', '']
@@ -407,28 +492,13 @@ def write_pathway(ctrl, db, history, entries, flags=()):
     if any('|' in expr for expr in states) or any('|' in d[k] for d in table['differences'] for k in ('from', 'to')):
         lines.append('A state written “lowest of N” is the alternative with the lowest harmonic free energy among N qualified alternatives, and it stays unresolved until all N are qualified.')
     lines += ['', f"Core-hours used {budget['spent']/3600:.3f} of {budget['cap']/3600:g}.", '', *history]
-    for d in decisions:
-        if d['id'] not in displayed and 'events' not in d:
-            lines.extend(['', f"- {d['question']} — {d['scope']}", *decision_block(d)])
-    lines.extend(reviewer_checkpoints(db))
-    lines.extend(['', '## Lead decision history', ''])
-    for d in decisions:
-        when = d['recorded_at'] + ' UTC' if d['recorded_at'] else 'time unrecorded'
-        if 'events' in d:
-            events = ', '.join(map(str, sorted(d['events'])))
-            lines.extend([f"- {when} — {d['actor']}, {d['question']} (events {events}).", *decision_block(d)])
-            continue
-        if d['question'] == CHECKPOINT_CLOSE:
-            lines.append(f"- {when} — {d['checkpoint_note']} [Lead’s reason](#decision-{d['id']})")
-            continue
-        first = re.split(r'(?<=[.!?])\s+|\n\s*\n', d['reason'], maxsplit=1)[0]
-        lines.append(f"- {when} — {d['actor']}, {d['decision']} ({d['scope']}). "
-                     f"{' '.join(first.split())} [Full reason](#decision-{d['id']})")
+    question_section(lines, asked, lead)
+    lines.extend(reviewer_checkpoints(db, lead.objections))
+    lines.extend(lead.history(entries))
     from .extras import build, publish_extras
     extras = build(ctrl,db,table,flags,entries)
     publish_table(ctrl, db, table)
     dest = ctrl.root/'results/report.md'
-    question_section(lines,asked)
     publish(dest, ('\n'.join(lines)+'\n').encode())
     ctrl.ledger.artifact(db, dest, 'publication', archive=True)
     bind_report(ctrl,table)

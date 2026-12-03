@@ -1,4 +1,5 @@
 import contextlib
+from datetime import datetime, timedelta, timezone
 import io
 import json
 import plistlib
@@ -132,3 +133,19 @@ class WatchCommands(ProjectCase):
             tick(self.ctrl)
             assemble.assert_called_once()
         self.os_call.assert_not_called()
+
+    def test_start_statistics_cover_only_the_last_day(self):
+        attr = dict(registered=False)
+        interval = 'longest_start_interval_seconds_24h'
+        held = 'starts_lock_held_24h'
+        fresh = status(self.ctrl, attr)
+        self.assertNotIn(interval, fresh)
+        self.assertNotIn(held, fresh)
+        now = datetime.now(timezone.utc)
+        path = self.root/'watch/tick-starts.log'
+        records = [(90000, 'started'), (90000, 'lock held'), (300, 'started'),
+                   (161, 'started'), (161, 'lock held'), (101, 'started')]
+        path.write_text(''.join(json.dumps(dict(time=(now-timedelta(seconds=age)).isoformat(),
+                                                pid=1,event=event))+'\n' for age,event in records))
+        result = self.command('watch','status')
+        self.assertEqual((result[interval], result[held]), (139, 1))

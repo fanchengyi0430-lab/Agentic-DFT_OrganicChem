@@ -1,5 +1,5 @@
 """Read tick history and publish reviewed results during an idle lead lease."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import sys
 
@@ -149,6 +149,32 @@ def history(root):
     return last,observed
 
 
+def start_history(root):
+    path = root/'watch/tick-starts.log'
+    if not path.is_file():
+        return {}
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=1)
+    starts = []
+    held = 0
+    with path.open(encoding='utf8') as stream:
+        for line in stream:
+            if line.endswith('\n'):
+                try:
+                    record = json.loads(line)
+                    stamp, event = datetime.fromisoformat(record['time']), record['event']
+                except (ValueError, KeyError, TypeError):
+                    continue  # A damaged line must not take the status command down.
+                if since <= stamp <= now:
+                    if event == 'started':
+                        starts.append(stamp)
+                    elif event == 'lock held':
+                        held += 1
+    starts.sort()
+    longest = max(((b-a).total_seconds() for a,b in zip(starts, starts[1:])), default=None)
+    return dict(longest_start_interval_seconds_24h=longest, starts_lock_held_24h=held)
+
+
 def status(ctrl, registration, *, platform=None):
     last, observed = history(ctrl.root)
     with ctrl.ledger.reading() as db:
@@ -164,5 +190,5 @@ def status(ctrl, registration, *, platform=None):
             advice = f"The watcher is registered but has not run since {last['time']}. The computer may have been asleep or the user signed out."
     elif registration['registered'] is False and not finished:
         advice = 'The watcher is not registered; nothing will be collected or submitted until it is, or until an attended session runs dft resume.'
-    return dict(**registration,last_tick=last,last_successful_observation=observed,jobs_running=running,
+    return dict(**registration,last_tick=last,**start_history(ctrl.root),last_successful_observation=observed,jobs_running=running,
                 requests_waiting=waiting,finished=finished,advice=advice,**stopped)

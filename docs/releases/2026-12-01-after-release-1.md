@@ -391,3 +391,12 @@ Departures from the procedure:
 The user was shown these departures and counted the run as passed.
 
 Not exercised in this run: `dft review close`, since no reviewer objected, and the `lowest_step`, `oscillating` and `follow_imaginary` recipes, since nothing failed.
+
+## Repairs after the December runs
+
+These repairs have offline tests only.
+
+- The pathway report prints a shared closing reason once, gives its first sentence in the rung table and states the lead’s assessment of further search in one sentence, without the working line `LEAN: STOP`.
+- Pathways that share a zero give the IRC-end offset for each path in its own diagram panel.
+- The watcher records starts and lock contention, and each completed tick gives its duration.
+- Plans can include Gaussian input and output files as evidence for the reviewer.

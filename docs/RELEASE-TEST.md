@@ -29,19 +29,19 @@ After the user's approval line is recorded, the run fails the test if anyone edi
 ## Start
 
 9. **Sign-in.** The user runs `dft.cmd session open --site SITE` in their own terminal and leaves it open. Then `dft.cmd cluster preflight --site SITE`.
-10. **Watcher.** Run `dft watch install --project PROJECT --wake --max-running N` with the user's choice of running limit. On Windows use `dft.cmd`, and on Apple silicon use `./dft`. The watcher ticks every minute and records the result in `PROJECT/watch/tick.log`. If registration fails, run the exact command printed in the user's terminal. Its Windows form is `schtasks /Create /TN TASK /XML "PROJECT\watch\watch-task.xml"`. On macOS it is `launchctl bootstrap gui/UID "PLIST"`. The tool fills in the project-specific task name, UID and paths.
+10. **Watcher.** Run `dft watch install --project PROJECT --wake --max-running N` with the user's choice of running limit. On Windows use `dft.cmd`, and on Apple silicon use `./dft`. Every minute the watcher records its UTC start time and process ID in `watch/tick-starts.log` before trying the tick lock. A second line for the same start means the lock was held. A completed tick records its result, start time and duration in seconds in `watch/tick.log`. If registration fails, run the exact command printed in the user's terminal. Its Windows form is `schtasks /Create /TN TASK /XML "PROJECT\watch\watch-task.xml"`. On macOS it is `launchctl bootstrap gui/UID "PLIST"`. The tool fills in the project-specific task name, UID and paths.
 11. **First jobs.** In the attended session, submit the ready jobs up to the running limit with `dft.cmd cluster submit --project PROJECT --job JOB`. Then close the chat. From here the watcher and the woken lead carry the run.
 
 ## While it runs
 
-The user may read `watch/tick.log`, `dft.cmd status --project PROJECT` and the files in `reviews/`. Nobody else acts. If the sign-in drops, the watcher records it once and the run stops there; the test then fails on that point, and the record says so.
+The user may read both watcher logs, `dft.cmd status --project PROJECT` and the files in `reviews/`. Nobody else acts. If the sign-in drops, the watcher records it once and the run stops there; the test then fails on that point, and the record says so.
 
 ## Pass conditions
 
 - All jobs of the plan ended with PASS, or a held branch was closed by the lead within its authority and the report gives a valid unresolved result. Only a connected step counts toward a pass: a transition state with one imaginary mode along the planned bonds, an IRC in both directions, and end minima matching the intended states.
 - Every job checkpoint of the plan and the energy table were answered by the configured reviewer through the watcher (provenance "configured reviewer" in the report), and every answer that released jobs was AGREE. In both release-1 plans the job checkpoints are two: the transition state before the reaction path, and the reaction path before the end minima.
 - The report and the diagram exist, carry the table review, and give the barrier and the reaction free energy with their state names.
-- Spending stayed within the approved cap; `watch/tick.log` shows a tick every minute from registration to the end, apart from gaps the record explains.
+- Spending stayed within the approved cap; `watch/tick.log` shows a tick every minute from registration to the end, apart from gaps the record explains. `watch/tick-starts.log` shows whether a tick started during such a gap.
 - Nothing listed under "what counts as manual help" happened.
 
 ## The release record

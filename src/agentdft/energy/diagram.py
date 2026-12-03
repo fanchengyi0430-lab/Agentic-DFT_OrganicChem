@@ -126,11 +126,9 @@ def _wrap_text(artist, renderer, width, *, whole_words=False):
     artist.set_text(wrapped.replace('\xa0', ' ') if whole_words else wrapped)
 
 
-def _level(ax, x, state, values, renderer, width, *, below=False, path_label=None):
+def _level(ax, x, state, values, renderer, width, *, below=False):
     key = state['id']
     name = _state_name(state).replace(' (lowest of ', '\n(lowest of ')
-    if path_label:
-        name = path_label + '\n' + name
     if state['origin'] == 'agent-proposed':
         name += '\n(agent-proposed)'
     if key not in values:
@@ -149,7 +147,7 @@ def _level(ax, x, state, values, renderer, width, *, below=False, path_label=Non
     _wrap_text(artist, renderer, width)
 
 
-def _path(ax, path, states, values, steps, renderer, path_index=None):
+def _path(ax, path, states, values, steps, renderer, offset=None):
     ids = path['states']
     axis_width = ax.get_window_extent(renderer).width
     level_width = axis_width * .8 / (len(ids) - .2)
@@ -176,10 +174,9 @@ def _path(ax, path, states, values, steps, renderer, path_index=None):
             ax.text(i+.5, .65, 'reference zero unresolved', transform=ax.get_xaxis_transform(), ha='center')
         else:
             t = step['ts']
-            _level(ax, i + .5, states[t], values, renderer, level_width,
-                   path_label=path['id'] if path_index is not None else None)
+            _level(ax, i + .5, states[t], values, renderer, level_width)
             for x1, x2, k1, k2 in [(i + .14, i + .36, a, t), (i + .64, i + .86, t, b)]:
-                ax.plot([x1, x2], [float(values[k1]), float(values[k2])], linestyle=(0,(1 + 3*(path_index or 0),2)),
+                ax.plot([x1, x2], [float(values[k1]), float(values[k2])], linestyle=(0,(1,2)),
                         color='#526c76', gid=f'connection-{quote(path["id"], safe="")}-{i}-{k1}-{k2}')
             labels.append(f'ΔG‡\xa0{_state_name(states[a])} → {_state_name(states[t])} = {one_decimal(step["barrier"])}')
             for prior in ids[:i+1]:
@@ -189,6 +186,8 @@ def _path(ax, path, states, values, steps, renderer, path_index=None):
     if complete and spans:
         span, start, end = max(spans, key=lambda item: item[0])
         notes.append(f'Highest\xa0forward\xa0span\xa0{_state_name(states[start])} → {_state_name(states[end])} = {one_decimal(span)}')
+    if offset:
+        notes.append(offset)
     ax.set_title(path['id'], loc='left', fontweight='bold', fontsize=11)
     xlabel = ax.set_xlabel('\n'.join(['Reaction coordinate', *notes]))
     _wrap_text(xlabel, renderer, axis_width, whole_words=True)
@@ -227,6 +226,15 @@ def _fit_level_labels(fig, renderer):
     fig.axes[0].set_ylim(lo-scale*pads[True], hi+scale*pads[False])
 
 
+def _irc_offset(ref):
+    gap = ref['gap_kcal']
+    if gap is None:
+        return 'The IRC end has no qualified energy.'
+    if ref['chosen']['id'] == ref['irc_end']['id']:
+        return 'The IRC end is the zero (gap 0.00 kcal/mol).'
+    return f"The IRC end lies {abs(gap):.2f} kcal/mol {'below' if gap < 0 else 'above'} it."
+
+
 def render(table, output, *, from_project=False):
     states, values, steps, paths = checked_paths(table, from_project=from_project)
     import matplotlib as mpl
@@ -245,13 +253,23 @@ def render(table, output, *, from_project=False):
         heading = 'Free-energy profile relative to ' + _state_name(zero)
         lines = [heading]
         ref = table.get('zero_reference')
-        if ref and ref['gap_kcal'] is not None:
-            gap = ref['gap_kcal']
-            lines.append(f"Zero is {ref['chosen']['name']}. The IRC end lies {abs(gap):.2f} kcal/mol {'below' if gap < 0 else 'above'} it."
+        offsets = {}
+        if ref and ref['chosen']:
+            for path in paths:
+                if path['steps']:
+                    start = steps[path['steps'][0]].get('energy_reference', {}).get('reactant')
+                    if start and start['chosen'] == ref['chosen']:
+                        offsets[path['id']] = start
+        separate = len(offsets) > 1 and (ref['gap_kcal'] is None or
+                                         any(side['irc_end'] != ref['irc_end'] for side in offsets.values()))
+        if separate:
+            lines.append(f"Zero is {ref['chosen']['name']}.")
+        elif ref and ref['gap_kcal'] is not None:
+            lines.append(f"Zero is {ref['chosen']['name']}. {_irc_offset(ref)}"
                          if ref['chosen']['id'] != ref['irc_end']['id'] else
                          f"Zero is {ref['chosen']['name']}, the IRC end (gap 0.00 kcal/mol).")
         elif ref and ref['chosen'] and ('|' in ref['expression'] or ' + ' in ref['expression']):
-            lines.append(f"Zero is {ref['chosen']['name']}. The IRC-end offset is unavailable.")
+            lines.append(f"Zero is {ref['chosen']['name']}. {_irc_offset(ref)}")
         lines += ['//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]
         if c.get('standard_state'):
             lines.append(c['standard_state'])
@@ -271,7 +289,8 @@ def render(table, output, *, from_project=False):
         extra_lines = 0
         for i, path in enumerate(paths):
             ax = axes[i, 0]
-            extra_lines += _path(ax, path, states, values, steps, renderer, i if len(paths) > 1 else None)
+            offset = _irc_offset(offsets[path['id']]) if separate and path['id'] in offsets else None
+            extra_lines += _path(ax, path, states, values, steps, renderer, offset)
             if values:
                 ax.set_ylabel(f'ΔG ({c["units"]})')
                 ax.margins(y=.50 if path['steps'] else .30)

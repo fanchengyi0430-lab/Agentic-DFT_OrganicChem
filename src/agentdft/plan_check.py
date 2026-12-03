@@ -46,13 +46,13 @@ def _sources(plan, add, error):
     seen = set()
     for i,name in enumerate(names):
         place = '/structure_sources/'+str(i)
-        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|json|md|mol|svg|xyz|xyz\.json)',name):
+        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+){0,2}\.(cdxml|gjf|json|log|md|mol|svg|xyz|xyz\.json)',name):
             error(place,'invalid structure source path')
         elif Path(name) in seen:
             error(place,'repeated structure source: '+name)
         else:
             seen.add(Path(name))
-            add(place,'plan/sources/'+name,name)
+            add(place,'plan/sources/'+name,name,structure_source=True)
 
 
 def _energy(config, files, jobs, species, steps, protocol, error):
@@ -178,11 +178,19 @@ def inspect_plan(source, site=None, site_name=None, *, site_error=None, referenc
         error(place,message)
     if not isinstance(plan,dict):
         return result, {}, {}, files
-    def add(place,target,name):
+    def add(place,target,name, *, structure_source=False):
         try:
             path = (source.parent/name).resolve(strict=True)
             if not path.is_relative_to(source.parent) or not path.is_file():
                 error(place,'source must be a regular file inside the plan folder: '+name)
+            elif structure_source:
+                limit = 64 * 1024 * 1024
+                with path.open('rb') as stream:
+                    data = stream.read(limit + 1) if path.stat().st_size <= limit else None
+                if data is None or len(data) > limit:
+                    error(place,'structure source exceeds 64 MiB: '+name)
+                else:
+                    files[target] = data
             else:
                 files[target] = path.read_bytes()
         except (OSError,RuntimeError):

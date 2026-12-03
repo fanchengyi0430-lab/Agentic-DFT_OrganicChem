@@ -8,13 +8,15 @@ from ..io import digest, encoded, publish
 from ..controller.questions import questions, when
 
 
-def question_section(lines, asked):
+def question_section(lines, asked, lead=None):
     if not asked:
         return
     start = next((i for i,line in enumerate(lines) if line.startswith('## ')),len(lines))
     section = ['## Questions that stopped part of the work', '']
     for q in asked:
-        section.extend([f"Question {q['id']} ({q['kind']}) — asked {when(q['asked'])}", '',q['found'],''])
+        finding = (lead.block(dict(id=q['opening'], reason=q['found'])) if lead and q['kind']=='chemistry'
+                   else [q['found']])
+        section.extend([f"Question {q['id']} ({q['kind']}) — asked {when(q['asked'])}", '', *finding, ''])
         section.extend(f'- {name} — {cost}' for name,cost in q['choices'])
         section.extend(['',f"Answered by {q['actor']} on {when(q['answered'])}: {q['answer']}" if q['state']=='answered'
                         else 'not answered yet','Affected jobs: ' + ', '.join(q['jobs'])])
@@ -31,7 +33,7 @@ def decision_block(decision):
             *['  > ' + line if line else '  >' for line in decision['reason'].splitlines()], '']
 
 
-def verdict_history(controller, db):
+def verdict_history(controller, db, lead_history=None):
     lines = ['## Verdicts and lead decisions', '']
     entries = []
     for attempt in db.execute("""SELECT a.id,a.task,t.kind,f.path FROM attempts a JOIN tasks t ON t.id=a.task
@@ -59,7 +61,8 @@ def verdict_history(controller, db):
             lead = controller._lead(db, ident, gate)
             if lead:
                 entry['lead_decision'] = dict(lead)
-                lines.extend(['', f"  Lead decision `{lead['decision']}`", *decision_block(lead)])
+                block = lead_history.block(lead) if lead_history else decision_block(lead)
+                lines.extend(['', f"  Lead decision `{lead['decision']}`", *block])
             entries.append(entry)
         if pilot:
             lines.append('  Site pilot acceptance — ' + ('accepted' if pilot['pilot_accepted'] else 'withheld'))
@@ -76,30 +79,27 @@ def write(controller, flags=(), *, db=None):
     from .extras import build, publish_extras, requested
     flags = requested(controller,flags)
     with (controller.ledger.transaction() if db is None else nullcontext(db)) as db:
-        from .pathway import imaginary_note, reviewer_checkpoints
-        history, entries = verdict_history(controller, db)
+        from .pathway import LeadHistory, imaginary_note, reviewer_checkpoints
+        lead = LeadHistory(db) if 'energy' in controller.plan or (controller.plan['steps'] and not flags) else None
+        history, entries = verdict_history(controller, db, lead)
         if 'energy' in controller.plan:
             from .pathway import write_pathway
-            return write_pathway(controller, db, history, entries, flags)
+            return write_pathway(controller, db, history, entries, lead, flags)
         asked = questions(controller,db)
         if controller.plan['steps'] and not flags:
-            from .pathway import lead_decisions, step_history
+            from .pathway import step_history
             from ..search import allowances, closures
             ladders = allowances(controller,db)
             _, unresolved = closures(controller, db, ladders, asked)
-            decisions = lead_decisions(db)
             lines = ['# Pathway report','',controller.plan['question'],'','This plan supplies no energy table.','']
             for step in controller.plan['steps']:
                 key = step['id']
                 lines.append('## Step ' + key)
-                step_history(lines,dict(step,status='unresolved'),ladders.get(key,[]),key in unresolved,decisions,set())
+                step_history(lines,dict(step,status='unresolved'),ladders.get(key,[]),key in unresolved,lead)
                 lines.append('')
             lines.extend(history)
-            for d in decisions:
-                if 'checkpoint_note' in d:
-                    lines.extend([d['checkpoint_note'], '', *d['checkpoint_answer'], '', *decision_block(d)])
-            lines.extend([*reviewer_checkpoints(db),''])
-            question_section(lines,asked)
+            question_section(lines, asked, lead)
+            lines.extend([*reviewer_checkpoints(db, lead.objections), *lead.history(entries), ''])
             path = controller.root/'results/report.md'
             publish(path,'\n'.join(lines).encode())
             controller.ledger.artifact(db,path,'publication',archive=True)
