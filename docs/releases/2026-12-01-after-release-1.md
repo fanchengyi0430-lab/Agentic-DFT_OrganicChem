@@ -401,4 +401,5 @@ These repairs have offline tests only.
 - The watcher records starts and lock contention, and each completed tick gives its duration.
 - Plans can include Gaussian input and output files as evidence for the reviewer.
 - On 3 December the user decided that the lead closes the branch without a question when a job ended normally and its check cannot read the output. A close by the lead in this case has only offline tests.
-- The user also chose a desktop notice when the watcher sees an open question. Delivery has only offline tests apart from one Windows toast shown by hand on the development computer.
+- The user also chose a desktop notice when the watcher sees an open question. Delivery has only offline tests apart from one Windows toast shown by hand on the development computer. A second one, sent through the tool's own notifier on 3 December, was seen by the user.
+- On 3 December the user decided to keep the chloride-end placement in the ion-pair example as it stands, as an example of a branch the lead closes. The opening of the README now lists all five reactions.

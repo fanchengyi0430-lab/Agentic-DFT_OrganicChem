@@ -28,15 +28,18 @@ You are away while the agent works, so the project is built to let you trust wha
 
 ## Where it stands
 
-Three textbook reactions have run on a university Slurm cluster. In each run the agent went from the approved plan to a reviewed report with nobody acting.
+Five textbook reactions have run on a university Slurm cluster. In each run the agent went from the approved plan to a reviewed report with nobody acting.
 
 | Reaction | Barrier ΔG‡ (kcal/mol) | Reaction ΔG (kcal/mol) | Unattended run |
 |---|---:|---:|---|
 | Claisen rearrangement of allyl vinyl ether | 33.00 | −17.26 | 19 jobs, 38 minutes |
 | Diels–Alder reaction of butadiene and ethylene | 33.05 | −29.36 | 15 jobs, 41 minutes |
 | Ring closure of the 5-hexenyl radical | 11.92 | −12.97 | 27 jobs, 95 minutes |
+| Substitution of bromide by chloride at bromomethane, with tetramethylammonium as counterion | 25.53 | −3.31 | 26 attempts, 151 minutes |
+| Diels–Alder reaction of cyclopentadiene and maleic anhydride, endo pathway | 18.90 | −15.18 | 26 jobs, 85 minutes, both pathways |
+| The same reaction, exo pathway | 20.91 | −15.50 | same run |
 
-These values demonstrate the workflow. A fourth example, a substitution reaction with an explicit counterion, has run once. It ended with a reviewed report but no barrier, because one end of the reaction path did not converge. A fifth, competing endo and exo pathways, is prepared for its first cluster run. Transition-metal catalysis is planned for a later version.
+These values demonstrate the workflow. In the substitution example the agent also looked for a second transition state, with the counterion at the other end of the reacting atoms. That search did not converge. The agent closed it, and the report gives no barrier for it. The example keeps this branch to show how an unresolved step is reported. Transition-metal catalysis is planned for a later version.
 
 This is an early release. It runs Gaussian 16 on Slurm clusters, works with Claude Code and Codex, and has been tested on Windows with one cluster. The rest of this page is the reference for installing and running the skill, and [component status](#component-status) gives the tested state of each part.
 
