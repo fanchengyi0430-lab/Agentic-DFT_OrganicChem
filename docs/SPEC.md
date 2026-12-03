@@ -5,6 +5,7 @@
 - A-01–A-04 limit agent and chemistry scope, set a decimal 2 GB notice and adopt MIT.
 - A-05–A-11 settle pilot choices, escalation, budget guarantees, wake prerequisites and broker use.
 - A-12–A-16 settle the second core test, proposed pilot caps, login alternatives, intake order and public-release criteria.
+- A-17 (3 December 2026) makes the repository public as a demonstration before the method review. The review is required before a method entry gets the status `vetted`.
 
 ## 1. Status and provenance
 
@@ -63,7 +64,7 @@ Develop in a new repository and external project directories. The same data excl
 | R-29 | Supply the ethylene worked example and develop the Claisen rearrangement as the transition-state pilot. (amended by A-05) | 5, 15–17 |
 | R-30 | Exclude all data from the author's unpublished research projects. | 15–17 |
 | R-31 | A release is done when a textbook reaction of its class runs on the example site from a fresh clone, from ChemDraw to energy diagram, with no manual help after plan approval. | 16–17 |
-| R-32 | Start private under MIT. Go public after release 1 passes from a fresh clone on the example site, the credential and private-data scrub passes, and a computational chemist reviews the menu. (amended by A-04, amended by A-16) | 8, 16, 18 |
+| R-32 | Start private under MIT. Go public after release 1 passes from a fresh clone on the example site, the credential and private-data scrub passes, and a computational chemist reviews the menu. (amended by A-04, amended by A-16; under A-17 the repository is public as a demonstration before that review, which is required before an entry is `vetted`) | 8, 16, 18 |
 | R-33 | Run ethylene first at each new cluster with a separately approved pilot cap. Stop onboarding if site charges cannot be bounded. (amended by A-08, amended by A-09) | 5, 11, 16 |
 | R-34 | Leave this workspace and its running projects untouched. | 15–17 |
 
@@ -113,7 +114,7 @@ Store one machine-readable entry per protocol in `references/protocols/<id>.json
 
 Start with gas-phase M06-2X/6-31G(d) optimization and frequencies and gas-phase M06-2X/6-311+G(d,p) single points. Carry over the documented ultrafine integration grid, native unscaled rigid-rotor/harmonic-oscillator thermochemistry, native symmetry and explicitly recorded pressure. Specify no added empirical dispersion for this entry. **Temperature is a project setting** and must never become an implicit protocol temperature. The plan states temperature, pressure or concentration, reference and conformer convention explicitly. Restrict eligibility to validated classes, elements and conditions. The initial entry has pilot status and is selectable only for the repository’s own pilot examples. Draft entries are ineligible. Only vetted entries are eligible for user projects.
 
-Claude authors the rest of the menu and its scientific thresholds. The lead explains why the chosen vetted entry fits this question and discloses limitations in the plan. If no entry fits, intake reports the unsupported case before approval. A computational chemist must review the menu, including the initial entry, before any public release.
+Claude authors the rest of the menu and its scientific thresholds. The lead explains why the chosen vetted entry fits this question and discloses limitations in the plan. If no entry fits, intake reports the unsupported case before approval. A computational chemist must review the menu, including the initial entry, before any entry gets the status `vetted`. Under A-17 the repository is public as a demonstration before that review.
 
 ## 9. Architecture
 
@@ -254,7 +255,7 @@ For every class release, use the example site. Start from a fresh clone and a ne
 | 4 · Radicals/open shell | Use 5-hexenyl radical ring closure. | Follow a declared doublet surface and pass stability, contamination, mode and endpoint checks. |
 | Later version · Transition metals | Deferred. | No metal-specific gates, protocols, tests or onboarding in this version. |
 
-The four class tests are approved. Fix exact species in each pilot plan. Proposed caps are 4 core-hours for ethylene, 100 for Claisen and 100 for Diels–Alder. Confirm each at plan approval. Build and publish the two worked examples without private project data. Test the initial release from each desktop OS and with the supported agent launchers. Repeat platform and onboarding regressions for each class. Public release requires release 1 passing from a fresh clone on the example site, a clean credentials and private-data scrub, and computational-chemist review of the method menu. Use MIT. Git tags identify tested source versions.
+The four class tests are approved. Fix exact species in each pilot plan. Proposed caps are 4 core-hours for ethylene, 100 for Claisen and 100 for Diels–Alder. Confirm each at plan approval. Build and publish the two worked examples without private project data. Test the initial release from each desktop OS and with the supported agent launchers. Repeat platform and onboarding regressions for each class. Public release requires release 1 passing from a fresh clone on the example site and a clean credentials and private-data scrub. Under A-17 the computational chemist’s review of the method menu is required before an entry gets the status `vetted`, and no longer before the repository is public. Use MIT. Git tags identify tested source versions.
 
 ## 17. Testing strategy
 

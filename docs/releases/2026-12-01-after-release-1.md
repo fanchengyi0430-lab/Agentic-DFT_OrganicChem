@@ -403,3 +403,22 @@ These repairs have offline tests only.
 - On 3 December the user decided that the lead closes the branch without a question when a job ended normally and its check cannot read the output. A close by the lead in this case has only offline tests.
 - The user also chose a desktop notice when the watcher sees an open question. Delivery has only offline tests apart from one Windows toast shown by hand on the development computer. A second one, sent through the tool's own notifier on 3 December, was seen by the user.
 - On 3 December the user decided to keep the chloride-end placement in the ion-pair example as it stands, as an example of a branch the lead closes. The opening of the README now lists all five reactions.
+
+## Public as a demonstration, 3 December 2026
+
+On 3 December 2026 the user decided to make the repository public as a demonstration before the computational chemist has reviewed the method menu. The specification had asked for three things before a public release. This is where each stands.
+
+| Condition | State |
+|---|---|
+| Release 1 passes from a fresh clone on the example site | Met: see the [release 1 record](2026-11-29-release-1.md). Since then all five reaction examples have a passed cluster run. |
+| Scrub for credentials and private data | Clean at `10d402d`, on a fresh full clone from the hosting site: 47 commits, 1,056 file versions and every commit message searched against 38 private terms. The only match is the accepted one, the account name in the link on line 9 of the README. The clone has one branch and no tag. |
+| Review of the method menu by a computational chemist | Not done. |
+
+What a reader of the public repository should know:
+
+- An AI agent wrote the protocol and every threshold. They come from two earlier in-house projects and from the examples here, not from a benchmark study. All three method entries have the status `pilot`.
+- A plan selects a `pilot` entry only when the plan carries a `pilot` mark, as the shipped examples do. That mark is a field in the plan file. It labels the plan as a demonstration and is not a lock, so a number computed this way for any other reaction is unreviewed.
+- The tool has run on one cluster from one Windows computer. The macOS installer has not run on a Mac.
+- The lead’s own close after a reading error and a desktop notice from a scheduled tick have only offline tests.
+
+The specification records the decision as amendment A-17. The README and the method review packet say that the review is still to come.

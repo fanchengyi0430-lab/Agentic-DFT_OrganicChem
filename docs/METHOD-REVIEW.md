@@ -1,6 +1,6 @@
 # Method review packet
 
-This packet is for the computational chemist who reviews the method menu and the scientific thresholds before the repository goes public (requirement R-32 in [SPEC.md](SPEC.md), section 8).
+This packet is for the computational chemist who reviews the method menu and the scientific thresholds (requirement R-32 in [SPEC.md](SPEC.md), section 8). On 3 December 2026 the user decided to make the repository public as a demonstration before this review. The review decides whether a method entry may be used beyond the repository’s own examples.
 
 Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from what worked on those projects and on the examples in this repository. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and all three protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
 
