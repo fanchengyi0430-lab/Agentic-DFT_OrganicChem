@@ -237,7 +237,7 @@ All three stand. They belong in one revision of the example plan, together with 
 
 ### Plan revised, 2 December 2026
 
-The user decided to keep the chloride-end pathway with a start that holds the cation. The example plan changed in four places. No run has used the revised plan yet.
+The user decided to keep the chloride-end pathway with a start that holds the cation. The example plan changed in four places. The fourth run, below, used it.
 
 1. **The chloride-end guess freezes a third distance,** N7–Br3 at 6.51 Å, its value in the starting structure. In all three runs the guess had frozen only the two reacting distances and the cation slid to the bridging position inside the guess, so the transition-state search never ran. The search still releases every frozen distance, and its windows on the two nitrogen–halogen distances are unchanged. Whether the placement survives the release is what the next run tests. `build_ts_guess.py` moves the cation as a rigid body by 0.0002 Å so that the starting distance is the frozen target.
 2. The protocol reason now says that the harmonic free energy is the reported value and answers the barrier question, and that the quasi-harmonic value beside it shows the dependence on the soft modes of the cation.
@@ -245,6 +245,49 @@ The user decided to keep the chloride-end pathway with a start that holds the ca
 4. Each step states the rule for the spectator groups of the mode check: the nitrogen and each methyl group whose carbon is more than 3.6 Å from both halogens in the starting structure. That gives two methyl groups in the bridging search and one in the chloride-end search, where three methyl groups lie against the chloride. The lists themselves did not change.
 
 The simulated run in the tests follows the new plan: the held guess passes and the released search loses the placement.
+
+### Fourth run, 2 December 2026 (passed)
+
+The fourth unattended run used the revised plan from a fresh clone at `ec54b89`, with lead revision 21, reviewer revision 13 and recovery table revision 8. It took 2 hours 31 minutes, made 26 attempts and used 29.4 of 400 core-hours. Nobody acted on the project after the first six submissions, and no question was opened. The watcher woke the lead 16 times and started five reviews.
+
+| Difference, gas phase, 298.15 K, 1 atm | ΔG harmonic, kcal/mol | ΔG quasi-harmonic, kcal/mol |
+|---|---:|---:|
+| Bridging transition state from tetramethylammonium chloride + bromomethane | 25.53 | 26.32 |
+| Bridging transition state from the reactant complex | 24.53 | 24.24 |
+| Bridging transition state from the product complex | 28.61 | 27.94 |
+| Reactant complex from tetramethylammonium chloride + bromomethane | 1.00 | 2.08 |
+| Product complex from tetramethylammonium bromide + chloromethane | 0.23 | 1.68 |
+| Reaction, ion pair and methyl halide on each side | −3.31 | −3.31 |
+
+The free energies equal the third run's. The run verified 12 of 15 states.
+
+The lead made these decisions without help:
+
+- **Bridging transition state.** The first search was held with two negative eigenvalues. The lead restarted it from the last step that had one, with smaller steps, and the restart passed with one imaginary mode at 459.8i cm⁻¹.
+- **Reaction path.** The first attempt of each direction stopped early. Both passed at half the step.
+- **Product-end minimum.** The optimisation ran to its 138-step limit, with an excursion of 699 kcal/mol in its last 30 steps. The lead confirmed the bonds and the cation placement at the lowest-energy step and restarted there with fresh force constants. The restart passed. This is the first use of `lowest_step` by an unattended lead on the cluster.
+- **Chloride-end guess.** The third frozen distance held the cation at the chloride end, with N···Br at 6.51 Å. The optimisation then alternated between points up to 0.6 kcal/mol apart and reached its 100-step limit. The recovery table directs the lead to close a frozen-distance job at its limit, and the lead closed the search and assessed the step as unresolved. The transition-state search for this placement did not run, so the effect of cation placement remains unresolved.
+
+The plan review, the transition-state review, the reaction-path review, both end-minimum reviews and the table review were AGREE, each answered by the configured reviewer through the watcher.
+
+| Pass condition | Met |
+|---|---|
+| All jobs passed, or a held branch was closed by the lead within its authority with a valid unresolved result | yes: the bridging step is connected, and the chloride-end search was closed as the recovery table directs |
+| Every job checkpoint reached and the energy table answered by the configured reviewer through the watcher, every releasing answer AGREE | yes |
+| Report and diagram exist, carry the table review and give the barrier and the reaction free energy | yes |
+| Spending within the cap | yes: 29.4 of 400 core-hours |
+| A tick every minute, apart from gaps the record explains | yes, with one tick missing (below) |
+| No manual help after the approval | yes |
+
+Departures from the procedure:
+
+1. The attended session wrote the approval line and registered the watcher, on the user's word given in chat at that moment. The procedure has the user do both.
+2. The watcher wrote 153 tick lines. One interval of 106 s belongs to a tick that collected both stopped reaction-path jobs and stamps its line when it ends. One interval of 139 s has a tick missing. Its cause was not established. No result was lost, and one single point was collected a minute late.
+3. The attended session removed the watcher after the run, on the user's standing instruction. The procedure has the user do it.
+
+The user was shown these departures and counted the run as passed.
+
+Not exercised in this run: `dft review close`, since no reviewer objected, and the `oscillating` and `follow_imaginary` recipes. The report prints the lead's closing reason five times, twice inside the cells of the rung table. That is a presentation fault to correct.
 
 ## Competing endo and exo pathways
 
