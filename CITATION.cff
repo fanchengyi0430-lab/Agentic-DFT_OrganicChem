@@ -7,7 +7,7 @@ authors:
     given-names: "Chengyi"
 abstract: "A skill for Claude Code and Codex that takes a drawn reaction and transition-state guidance through an approved plan, checked Gaussian 16 calculations on a Slurm cluster and independent review, to a report with a labelled free-energy diagram."
 license: MIT
-repository-code: "https://github.com/fanchengyi0430-lab/Agent-DFT_OrganicChem"
+repository-code: "https://github.com/fanchengyi0430-lab/Agentic-DFT_OrganicChem"
 keywords:
   - density functional theory
   - transition states
