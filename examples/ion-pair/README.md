@@ -139,4 +139,4 @@ Only the substitution at bromomethane is computed. A tetramethylammonium halide 
 
 A species of one atom first ran on the cluster in this example. The single-point checks passed for free chloride and bromide, and the report used ideal-gas translational thermal terms for each.
 
-Experiment for comparison: halide exchange between tetraethylammonium chloride and alkyl bromides was measured in dimethylformamide by Cook and Parker (J. Chem. Soc. B, 1968, 142–148). That is another cation in a polar solvent; no number from it is used here.
+Experiment for comparison: halide exchange between tetraethylammonium chloride and alkyl bromides was measured in dimethylformamide by Cook and Parker (J. Chem. Soc. B, 1968, 142–148). That is another cation in a polar solvent; no number from it is used here. See [literature values](../../docs/REFERENCE-VALUES.md#chloride-and-bromomethane).

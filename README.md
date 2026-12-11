@@ -234,6 +234,10 @@ Run the offline suite from the repository root with `python -B -m unittest disco
 
 The private regressions replay submitted inputs and recorded verdicts from two earlier in-house projects when their local indexes are available. Each disagreement fails a test. Verdict differences concern a historical ring label. The input regression includes exact route wording, printed coordinate digits and frozen records. [Evidence and review boundaries](docs/DEVIATIONS.md)
 
+## Related work and references
+
+[Related work](docs/RELATED-WORK.md) places this project beside other agents and automation tools for quantum chemistry and gives the licence of each. [Literature values](docs/REFERENCE-VALUES.md) puts published measurements and benchmarks beside the computed result of each worked example. [Third-party notices](THIRD-PARTY-NOTICES.md) lists the packages the installer adds and the licence rule for contributions. To cite the project, use [CITATION.cff](CITATION.cff).
+
 ## How it was built
 
 We built this project with AI coding agents, Claude Code and Codex, in the way the vision describes: we set the goals and reviewed the work.

@@ -1,0 +1,46 @@
+# Third-party notices
+
+This repository is released under the [MIT licence](LICENSE). This page records what it uses from other projects and the rule for adding anything.
+
+## Rule for adding code or packages
+
+1. Code copied or adapted from another project must come from a project under the MIT licence or a BSD licence (2- or 3-clause). Keep its copyright notice with the code and add the project to this page in the same change.
+2. A new package dependency must be under the MIT licence or a BSD licence, and so must every package it brings with it. Pin it with a hash in the lock files and add it to the table below.
+3. Tools under other licences, including Apache-2.0, LGPL, GPL and non-commercial licences, are not copied from and not added as dependencies. They may be cited and compared; see [related work](docs/RELATED-WORK.md).
+4. Ideas, published methods and published numbers are free to use with a citation.
+5. Keep the core install free of dependencies. Anything borrowed goes in an optional extra.
+
+## Source code from other projects
+
+None. No file in this repository is copied from another project.
+
+The twenty logs under `examples/ts-pilot/replay` are output of Gaussian 16 from this project's own cluster run, with site details removed. Each begins with Gaussian's copyright banner, kept as the program printed it.
+
+## Packages installed by the optional extras
+
+The core of the tool uses the Python standard library only. The installer adds these pinned packages for reading drawings, preparing structures and drawing diagrams. They are installed from PyPI beside the tool and are not part of this repository. The same versions are pinned for Windows x64 and Apple silicon. Licences are as each package declares on PyPI, read on 11 December 2026.
+
+| Package | Version | Licence | Why it is installed |
+|---|---|---|---|
+| rdkit | 2026.9.1 | BSD-3-Clause | Reads drawings, builds and checks 3D structures |
+| numpy | 2.5.4 | BSD-3-Clause; bundled parts under 0BSD, MIT, Zlib and CC0-1.0 | Arrays for structure preparation and the diagram |
+| matplotlib | 3.11.2 | Matplotlib licence (based on the Python Software Foundation licence) | Draws the free-energy diagram |
+| contourpy | 1.4.0 | BSD-3-Clause | Required by matplotlib |
+| cycler | 0.12.1 | BSD-3-Clause | Required by matplotlib |
+| fonttools | 4.68.0 | MIT | Required by matplotlib |
+| kiwisolver | 1.5.1 | BSD-3-Clause | Required by matplotlib |
+| packaging | 26.3 | Apache-2.0 or BSD-2-Clause, at the user's choice | Required by matplotlib |
+| pillow | 13.0.0 | MIT-CMU | Required by matplotlib and rdkit |
+| pyparsing | 3.3.3 | MIT | Required by matplotlib |
+| python-dateutil | 4.0.0 | BSD-3-Clause | Required by matplotlib |
+| tzdata | 2026.6 | Apache-2.0 | Brought in with the packages above |
+
+Four of these were pinned before the rule above was written and are not under the MIT licence or a BSD licence by name: matplotlib, pillow, packaging (which offers BSD-2-Clause as a choice) and tzdata. All four are permissive and are installed, not copied.
+
+## Python runtime fetched by the installer
+
+The installer downloads a standalone CPython 3.12 build from the [python-build-standalone](https://github.com/astral-sh/python-build-standalone) project and checks it against a pinned hash. CPython is under the Python Software Foundation licence, and the build carries the licences of the libraries it bundles. The runtime is not part of this repository.
+
+## Programs the user provides
+
+The tool drives programs that it does not ship and that have their own licences: Gaussian 16 on the cluster, under the licence held by the user's site; the cluster's Slurm scheduler; the OpenSSH client of the user's computer; and the user's own Claude Code or Codex.

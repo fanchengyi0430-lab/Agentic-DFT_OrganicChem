@@ -127,6 +127,6 @@ The packet includes the drawing, structure facts and preparation records. These 
 
 ## Limits of this example
 
-The calculation is in the gas phase. The experiment is usually run in solution. Only the two concerted, closed-shell paths are computed. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K, so the barriers include the entropy cost of bringing the reactants together. The answer turns on a small difference between two computed barriers. A difference of 1 kcal/mol or less should be read as “too close to call at this level”.
+The calculation is in the gas phase. The experiment is usually run in solution. Only the two concerted, closed-shell paths are computed. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K, so the barriers include the entropy cost of bringing the reactants together. The answer turns on a small difference between two computed barriers. A difference of 1 kcal/mol or less should be read as “too close to call at this level”. Published values for comparison are in [literature values](../../docs/REFERENCE-VALUES.md#cyclopentadiene-and-maleic-anhydride).
 
 The textbook expectation is that the endo adduct forms faster and the exo adduct is more stable. It is given for comparison and was not used to choose anything. Gaussian's printed symmetry number is used for the energies. The expected numbers are 2 for each separate reactant and 1 for all six combined species.

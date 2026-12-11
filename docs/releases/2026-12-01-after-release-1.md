@@ -422,3 +422,17 @@ What a reader of the public repository should know:
 - The lead’s own close after a reading error and a desktop notice from a scheduled tick have only offline tests.
 
 The specification records the decision as amendment A-17. The README and the method review packet say that the review is still to come.
+
+## References and related work, 11 December 2026
+
+Documents only. No tool, rule file or threshold changed, and nothing was run on the cluster.
+
+- [Related work](../RELATED-WORK.md) compares the project with other agents, skill libraries and automation tools for quantum chemistry and gives the licence of each. Each entry was read from the tool's own paper, preprint or repository. None of the tools was run.
+- [Literature values](../REFERENCE-VALUES.md) puts published measurements and benchmarks beside the computed result of each of the five examples, with a mark for how each value was checked. The butadiene and ethylene values and the chloride and bromomethane benchmark were read in the cited papers. The Claisen activation energy and the 5-hexenyl rate constant were read in excerpts only. No measured barrier was confirmed for cyclopentadiene and maleic anhydride.
+- [Third-party notices](../../THIRD-PARTY-NOTICES.md) lists the twelve packages the installer adds, with their licences, and the rule for contributions: code and new dependencies under the MIT licence or a BSD licence only.
+- `CITATION.cff` gives the citation for the repository.
+- Each example page has one link to its literature values.
+
+A new test file checks the local links, the anchors of the five example links, the package table against both lock files, the citation file's licence and the ten computed numbers the literature page quotes. The suite has 708 tests and passes.
+
+The working-tree and history scrubs searched 48 commits and 1,060 file versions against 38 private terms. They return exit status 1 for two matches of the same term: the accepted one on line 9 of the README, and the repository's own address in `CITATION.cff`, which contains the same account name.

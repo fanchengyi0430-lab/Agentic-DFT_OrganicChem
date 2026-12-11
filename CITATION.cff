@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the information below."
+title: "Agentic DFT for Organic Chemistry"
+type: software
+authors:
+  - family-names: "Fan"
+    given-names: "Chengyi"
+abstract: "A skill for Claude Code and Codex that takes a drawn reaction and transition-state guidance through an approved plan, checked Gaussian 16 calculations on a Slurm cluster and independent review, to a report with a labelled free-energy diagram."
+license: MIT
+repository-code: "https://github.com/fanchengyi0430-lab/Agent-DFT_OrganicChem"
+keywords:
+  - density functional theory
+  - transition states
+  - reaction mechanisms
+  - AI agents
+  - organic chemistry

@@ -38,7 +38,7 @@ The reaction comes as a ChemDraw drawing, [`claisen.cdxml`](claisen.cdxml): ally
 
 Until 23 November the two molecules were given as typed structure text (SMILES) instead; the drawing gives the same molecules, the same atom numbers and byte-identical starting structures and Gaussian inputs.
 
-Literature: L. Claisen, *Ber. Dtsch. Chem. Ges.* **1912**, *45*, 3157 (the reaction). F. W. Schuler and G. W. Murphy, *J. Am. Chem. Soc.* **1950**, *72*, 3155 (gas-phase kinetics of this ether). R. L. Vance, N. G. Rondan, K. N. Houk, F. Jensen, W. T. Borden, A. Komornicki and E. Wimmer, *J. Am. Chem. Soc.* **1988**, *110*, 2314 (chair and boat transition structures). The measured activation energy is usually quoted as close to 30 kcal/mol; read the 1950 paper before citing a number. It is context for the reader, not a pass mark for the calculation. Only the 1950 citation was checked against a bibliographic record while this example was prepared; check the other two before citing them.
+Literature: L. Claisen, *Ber. Dtsch. Chem. Ges.* **1912**, *45*, 3157 (the reaction). F. W. Schuler and G. W. Murphy, *J. Am. Chem. Soc.* **1950**, *72*, 3155 (gas-phase kinetics of this ether). R. L. Vance, N. G. Rondan, K. N. Houk, F. Jensen, W. T. Borden, A. Komornicki and E. Wimmer, *J. Am. Chem. Soc.* **1988**, *110*, 2314 (chair and boat transition structures). The measured activation energy is usually quoted as close to 30 kcal/mol; [literature values](../../docs/REFERENCE-VALUES.md#claisen-rearrangement) gives the figure and how it was checked. It is context for the reader, not a pass mark for the calculation. All three citations were matched to their bibliographic records on 11 December 2026.
 
 ## The steps
 

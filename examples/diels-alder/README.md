@@ -104,6 +104,6 @@ The packet includes the drawing, facts and preparation records. The four inputs 
 
 ## Limits of this example
 
-Gas phase, one concerted closed-shell path. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K. The free-energy barrier from separated reactants includes the entropy cost of bringing two molecules together and would differ at another standard state. The encounter complex is weakly held, and both end minima are expected to need the repair described in step 4.
+Gas phase, one concerted closed-shell path. Each separate molecule uses the ideal-gas standard state at 1 atm and 298.15 K. The free-energy barrier from separated reactants includes the entropy cost of bringing two molecules together and would differ at another standard state. The encounter complex is weakly held, and both end minima are expected to need the repair described in step 4. Published values for comparison are in [literature values](../../docs/REFERENCE-VALUES.md#butadiene-and-ethylene).
 
 Gaussian's printed symmetry number is used as printed. The report warns when it differs from the expected number. The expected values are 2 for butadiene, 4 for ethylene, 2 for cyclohexene, 1 for the transition state and 1 for the complex.
