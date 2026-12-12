@@ -453,3 +453,20 @@ Limits: all three programs read the same Gaussian output, so agreement checks th
 [Third-party notices](../../THIRD-PARTY-NOTICES.md) lists the nine added packages. `periodictable` is in the public domain, and the contribution rule now names public-domain packages beside the MIT and BSD licences. The Windows builds of NumPy and SciPy carry a GCC runtime library under GPL-3.0 with the runtime library exception; the NumPy row had left this out.
 
 The suite has 722 tests and passes. The scrub result is unchanged.
+
+## Three checks adopted from AQME, 11 December 2026
+
+Three rules of AQME's checker (its QCORR module, MIT licence) are now applied by this tool. They were written anew in this repository's code, with AQME's default limits unchanged. No AQME code is included and AQME is not installed. Nothing was run on the cluster. A project made before this change pins the earlier rule revisions and gives the same results as before.
+
+- **Duplicate shapes** (`references/energy.json`, revision 2). Shapes of one species are tested pairwise for being one structure found twice: electronic energy, enthalpy and Gibbs energy of the frequency job within 0.0001 hartree and rotational constants within 0.1 GHz. In a "lowest of" group a duplicate is named and changes no value. In an effective barrier it leaves the barrier unresolved until the lead removes one member or declares the pair as mirror images (`mirror_pairs` in the plan).
+- **One level of theory per table** (`references/energy.json`, revision 2). All jobs behind one table must come from one Gaussian build, and all jobs of one kind must agree in method, basis set, grid, solvation and dispersion. A state whose job differs is unresolved and its relative energies are withheld. The report's conventions name the build and the routes.
+- **Second bond test for minima** (`references/gates/minimum.json`, revision 3, with `references/gates/bonded_radii.json`). Besides the existing limits, every planned bond must count as bonded and every other pair must not, by AQME's definition (0.50 times the van der Waals sum or 1.10 times the covalent sum, whichever is larger). It is stricter for stretched bonds between heavy atoms and for close contacts with hydrogen.
+- **Not adopted.** AQME tests spin contamination after annihilation at 10 %. This tool already tests the value before annihilation at 10 %, which is stricter.
+
+No existing limit was changed. The new values are the two duplicate limits, the two fractions and the two radius tables of twelve elements; they are listed for the chemist in the [method review packet](../METHOD-REVIEW.md) (questions 47 to 51) and credited in the [third-party notices](../../THIRD-PARTY-NOTICES.md).
+
+On the finished cluster runs of the five examples, read without changing them: 21 pairs of shapes were tested and two are duplicates, both in the endo/exo example, where the first candidate shape of each product is the end of the reaction path again. The repository's older distance test had missed one of the two. No published number depends on it, because those rows take the lowest shape. All five tables are at one level of theory. All 34 minima that had passed still pass the second bond test; the longest planned bond is at 94 % of the new limit and the closest other contact at 132 %. In the private regression set the second bond test fails exactly where the first one already failed.
+
+Limits: the duplicate test cannot tell mirror images from one shape counted twice, so that decision is the lead's and is recorded in the plan. The rotational limit is absolute and carries little weight for a large molecule. The van der Waals table is copied from AQME as it stands. No cluster run has used the new rule revisions yet.
+
+The suite has 736 tests and passes. The scrub result is unchanged.

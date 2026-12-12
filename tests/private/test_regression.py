@@ -46,7 +46,18 @@ def recorded_test(entry, case, index):
             unittest.TestCase().assertEqual(known['class'], 'unexpressed_ring_label')
             unittest.TestCase().assertEqual(result['disposition'], 'ERROR')
             unittest.TestCase().assertCountEqual(result['reasons'], known['reasons'])
-            unittest.TestCase().assertCountEqual([c for c in result['checks'] if not c['ok']], known['failed'])
+            failed = [c for c in result['checks'] if not c['ok']]
+            if entry['kind'] == 'minimum' and result['revision'] >= 3:
+                # These historical fixtures predate the second connectivity line.
+                # Its failing pairs in these cases are exactly the already recorded contacts.
+                expected_pairs = [p['pair'] for c in known['failed']
+                                  if c['check'] == 'intended bonds and nonbonded contacts'
+                                  for p in c['value']['failing_pairs']]
+                new = [c for c in failed if c['check'] == 'bonded definition']
+                unittest.TestCase().assertCountEqual([p['pair'] for c in new for p in c['value']['failing_pairs']],
+                                                     expected_pairs)
+                failed = [c for c in failed if c['check'] != 'bonded definition']
+            unittest.TestCase().assertCountEqual(failed, known['failed'])
             return
         if expected in ('ESCALATE', 'USER_OK_NEEDED'):
             expected = 'HOLD'

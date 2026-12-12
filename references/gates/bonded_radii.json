@@ -1,0 +1,39 @@
+{
+  "authored_by": "Claude",
+  "revision": 0,
+  "review_status": "awaiting computational-chemist review",
+  "source": "the two radius tables in the source of AQME's QCORR (file aqme/qcorr_utils.py, MIT licence), limited to the elements of covalent_radii.json",
+  "units": "ångström",
+  "van_der_waals": {
+    "H": 1.09,
+    "B": 1.92,
+    "C": 1.70,
+    "N": 1.55,
+    "O": 1.52,
+    "F": 1.47,
+    "Si": 2.10,
+    "P": 1.80,
+    "S": 1.80,
+    "Cl": 1.75,
+    "Br": 1.83,
+    "I": 1.98
+  },
+  "van_der_waals_note": "AQME labels this table Bondi van der Waals radii. Its hydrogen value, 1.09, is smaller than Bondi's 1.20. The values are copied as AQME has them and have not been traced one by one to their papers.",
+  "covalent": {
+    "H": 0.32,
+    "B": 0.85,
+    "C": 0.75,
+    "N": 0.71,
+    "O": 0.63,
+    "F": 0.64,
+    "Si": 1.16,
+    "P": 1.11,
+    "S": 1.03,
+    "Cl": 0.99,
+    "Br": 1.14,
+    "I": 1.33
+  },
+  "covalent_note": "AQME's source cites Pyykkö and Atsumi, Chem. Eur. J. 2009, 15 (single-bond covalent radii).",
+  "use": "only for bonded_definition in minimum.json; the scale limits keep covalent_radii.json",
+  "unknown_element": "rule_not_authored"
+}

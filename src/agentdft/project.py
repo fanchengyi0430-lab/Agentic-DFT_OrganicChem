@@ -78,7 +78,7 @@ def initialize(root, site_path=SIM_SITE, cap=None, *, site_name=None, large_file
         if plan.get('pilot') == 'ethylene':
             files.update({'plan/pilot.json': DATA / 'references/pilots/ethylene.json',
                           'plan/expected.json': EXAMPLE / 'expected.json'})
-        for rule in (*set(GATES.values()), 'covalent_radii', 'stereo', 'log_consistency', 'same_minimum', 'spin'):
+        for rule in (*set(GATES.values()), 'covalent_radii', 'bonded_radii', 'stereo', 'log_consistency', 'same_minimum', 'spin'):
             files[f'plan/rules/{rule}.json'] = DATA / 'references/gates' / (rule + '.json')
         # Preserve the gate and verdict fingerprints of plans using the original molecular checks:
         # closed-shell plans without a one-atom species or a counterion-placement competition.

@@ -152,6 +152,11 @@ def _energy(config, files, jobs, species, steps, protocol, error):
                 error('/energy/paths','unknown step '+step)
     for group in config.get('effective_barriers',[]):
         balanced('/energy/effective_barriers',group['ts_set']+group['reactant_set'])
+        for pair in group.get('mirror_pairs', []):
+            if (len(pair) != 2 or pair[0] == pair[1] or any(k not in states for k in pair)
+                    or not any(all(k in group[side] for k in pair) for side in ('ts_set', 'reactant_set'))):
+                error('/energy/effective_barriers/mirror_pairs',
+                      'a mirror pair needs two different state IDs in the same candidate set')
 
 
 def inspect_plan(source, site=None, site_name=None, *, site_error=None, reference_root=DATA, default_pilot=False):

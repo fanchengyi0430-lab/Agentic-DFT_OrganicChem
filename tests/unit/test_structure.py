@@ -15,7 +15,7 @@ class StructureTests(unittest.TestCase):
         self.assertNotIn('../../', spec)
 
     def test_references_and_schemas(self):
-        revisions = {'gates/minimum.json': 2, 'gates/constrained.json': 3, 'pilots/ethylene.json': 1, 'gates/spin.json': 2, 'gates/single_point.json': 2}
+        revisions = {'gates/minimum.json': 3, 'gates/constrained.json': 3, 'pilots/ethylene.json': 1, 'gates/spin.json': 2, 'gates/single_point.json': 2}
         for example in ('ethylene', 'ts-pilot', 'radical-closure'):
             plan = json.loads((ROOT/'examples'/example/'plan.json').read_bytes())
             revisions['protocols/' + plan['protocol_id'] + '.json'] = plan['protocol_revision']

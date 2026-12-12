@@ -911,7 +911,11 @@ class Controller:
             for name in (kind, 'log_consistency', *dependencies):
                 path = rules / (name + '.json')
                 if pinned and (path.exists() or db.execute('SELECT 1 FROM artifacts WHERE path=?',('plan/rules/'+path.name,)).fetchone()):
-                    self.ledger.verified(db, path)
+                    raw_rule = self.ledger.verified(db, path)
+                    if name == kind == 'minimum':
+                        minimum = json.loads(raw_rule)
+                        if minimum['revision'] >= 3 and 'bonded_definition' in minimum:
+                            self.ledger.verified(db, rules / minimum['bonded_definition']['radii'])
             options = dict(input_bytes=rendered, parent_raw=parent_raw, parent_attempt=row['parent'],
                            roles=job_roles(job,self.plan,row['task']), gate_dir=rules)
             if kind == 'irc':

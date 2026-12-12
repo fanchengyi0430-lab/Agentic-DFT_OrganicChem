@@ -45,4 +45,4 @@ def assemble(controller, db, current=None):
     return dict(schema=1, review=current['review'], reviewed_at=current.get('reviewed_at'),
                 mode=controller.site['login_mode'], question=plan['question'],
                 protocol=controller.protocol, conventions=conventions, states=[row], paths=[], steps=[],
-                budget=ledger.budget(db))
+                budget=ledger.budget(db), **{k:current[k] for k in ('level', 'duplicates') if k in current})

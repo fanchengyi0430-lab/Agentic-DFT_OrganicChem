@@ -1,7 +1,7 @@
 {
   "id": "minimum",
   "authored_by": "Claude",
-  "revision": 2,
+  "revision": 3,
   "review_status": "awaiting computational-chemist review",
   "origin": "carried over; this replaces Claude's wording in the first brief, which was a transcription error",
   "termination": {
@@ -29,6 +29,19 @@
   "min_bond_scale": 0.65,
   "max_bond_scale": 1.3,
   "min_nonbond_scale": 1.15,
+  "bonded_definition": {
+    "origin": "new in revision 3; the definition and both fractions are the defaults of the isomerisation filter of AQME's QCORR (vdwfrac 0.50, covfrac 1.10)",
+    "radii": "bonded_radii.json",
+    "van_der_waals_fraction": 0.5,
+    "covalent_fraction": 1.1,
+    "bonded": "two atoms count as bonded when their distance is below the larger of van_der_waals_fraction times the sum of their van der Waals radii and covalent_fraction times the sum of their covalent radii",
+    "intended_bond": "must count as bonded",
+    "other_pair": "must not count as bonded",
+    "applies_to": "minimum jobs, at the frequency geometry, in addition to the three scale limits; not to scan points",
+    "failure_reason": "connectivity_mismatch",
+    "unknown_element": "rule_not_authored",
+    "note": "Stricter than the scale limits in two places. A planned bond between heavy atoms may not stretch as far (carbon-carbon: 1.70 Å instead of 1.98 Å). Two atoms that are not bonded in the plan may not come as close when one of them is hydrogen (carbon-hydrogen: 1.40 Å instead of 1.23 Å; hydrogen-hydrogen: 1.09 Å instead of 0.71 Å, so a hydrogen molecule formed between two hydrogens is caught)."
+  },
   "stereo": "apply planned descriptors; labelled species require descriptors",
   "route_mismatch": "ERROR",
   "waiver_note": "freq_displacement_waived",

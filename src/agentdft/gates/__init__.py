@@ -255,6 +255,37 @@ def _connectivity(g, rows, edges, rule, gate_dir):
                     min_nonbond_scale=min(nonbonded, default=None), failing_pairs=failures)
     g.check('intended bonds and nonbonded contacts', not failures, measured,
             {k:rule[k] for k in ('min_bond_scale','max_bond_scale','min_nonbond_scale')}, 'connectivity_mismatch')
+    if g.rec['gate'] == 'minimum' and rule['revision'] >= 3:
+        definition = rule['bonded_definition']
+        measured = bonded_cases(rows, edges, definition, read_json(gate_dir / definition['radii']))
+        g.check('bonded definition', not measured['failing_pairs'], measured, definition['bonded'],
+                definition['failure_reason'])
+
+
+def bonded_cases(rows, edges, rule, radii):
+    """Return the planned bond and unplanned contact closest to crossing their limits."""
+    symbols, xyz = [row[0] for row in rows], coords(rows)
+    vdw, cov = radii['van_der_waals'], radii['covalent']
+    if any(s not in vdw or s not in cov for s in symbols):
+        raise FileNotFoundError('radius')
+    intended = _bonds(edges, len(rows))
+    longest = closest = None
+    failures = []
+    for i, j in combinations(range(len(rows)), 2):
+        a, b = symbols[i], symbols[j]
+        limit = max(rule['van_der_waals_fraction'] * (vdw[a] + vdw[b]),
+                    rule['covalent_fraction'] * (cov[a] + cov[b]))
+        distance = dist(xyz[i], xyz[j])
+        planned = (i, j) in intended
+        case = dict(pair=[i+1, j+1], intended=planned, distance_angstrom=distance,
+                    limit_angstrom=limit, ratio=distance/limit)
+        if planned and (longest is None or case['ratio'] > longest['ratio']):
+            longest = case
+        if not planned and (closest is None or case['ratio'] < closest['ratio']):
+            closest = case
+        if (distance < limit) != planned:
+            failures.append(case)
+    return dict(longest_planned=longest, closest_unplanned=closest, failing_pairs=failures)
 
 
 def _recheck(g, opt, freq, rule):
@@ -659,7 +690,7 @@ def _irc(g, ts, directions, roles, rule, plan, consistency):
     g.rec['measurements']['sides'] = endpoints
 
 
-REVISIONS = dict(minimum=2, single_point=2, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0, stability=1)
+REVISIONS = dict(minimum=3, single_point=2, constrained=3, transition_state=1, irc=1, same_minimum=1, scan=0, stability=1)
 
 
 def _limits(rule, overrides):
@@ -683,7 +714,7 @@ def evaluate(kind, raw, plan, protocol, *, input_bytes=b'', parent_geometry=b'',
             raise FileNotFoundError(kind)
         rule = read_json(gate_dir / (kind + '.json'))
         g.rec['revision'] = rule['revision']
-        revisions = (1,2) if kind=='single_point' else (REVISIONS[kind],)
+        revisions = {'single_point': (1, 2), 'minimum': (2, 3)}.get(kind, (REVISIONS[kind],))
         if rule['id'] != kind or rule['revision'] not in revisions:
             g.check('rule revision', False, rule['revision'], REVISIONS[kind], 'unsupported_rule', 'ERROR')
             return g.finish()

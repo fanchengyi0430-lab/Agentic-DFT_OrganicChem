@@ -1,5 +1,6 @@
 """Composite thermochemistry and balanced differences from qualified state evidence."""
 from collections import Counter
+from itertools import combinations
 import csv
 import io
 import json
@@ -10,6 +11,7 @@ from ..codes.gaussian16.parser import H2K, parse, quasi_rrho_shift
 from ..graph import GATES, dependents
 from ..io import DATA, digest, encoded, publish, read_json
 from .diagram import review_digest
+from .checks import duplicate_test, frequency_values, job_level, level_test
 
 R_KCAL = 8.314462618 / 4184
 R_L_ATM = 0.08205736608096
@@ -155,7 +157,51 @@ def pairing_row(states, spec):
                 **{'delta_'+k:None if missing else delta['delta_'+k] for k in FIELDS})
 
 
-def effective_barrier(states, spec, temperature):
+def duplicate_rows(plan, diffs, states, values, rule):
+    """Compare each lowest-of group once, and retain membership in each ensemble."""
+    config = plan.get('energy', {})
+    expressions = [config.get('reference_zero', '')]
+    expressions.extend(s[k] for s in plan['steps'] for k in ('reactant', 'product', 'ts') if s.get(k))
+    expressions.extend(d[k] for d in diffs for k in ('from', 'to'))
+    expressions.extend(expr for p in config.get('paths', []) for expr in p['states'])
+    expressions.extend(p[k] for p in config.get('ion_pairing', []) for k in ('separated', 'associated'))
+    for c in config.get('competitions', []):
+        expressions.extend([c['reference'], *(b['ts'] for b in c['branches'])])
+    ensembles = config.get('effective_barriers', [])
+    expressions.extend(expr for e in ensembles for expr in e['ts_set'] + e['reactant_set'])
+    groups = {}
+    for expr in expressions:
+        for group in terms(expr):
+            if len(group) > 1:
+                groups.setdefault(frozenset(group), group)
+    qualified = {k: values.get(k, {}) for k, state in states.items() if state.get('status') == 'verified'}
+    rows = []
+    measured = {}
+
+    def compare(group, label, declared=()):
+        for a, b in combinations(group, 2):
+            pair = frozenset((a, b))
+            mirror = pair in declared
+            if not mirror and (a not in qualified or b not in qualified):
+                continue
+            if pair not in measured:
+                measured[pair] = duplicate_test(rule, qualified.get(a, {}), qualified.get(b, {}))
+            rows.append(dict(label, pair=[a, b], declared=mirror, **measured[pair]))
+
+    for group in groups.values():
+        compare(group, dict(set='lowest_of', members=group))
+    for index, spec in enumerate(ensembles):
+        declared = {frozenset(p) for p in spec.get('mirror_pairs', [])}
+        for side in ('ts_set', 'reactant_set'):
+            for expr in spec[side]:
+                if expr not in qualified and resolve(states, expr):
+                    # A qualified sum or lowest-of expression has no frequency job of its own.
+                    qualified[expr] = {}
+            compare(spec[side], dict(set=side, barrier=spec['name'], barrier_index=index), declared)
+    return rows
+
+
+def effective_barrier(states, spec, temperature, pairs=()):
     inventories = [inventory(states, k) for k in spec['ts_set'] + spec['reactant_set'] if k in states]
     inventories = [i for i in inventories if i is not None]
     if inventories and any(i != inventories[0] for i in inventories):
@@ -168,6 +214,18 @@ def effective_barrier(states, spec, temperature):
     ts = [k for k in spec['ts_set'] if states.get(k, {}).get('g') is not None]
     rs = [k for k in spec['reactant_set'] if states.get(k, {}).get('g') is not None]
     out = dict(name=spec['name'], ts_used=ts, reactants_used=rs, delta_g=None, delta_gq=None)
+    causes = {}
+    for pair in pairs:
+        if pair['declared'] and pair['result'] != 'DUPLICATE':
+            causes.setdefault('mirror_pair_differs', []).append(pair['pair'])
+        elif not pair['declared'] and pair['result'] == 'DUPLICATE':
+            causes.setdefault('duplicate_candidates', []).append(pair['pair'])
+    if causes:
+        cause = next(iter(causes))
+        return dict(out, cause=cause, pairs=causes[cause], causes=causes)
+    if any(states.get(k, {}).get('cause') == 'mixed_level'
+           for expr in spec['ts_set'] + spec['reactant_set'] for group in terms(expr) for k in group):
+        return dict(out, cause='mixed_level')
     if ts and rs:
         for field in ('g', 'gq'):
             t, dt = ensemble(ts, field)
@@ -355,7 +413,14 @@ def project_table(ctrl, db):
     if not definitions:
         raise ValueError('empty states file')
     rules_file = ctrl.root/'plan/energy.json'
-    rules = json.loads(ctrl.ledger.verified(db, rules_file)) if config or rules_file.exists() else read_json(DATA/'references/energy.json')
+    if (config or rules_file.exists() or
+            db.execute("SELECT 1 FROM artifacts WHERE path='plan/energy.json' LIMIT 1").fetchone()):
+        rules = json.loads(ctrl.ledger.verified(db, rules_file))
+    else:
+        # Site pilots predating the energy pin use the original energy conventions.
+        rules = dict(read_json(DATA/'references/energy.json'), revision=1)
+    new_checks = rules['revision'] >= 2
+    levels, frequencies = {}, {}
     records = ctrl._records(db)
     species = {s['id']:s for s in plan['species']}
     defs = {r['state']:r for r in definitions}
@@ -375,7 +440,12 @@ def project_table(ctrl, db):
             _, gate_hash = ctrl._verdict(db, attempt, GATES[job['kind']])
             row = db.execute('SELECT parent,parent_hash FROM attempts WHERE id=?',(attempt,)).fetchone()
             raw = ctrl.ledger.verified(db, ctrl.root/'runs'/attempt/'output.log')
-            samples[job_id] = (parse(raw)[-1], dict(attempt=attempt, verdict_sha256=gate_hash, log_sha256=digest(raw)), row)
+            steps = parse(raw)
+            if new_checks:
+                levels[attempt] = job_level(steps)
+                if job['kind'] in ('min', 'ts'):
+                    frequencies[job_id] = frequency_values(steps[-1])
+            samples[job_id] = (steps[-1], dict(attempt=attempt, verdict_sha256=gate_hash, log_sha256=digest(raw)), row)
         return samples[job_id]
     states = {}
     for key, definition in defs.items():
@@ -426,6 +496,20 @@ def project_table(ctrl, db):
                 if not config:
                     row['name'] = spc['name']
         states[key] = row
+    level_jobs = []
+    for state in states.values():
+        if not new_checks or state['status'] != 'verified':
+            continue
+        for kind in ('frequency', 'single_point', 'stability'):
+            evidence = state['evidence'].get(kind)
+            if not evidence:
+                continue
+            attempt = evidence['attempt']
+            if attempt not in levels:
+                raw = ctrl.ledger.verified(db, ctrl.root/'runs'/attempt/'output.log')
+                levels[attempt] = job_level(parse(raw))
+            name = evidence.get('job') or state['small_job' if kind == 'frequency' else 'sp_job']
+            level_jobs.append(dict(state=state['id'], job=name, attempt=attempt, kind=kind, **levels[attempt]))
     irc_ends = {}
     for key, definition in defs.items():
         job = ctrl.jobs.get(definition.get('small_job'), {})
@@ -443,7 +527,8 @@ def project_table(ctrl, db):
     closed_states = [key for key, row in states.items() if row.get('g') is None
                      and (row.get('small_job') in closed or row.get('sp_job') in closed)]
     table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved,
-                           closed_states)
+                           closed_states, level_jobs=level_jobs,
+                           frequency_data={k: frequencies.get(row['small_job'], {}) for k, row in states.items()})
     for step in table['steps']:
         if step['status'] == 'unresolved':
             _connection_evidence(step, ctrl.jobs, records, states, closed)
@@ -484,6 +569,8 @@ def _connection_evidence(step, jobs, records, states, closed):
         for key in step['missing_states']:
             state = states[key]
             cause = next((closed[j] for j in (state['small_job'], state['sp_job']) if j in closed), '')
+            if not cause and state.get('cause') == 'mixed_level':
+                cause = state['fill_from']
             if not cause and state.get('stability', {}).get('status') not in (None, 'PASS', 'not planned'):
                 cause = state['fill_from']
             if not cause and key in references:
@@ -559,10 +646,19 @@ def _difference_status(rows, steps, states, irc_ends, closed_states=()):
             row['unresolved_steps'] = missing
 
 
-def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=(), closed_states=()):
+def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=(), closed_states=(),
+                   *, frequency_data=None, level_jobs=()):
     """Assemble reference expressions and comparisons from the individual state energies."""
     config = plan.get('energy', {})
     states = {k:dict(row) for k,row in states.items()}
+    checks = {}
+    if rules.get('revision', 0) >= 2:
+        checks['duplicates'] = duplicate_rows(plan, diffs, states, frequency_data or {}, rules['duplicates'])
+        checks['level'] = level_test(rules['level'], level_jobs)
+        for job in checks['level']['differing']:
+            states[job['state']].update(status='unresolved', cause='mixed_level',
+                                        fill_from='Gaussian build or level of theory differs across jobs',
+                                        **dict.fromkeys(FIELDS))
     zero = config.get('reference_zero', next(iter(states)))
     expressions = [zero, *(s[k] for s in plan['steps'] for k in ('reactant','product','ts') if s.get(k))]
     for expr in dict.fromkeys(expressions):
@@ -621,7 +717,9 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
                 steps=steps, paths=paths, conventions=c, protocol=protocol, budget=budget,
                 zero_reference=zero_ref,
                 differences=[difference(states,d) for d in diffs],
-                effective=[effective_barrier(states,e,plan['temperature_k']) for e in config.get('effective_barriers',[])])
+                effective=[effective_barrier(states, spec, plan['temperature_k'],
+                                             [p for p in checks.get('duplicates', []) if p.get('barrier_index') == i])
+                           for i, spec in enumerate(config.get('effective_barriers', []))], **checks)
     if config.get('ion_pairing'):
         table['ion_pairing'] = [pairing_row(states,spec) for spec in config['ion_pairing']]
     if protocol['solvent']['phase']=='gas':

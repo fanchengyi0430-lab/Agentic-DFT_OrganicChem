@@ -229,6 +229,8 @@ def _step(lines, first, archive_records):
                     block.append(entry.strip())
         elif line.startswith('Gaussian 16') and (m := re.search(r'(?:G16Rev|Revision )([A-Z]\.\d+)', line)):
             data['revision'] = m[1]
+            if build := re.fullmatch(r'Gaussian 16:\s+(\S+)\s+(\d{1,2}-[A-Za-z]{3}-\d{4})', line):
+                data['build'], data['build_date'] = build.groups()
         elif line.startswith('#') and _route_start(lines, i):
             pieces = [line]
             for j in range(i + 1, len(lines)):
@@ -352,6 +354,11 @@ def _step(lines, first, archive_records):
         elif line.startswith('Temperature') and (m := re.match(r'Temperature\s+('+NUMBER+r') Kelvin\.\s+Pressure\s+('+NUMBER+r') Atm', line)):
             data['thermal'].update(temperature_k=number(m[1]), pressure_atm=number(m[2]))
             loc['temperature_pressure'] = n
+        elif line.upper().startswith('ROTATIONAL CONSTANTS (GHZ):'):
+            fields = line.partition(':')[2].split()
+            data['rotational_constants_ghz'] = ([number(v) for v in fields]
+                                                if len(fields) == 3 and all(re.fullmatch(NUMBER, v) for v in fields)
+                                                else None)
         elif line.startswith('Rotational symmetry number'):
             data['thermal']['symmetry_number'], loc['symmetry_number'] = number(line.split()[-1]), n
             data['printed_symmetry'] = line.split()[-1]

@@ -115,6 +115,9 @@ class TransitionStatePilotExample(ProjectCase):
     def test_plan_sources_and_review_brief(self):
         folder = Path(self.command('review', 'packet', '--plan')['packet'])
         manifest = read_json(folder/'manifest.json')
+        radii = 'plan/rules/bonded_radii.json'
+        self.assertIn(radii, [f['path'] for f in manifest['files']])
+        self.assertEqual((folder/radii).read_bytes(), (DATA/'references/gates/bonded_radii.json').read_bytes())
         files = {f['path']:f for f in manifest['files'] if f['path'].startswith('plan/sources/')}
         self.assertEqual(set(files), {'plan/sources/'+name for name in self.plan['structure_sources']})
         with self.ctrl.ledger.transaction() as db:
@@ -309,6 +312,11 @@ class PilotRehearsal(ProjectCase):
         results = self.root/'results'
         self.assertEqual((results/'differences.csv').read_bytes(), DIFFERENCES.encode('ascii'))
         table = read_json(results/'energy-table.json')
+        self.assertEqual(table['level']['result'], 'SAME')
+        # The changes CSV also compares two subsets of the complete groups.
+        self.assertEqual(len(table['duplicates']), 13)
+        self.assertEqual(len({frozenset(p['pair']) for p in table['duplicates']}), 9)
+        self.assertTrue(all(p['result'] == 'DISTINCT' for p in table['duplicates']))
         step, = table['steps']
         self.assertEqual((step['id'], step['status'], round(step['barrier'], 2), round(step['delta_g'], 2)),
                          ('claisen', 'verified', 33.00, -17.26))
@@ -372,7 +380,7 @@ class PilotRehearsal(ProjectCase):
             self.assertNotIn('|', ' '.join(labels))
         self.assertFalse(any((results/n).exists() for n in ('si','structures','decisions.md')))
         original = {p.name:p.read_bytes() for p in results.iterdir() if p.is_file()}
-        pins = {'report.md':'cb75ea9b0993993b482b695d794656e803e9471415b9786f30379905f2bc471d',
+        pins = {'report.md':'e1db74688474d833ca00d82e5bfab7867a3525a93c7bc2006fa34042a45f332a',
                 'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
                 'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
         for name in pins.keys() & original.keys():

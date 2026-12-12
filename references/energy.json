@@ -1,8 +1,9 @@
 {
   "authored_by": "Claude",
-  "revision": 1,
+  "revision": 2,
   "review_status": "awaiting computational-chemist review",
   "origin": "carried over from the energy and scan conventions of two earlier in-house projects",
+  "revision_note": "Revision 2 adds the duplicate test and the level test. Both follow the QCORR module of AQME (MIT licence); see docs/RELATED-WORK.md.",
   "one_atom": {
     "rule": "A species of one atom has no optimisation and no frequency job. Its energy is its large-basis single point. Enthalpy correction: 5/2 RT. Gibbs correction: 5/2 RT minus T times the Sackur-Tetrode translational entropy of an ideal gas at the plan temperature and pressure, for the mass below and an electronic degeneracy of 1 (closed-shell atoms and ions only). No rotational or vibrational term, symmetry number 1, and the quasi-harmonic value equals the harmonic one.",
     "masses_amu": {"H": 1.00783, "Li": 7.01600, "F": 18.99840, "Na": 22.98977, "Cl": 34.96885, "K": 38.96371, "Br": 78.91834},
@@ -22,5 +23,28 @@
   },
   "standard_state": "Ideal gas at plan pressure. Add RT ln(C°RT/p°) per separated species only for an explicitly planned concentration.",
   "symmetry": "Use the printed symmetry number. Compare it with the rotational symmetry of the final geometry and warn with RT ln(expected/printed) on disagreement. Note a discrepancy between the geometry and the plan. If geometry analysis is unavailable, say so and use the planned number for the comparison.",
-  "effective_barrier": "Difference of Boltzmann ensemble free energies at the plan temperature."
+  "effective_barrier": "Difference of Boltzmann ensemble free energies at the plan temperature.",
+  "duplicates": {
+    "origin": "new in revision 2; the test and both limits are the defaults of the duplicate filter of AQME's QCORR (dup_threshold 0.0001, ro_threshold 0.1)",
+    "applies_to": "every pair of verified states inside one set of alternatives: the members of a 'lowest of' group (a|b|c), and the members of each ts_set and each reactant_set of an effective barrier",
+    "measure": "from each state's frequency job: the final electronic energy, the printed sum of electronic and thermal enthalpies, the printed sum of electronic and thermal free energies (hartree), and the three rotational constants printed last in the frequency step (GHz)",
+    "max_energy_difference_hartree": 0.0001,
+    "max_rotational_difference_ghz": 0.1,
+    "rotational_difference": "square root of the sum of the three squared differences",
+    "duplicate": "each of the three energy differences is below the energy limit and the rotational difference is below its limit",
+    "not_tested": "A pair is recorded as not tested when either state lacks three printed rotational constants. It then counts as distinct, as in AQME.",
+    "lowest_of": "A duplicate pair in a 'lowest of' group changes no value. The table and the report name the pair.",
+    "ensemble": "A duplicate pair inside a ts_set or a reactant_set leaves the effective barrier unresolved, with the cause duplicate_candidates and the pairs named. The lead then removes one member from the plan or declares the pair under mirror_pairs.",
+    "mirror_pairs": "Mirror-image shapes have equal energies and rotational constants, so this test cannot tell them from one shape counted twice. Where both mirror images are separate shapes of an achiral species, the plan lists the pair under the effective barrier's mirror_pairs and both are counted. A declared pair that does not test as a duplicate leaves the barrier unresolved, with the cause mirror_pair_differs.",
+    "limitation": "The rotational limit is absolute. For a large molecule, whose constants are small, the energy limit carries the test."
+  },
+  "level": {
+    "origin": "new in revision 2; follows the full check of AQME's QCORR, which compares program, grid, level of theory, dispersion and solvation over a set of calculations",
+    "applies_to": "every job whose output feeds a verified state of one table: frequency jobs, single-point jobs and stability jobs",
+    "program": "Gaussian's build line (for example ES64L-G16RevC.01 3-Jul-2019) must be the same in every job of the table. A job whose output has no build line is named in the table and the report and is not counted as a difference; a real Gaussian output always has the line",
+    "route": "within one kind of job, the method and basis, the integration-grid keyword, the solvation keyword and the dispersion keyword of the echoed route must be the same in every job, compared over all execution steps and ignoring case; an absent keyword is a value",
+    "result": "SAME or DIFFERENT, with the common values and every job that differs",
+    "on_difference": "A state is unresolved, with the cause mixed_level, when one of its jobs differs from the most common value: the most common build over all jobs, or the most common route values among jobs of its kind. Where no value is the single most common one, every state with a job in that comparison is unresolved. Relative energies that use an unresolved state are withheld as for any other unresolved state.",
+    "note": "Each job's route is already checked against the generated input. This test adds the program build and covers the table as a whole."
+  }
 }

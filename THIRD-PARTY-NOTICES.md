@@ -16,6 +16,38 @@ None. No file in this repository is copied from another project.
 
 The twenty logs under `examples/ts-pilot/replay` are output of Gaussian 16 from this project's own cluster run, with site details removed. Each begins with Gaussian's copyright banner, kept as the program printed it.
 
+## Rules and values adopted from other projects
+
+| Project | Licence | What was adopted | Where |
+|---|---|---|---|
+| [AQME](https://github.com/TheAlegreGroup/aqme), module QCORR | MIT, Copyright (c) 2020 jvalegre | The duplicate test and its two limits (0.0001 hartree, 0.1 GHz). The list of items compared across a set of calculations (program, grid, level of theory, dispersion, solvation). The bonded definition of the isomerisation filter with its two fractions (0.50, 1.10) and the van der Waals and covalent radii of twelve elements from its tables. | `references/energy.json` (revision 2), `references/gates/minimum.json` (revision 3), `references/gates/bonded_radii.json` |
+
+No AQME code is included. The rules were written anew in this repository's own code from the published defaults. AQME's licence text is reproduced below because the two radius tables are copied values.
+
+```text
+MIT License
+
+Copyright (c) 2020 jvalegre
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Packages installed by the optional extras
 
 The core of the tool uses the Python standard library only. The installer adds these pinned packages for reading drawings, preparing structures and drawing diagrams. They are installed from PyPI beside the tool and are not part of this repository. The same versions are pinned for Windows x64 and Apple silicon. Licences are as each package declares on PyPI, read on 11 December 2026.

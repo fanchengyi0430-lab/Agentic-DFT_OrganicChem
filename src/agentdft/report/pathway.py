@@ -386,6 +386,28 @@ def spin_summary(states):
         yield f"The unpaired electron sits on the planned atom in {sum(r['passed'] for r in located)} of {len(located)} minima."
 
 
+def level_lines(table):
+    level = table.get('level')
+    if not level:
+        return []
+    if level['result'] == 'DIFFERENT':
+        states = ', '.join(sorted({j['state'] for j in level['differing']}))
+        return [f"Warning: the Gaussian build or level of theory differs for {states}. "
+                "Relative energies using these states are withheld."]
+    if not level['routes']:
+        return ["Level of theory — no verified job to compare."]
+    kinds = []
+    for kind, routes in level['routes'].items():
+        values = '; '.join(' '.join(v for v in r.values() if v != 'none') for r in routes)
+        kinds.append(f"{kind.replace('_', '-').capitalize()} jobs: {values}.")
+    build = (f"one Gaussian build for every job ({level['build']}, {level['date']})" if level['build']
+             else "no job prints a Gaussian build line")
+    missing = " Some jobs print no build line." if level['missing_build'] and level['build'] else ""
+    own = (" Gaussian writes the route of a frequency step that follows an optimisation itself (SCRF=Check)."
+           if any(r['solvation'] == 'scrf=check' for routes in level['routes'].values() for r in routes) else "")
+    return [f"Level of theory — {build}; the routes agree within each kind of job.{missing} " + ' '.join(kinds) + own]
+
+
 def write_pathway(ctrl, db, history, entries, lead, flags=()):
     table = project_table(ctrl, db)
     from ..verify.publication import report_sections
@@ -441,6 +463,10 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
         for warning in s['warnings']:
             lines += ['', f"{s['name']} — {warning['code']}. Printed {warning['printed']}, expected {warning['expected']}, "
                           f"RT ln(expected/printed) {fmt(warning['rt_log_ratio_kcal'])} kcal/mol."]
+    duplicates = {tuple(sorted(p['pair'])) for p in table.get('duplicates', [])
+                  if p['set'] == 'lowest_of' and p['result'] == 'DUPLICATE'}
+    for a, b in sorted(duplicates):
+        lines += ['', f"{a} and {b} are the same structure (duplicate test)."]
     for note in [*check_warnings, *other_notes]:
         lines += ['', note]
     lines += ['', '## Differences and elementary barriers', '',
@@ -473,6 +499,17 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
         else:
             lines.append(f"- {path['id']} — {' → '.join(map(name, path['states']))}. Highest forward span — incomplete.")
     for row in table['effective']:
+        if 'duplicates' in table and row['delta_g'] is None:
+            explanations = {'duplicate_candidates': 'candidate structures test as duplicates',
+                            'mirror_pair_differs': 'a declared mirror pair did not pass the duplicate test',
+                            'mixed_level': 'the Gaussian build or level of theory differs'}
+            why = []
+            for cause, pairs in row.get('causes', {row.get('cause'): []}).items():
+                reason = explanations.get(cause, 'the required state or connected step is unresolved')
+                names = ', '.join(' and '.join(pair) for pair in pairs)
+                why.append(f"{reason} ({names})" if pairs else reason)
+            lines.append(f"- {row['name']} — effective barrier unresolved because " + ' and '.join(why) + '.')
+            continue
         lines.append(f"- {row['name']} — Boltzmann effective barrier {fmt(row['delta_g'])} kcal/mol "
                      f"({', '.join(map(name, row['ts_used']))} over {', '.join(map(name, row['reactants_used']))}).")
     lines += ['', *check_lines, '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
@@ -488,6 +525,8 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
               if atoms else 'Symmetry numbers are used as printed.'), '']
     lines.extend(f"- {s['name']}: {s['symmetry_number']:g}" for s in table['states'] if s.get('symmetry_number'))
     lines.append('')
+    for line in level_lines(table):
+        lines += [line, '']
     c = conventions['concentration_mol_l']
     lines.append(conventions.get('standard_state') or (f'Concentration standard state {c} mol/L. Each separated species contributes RT ln(C°RT/p°).'
                  if c is not None else 'Gas-phase pressure standard state.'))

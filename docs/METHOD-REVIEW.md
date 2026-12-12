@@ -2,7 +2,7 @@
 
 This packet is for the computational chemist who reviews the method menu and the scientific thresholds (requirement R-32 in [SPEC.md](SPEC.md), section 8). On 3 December 2026 the user decided to make the repository public as a demonstration before this review. The review decides whether a method entry may be used beyond the repository’s own examples.
 
-Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from what worked on those projects and on the examples in this repository. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and all three protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
+Every value below was written by an AI agent (Claude). The protocol was carried over from two earlier in-house projects. The thresholds come from those projects, the examples in this repository and the published AQME defaults identified below. None of them comes from a benchmark study. Each rule file therefore says `"review_status": "awaiting computational-chemist review"`, and all three protocol entries have the status `pilot`, which makes them usable only for the repository's own examples. A user project needs an entry with the status `vetted`. Your review decides whether an entry gets that status.
 
 ## What is asked of you
 
@@ -58,6 +58,8 @@ File: `references/energy.json`.
 - **Standard state.** Ideal gas at the plan's pressure for each separate molecule. A concentration correction of RT ln(C°RT/p°) per separate species is added only when the plan names a concentration. At 298.15 K and 1 mol/L that is 1.89 kcal/mol per species.
 - **Symmetry.** The tool uses the rotational symmetry number that Gaussian prints. A disagreement with the rotational symmetry of the final geometry gives a warning with RT ln(expected/printed). A difference between the geometry and the plan gives a note. The printed number is used in both cases.
 - **Conformers.** A state is represented by its lowest qualified conformer. Each conformer is optimized and gets its own frequencies and single point. A plan may also ask for an "effective barrier", the difference of Boltzmann-weighted free energies of the two sets of conformers.
+- **Duplicate shapes (revision 2).** Before shapes of one species are compared or averaged, each pair is tested for being one structure found twice. Two shapes are duplicates when their electronic energy, enthalpy and Gibbs energy from the frequency job each differ by less than 0.0001 hartree (0.06 kcal/mol) and their rotational constants differ by less than 0.1 GHz (root of the summed squares). In a "lowest of" group a duplicate changes no value and is named in the table. In an effective barrier a duplicate leaves the barrier unresolved until the lead removes one member or declares the pair as mirror images of an achiral species, which are both counted. Counting one structure twice would shift a Boltzmann-averaged free energy by up to RT ln 2 (0.41 kcal/mol at 298.15 K). The test and both limits are the defaults of AQME's duplicate filter. See questions 47 and 48.
+- **One level of theory per table (revision 2).** All jobs that feed one table must come from the same Gaussian build, and all jobs of one kind (frequency, single point, stability) must have the same method, basis set, integration grid, solvation and dispersion in their routes. A state whose job differs from the most common value is unresolved, and relative energies that use it are withheld. The list of compared items follows AQME's full check. Gaussian writes the route of a frequency step that follows an optimisation itself (`Geom=AllCheck Guess=TCheck SCRF=Check`), so `scrf=check` appears among the compared values of gas-phase jobs. See question 49.
 - **Units and rounding.** Absolute energies in hartree, differences in kcal/mol, two decimals in tables and one in diagrams.
 
 Questions
@@ -68,6 +70,12 @@ Questions
 11. Is it right to take Gaussian's printed symmetry number and only warn on a mismatch? A structure that is slightly off its true symmetry is given a symmetry number of 1. This happened in the first Diels–Alder run: cyclohexene was given 1 where its half-chair has 2 (question 34).
 12. Is "lowest conformer per state" acceptable as the default? When should Boltzmann weighting be required?
 13. Two decimals in kcal/mol suggest more precision than the method has. Would you change the rounding or add a standing sentence about accuracy to every report? If so, what should it say?
+
+Questions on revision 2
+
+47. Are 0.0001 hartree and 0.1 GHz the right limits for calling two shapes one structure? The rotational limit is absolute, so for a large molecule the energy limit carries the test.
+48. Mirror-image shapes pass as duplicates. Is it right to leave the decision to count both to the lead, recorded in the plan?
+49. Should a different Gaussian build alone (same route) withhold relative energies, as now, or only give a warning?
 
 ## 3. Checks on each calculation
 
@@ -86,7 +94,11 @@ Files: `references/gates/*.json`. A check gives PASS, RETRY (a listed repair is 
 | Radical location (`spin.json`, revision 2) | For minima with declared centres the sum of their final frequency-step Mulliken spin densities must reach 0.5 per unpaired electron. A lower sum gives HOLD; densities missing from a completed frequency step give ERROR. A job that stopped before that step is judged by its other checks. |
 | Planned bonds | between 0.65 and 1.3 times the sum of the covalent radii |
 | Atoms not bonded in the plan | farther apart than 1.15 times the sum of the covalent radii |
+| Planned bonds, second test (revision 3) | must count as bonded: closer than the larger of 0.50 times the sum of the van der Waals radii and 1.10 times the sum of the covalent radii in `bonded_radii.json`. For carbon–carbon that is 1.70 Å, where the first test allows 1.98 Å |
+| Atoms not bonded in the plan, second test (revision 3) | must not count as bonded by the same definition. For carbon–hydrogen that is 1.40 Å, where the first test allows 1.23 Å; for hydrogen–hydrogen 1.09 Å, where the first test allows 0.71 Å |
 | Stereochemistry | every planned descriptor is read back from the final geometry |
+
+The second test is the bonded definition of AQME's isomerisation filter with AQME's own radius tables. It is applied to minima only, in addition to the first test. In the 34 passing minima of the five finished projects checked here the longest planned bond was at 94 % of the new limit and the closest unplanned contact at 132 %, so all 34 still pass.
 
 **Transition state** (`transition_state.json`)
 
@@ -117,7 +129,9 @@ A frozen-bond starting structure (`constrained.json`) gets the same mode check w
 
 **Single point** (`single_point.json`): geometry identical to the parent within 0.0001 Å, SCF converged, the protocol's route. Revision 2 applies to plans with a one-atom species, a comparison of counterion placements or an open-shell species; other plans keep revision 1. It also requires the route in the log to be the route of the input the tool generated, which for a single point from a checkpoint ends in `Geom=AllCheck Guess=Read`; it applies the planned placement windows; and for a species of one atom it checks element, charge and multiplicity in place of the comparison with a parent.
 
-**Open shells** (`spin.json`, `stability.json`): ⟨S²⟩ before annihilation within 10 % of S(S+1), otherwise HOLD. A reported wavefunction instability gives HOLD. Neither check changes the method by itself. Both are new and have not yet been applied to a real open-shell calculation.
+**Open shells** (`spin.json`, `stability.json`): ⟨S²⟩ before annihilation within 10 % of S(S+1), otherwise HOLD. A reported wavefunction instability gives HOLD. Neither check changes the method by itself. Both checks ran in the radical example.
+
+AQME tests ⟨S²⟩ after annihilation against the same 10 %; this tool tests the value before annihilation, which is the stricter of the two (in the radical example the values before annihilation reach 0.808 and those after stay at 0.750 to 0.751), so nothing was changed.
 
 **Internal consistency of an output file** (`log_consistency.json`): temperature, pressure, the sum of electronic energy and thermal correction, and the final geometry must agree between the places where Gaussian prints them.
 
@@ -131,6 +145,11 @@ Questions
 19. Is "same structure" well defined by 0.05 Å, 0.2 Å and 0.1 kcal/mol?
 20. Is 10 % the right tolerance for spin contamination before annihilation? Should it differ between minima and transition states?
 21. Should a stability test be required for every transition state of a closed-shell reaction, or only when an agent suspects diradical character? Today it runs only when a plan asks for it.
+
+Questions on revision 3
+
+50. Is AQME's bonded definition a sound second test for minima? Are there ordinary organic minima it would stop, for example a short strong hydrogen bond with an O···H distance below 1.31 Å?
+51. The van der Waals table is copied from AQME, which calls it Bondi's; its hydrogen radius is 1.09 Å, not Bondi's 1.20 Å. Should the values be replaced by a set you prefer?
 
 ## 4. Automatic repairs
 

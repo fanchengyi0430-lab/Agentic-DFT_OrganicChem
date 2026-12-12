@@ -428,6 +428,16 @@
                 },
                 "minItems": 1
               },
+              "mirror_pairs": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {"type": "string", "minLength": 1},
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                }
+              },
               "reactant_set": {
                 "type": "array",
                 "items": {

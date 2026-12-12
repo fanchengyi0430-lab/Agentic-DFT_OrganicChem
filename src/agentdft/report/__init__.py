@@ -101,7 +101,7 @@ def write(controller, flags=(), *, db=None):
     from .extras import build, publish_extras, requested
     flags = requested(controller,flags)
     with (controller.ledger.transaction() if db is None else nullcontext(db)) as db:
-        from .pathway import LeadHistory, imaginary_note, reviewer_checkpoints
+        from .pathway import LeadHistory, imaginary_note, level_lines, reviewer_checkpoints
         lead = LeadHistory(db) if 'energy' in controller.plan or (controller.plan['steps'] and not flags) else None
         history, entries = verdict_history(controller, db, lead)
         if 'energy' in controller.plan:
@@ -146,6 +146,9 @@ def write(controller, flags=(), *, db=None):
             if current:
                 bind_report(controller,current)
             return {'report': 'results/report.md', **publish_extras(controller,db,extras)}
+        if current and current.get('level', {}).get('result') == 'DIFFERENT':
+            from .pathway import write_pathway
+            return write_pathway(controller, db, history, entries, LeadHistory(db), flags)
         table = assemble(controller, db, current)
         table['verdict_history'] = entries
         row = table['states'][0]
@@ -171,7 +174,7 @@ def write(controller, flags=(), *, db=None):
             f"Gas phase, {p['grid']} grid, {p['dispersion']}.", '',
             f"Own-state thermal corrections in hartree are {row['h_correction']} for H and {row['g_correction']} for G.", '',
             f"Harmonic G {row['g']:.9f} Eh and quasi-harmonic G {row['gq']:.9f} Eh.", '',
-            *check_lines, '## Conventions', '',
+            *check_lines, '## Conventions', '', *[f"- {line}" for line in level_lines(table)],
             *[f"- {k.replace('_', ' ')} — {v}" for k, v in c.items()], '',
             '## Evidence and cost', '',
             *[f"- {kind.replace('_', ' ')} — [Gaussian evidence](../{ref['output']}) and [gate](../{ref['gate']})."

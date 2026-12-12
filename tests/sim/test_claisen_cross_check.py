@@ -77,12 +77,12 @@ class ClaisenCrossCheck(ProjectCase):
         table_bytes = (results/'energy-table.json').read_bytes()
         self.command('report')
         plain_packet = packet()
-        # Captured on the unmodified checkout from this deterministic simulation.
-        self.assertEqual(digest(report.read_bytes()), '160ead657137f17fcccd74099be5d12d54fb94bebc4ab59fc6fb6e6ccedccac1')
+        # Deterministic report and packet before requesting the optional cross-check.
+        self.assertEqual(digest(report.read_bytes()), 'a7c8d37c12e50500eabe734e911fb5f06488c30164c822e9aa256f6a4dff10b7')
         self.assertEqual(digest((plain_packet/'manifest.json').read_bytes()),
-                         'f2ad7602b34a1fb1b8f30053ea2d058bb701e52b3ade2056c88c0b9383240447')
+                         'de5b17734856d6d8932343af09e7d3d6461ac5d8e913f1b3fcc749bac77fdb8e')
         self.assertEqual(digest((plain_packet/'REVIEW.md').read_bytes()),
-                         '09e0e3c07116a49f4e01c1ab149c8d58c332a8c68ebba49187338927b4f7e0ed')
+                         'db26a090fea1e694e35ff2bcd95e99f9022fed6fb97b2fef228896e5ccc4ee67')
         self.assertFalse(check_path.exists())
 
         check = self.command('energies', '--cross-check')['cross_check']
