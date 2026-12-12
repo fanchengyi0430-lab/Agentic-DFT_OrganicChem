@@ -95,7 +95,7 @@ class RecoveryTests(unittest.TestCase):
     def test_irc_direction_ladder_is_pinned(self):
         code = 'irc_direction'
         short = 'IRC=(RCFC,Forward,MaxPoints=40,StepSize=5)'
-        self.assertEqual(self.table['revision'], 8)
+        self.assertEqual(self.table['revision'], 9)
         self.assertEqual(self.apply(code)[0], short)
         with self.assertRaisesRegex(ValueError, '^recovery ladder exhausted$'):
             self.apply(code, [code])

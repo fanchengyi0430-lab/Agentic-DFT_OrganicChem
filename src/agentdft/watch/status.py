@@ -51,7 +51,7 @@ def _settled(ctrl,db):
     if db.execute('SELECT 1 FROM attempts WHERE spent IS NULL OR collected=0').fetchone():
         return False
     from ..controller.questions import questions
-    from ..graph import dependents, readiness
+    from ..graph import REPLACED, dependents, readiness
     from ..search import allowances, closures
     records = ctrl._records(db)
     ladders = allowances(ctrl,db)
@@ -59,7 +59,7 @@ def _settled(ctrl,db):
     settled = set(closed)
     for key,job in ctrl.jobs.items():
         state = readiness(ctrl.jobs,key,records,set(),0,0)
-        if state=='passed':
+        if state in ('passed', REPLACED):
             settled.add(key)
         elif state in ('closed','skipped') or ('rung' in job and ladders[job['step']][job['rung']-1]['state'] in ('left','not needed')):
             settled.update(dependents(ctrl.jobs,[key]))

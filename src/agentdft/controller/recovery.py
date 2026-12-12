@@ -132,6 +132,8 @@ def recover(table, job, verdict, decision, history, raw, route, rows, resources,
             previous_energy=None):
     code = decision.get('recipe', verdict.get('retry_code'))
     recipe = table['recipes'].get(code)
+    if code == 'displaced_ends':
+        raise ValueError('displaced_ends replaces an IRC pair and cannot create a retry attempt')
     if code == 'resubmit':
         if not (recipe and table['revision'] >= 2 and recipe.get('after_scheduler_hold') and recipe.get('lead_selected')
                 and recipe['source'] == 'submitted' and verdict['disposition'] == 'HOLD' and verdict['reasons']

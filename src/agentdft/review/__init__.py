@@ -8,6 +8,7 @@ import time
 import unicodedata
 
 from ..energy.pathway import project_table, publish_table, record_table, review_digest, stability_result
+from ..controller import displacement
 from ..io import DATA, digest, encoded, project_stage, publish
 from ..report.pathway import competition_lines, pairing_lines, imaginary_notes, report_steps, step_line
 from ..transport.helper import file_hash
@@ -55,7 +56,8 @@ def _ancestors(ctrl, db, jobs):
         if not definition.get('reviewer_checkpoint'):
             raise ValueError('expected a planned reviewer checkpoint: ' + job)
         parent = definition.get('parent')
-        ctrl._qualified_parent(db, parent)
+        selected = displacement.for_end(db, ctrl.jobs, job)
+        ctrl._qualified_parent(db, selected['ts_job'] if selected else parent)
         while parent and parent not in sources:
             sources.add(parent)
             ancestor = ctrl.jobs[parent]
@@ -103,7 +105,7 @@ def _spin_line(ctrl,db,key,row,raw,checked,species):
     return f"- {key} ({row['id']}) — S² {values or 'unreported'}; largest spin densities: {centres or 'unreported'}; stability: {status}."
 
 
-def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross_check=None):
+def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross_check=None, displaced_jobs=(), displacement_available=False):
     checkpoints = {'plan': ('the plan before approval', 'The plan,'),
                    'table': ('the final energy table', 'The final energy table.')}
     sections = [checkpoints[checkpoint]] if checkpoint in checkpoints else []
@@ -111,7 +113,9 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross
         job = ctrl.jobs[key]
         parent = ctrl.jobs[job['parent']]
         step = parent.get('step') or job.get('step')
-        if parent['kind'] == 'ts':
+        if key in displaced_jobs and parent['kind'] == 'irc':
+            sections.append(('the displaced starts before the end minima', 'An optimised end of the path'))
+        elif parent['kind'] == 'ts':
             title = 'the transition state' + (f' of step {step}' if step else '') + ' before its IRC'
             sections.append((title, 'The first transition state'))
         elif parent['kind'] == 'irc':
@@ -124,6 +128,15 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross
     for title, marker in dict.fromkeys(sections):
         prefix = '- **' + marker if marker else 'A packet:'
         paragraph = next(s for s in role.splitlines() if s.startswith(prefix))
+        if displaced_jobs and marker == 'An optimised end of the path':
+            guidance = next(s.strip() for s in role.splitlines() if s.startswith("  Where the check's"))
+            if title == 'the displaced starts before the end minima':
+                paragraph = ('Review the stopped paths and proposed starting geometries now. The checks on the '
+                             'optimised minima require their finished outputs. ' + guidance)
+            else:
+                paragraph += ' ' + guidance
+        if checkpoint == 'table' and table and any(s.get('path_evidence') == 'displacement' for s in table['steps']):
+            paragraph += ' ' + next(s.strip() for s in role.splitlines() if s.startswith('  Where a step is marked'))
         lines.extend(['## ' + title, '', '> ' + paragraph.removeprefix('- '), ''])
     if checkpoint == 'plan':
         plan = ctrl.plan
@@ -140,6 +153,10 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross
                       "A job marked `reviewer_checkpoint` does not start, even then, until a reviewer's agreement has been recorded for it.", '',
                       *_checkpoint_lines(plan.get('jobs', ctrl.jobs)), '',
                       'The final energy table has its own review, and the report shows its status.', ''])
+        if displacement_available and any(j['input']['type'] == 'irc_end' for j in ctrl.jobs.values()):
+            lines.extend(['After an IRC direction exhausts its short-step retry, a lead decision can instead '
+                          'release both end minima from the displaced transition state. Their planned reviewer '
+                          'checkpoints still apply.', ''])
         for s in plan['species']:
             if len(s['atoms'])==1:
                 lines.extend([f"{s['name']}: one atom. Single point only; its thermal terms are computed by the tool (ideal-gas translation).",''])
@@ -218,6 +235,9 @@ def build_packet(ctrl, checkpoint, jobs=()):
         for name in sorted({j['input']['file'] for j in ctrl.jobs.values() if j['input']['type'] == 'file'}):
             copy('inputs/'+name, 'plan/inputs/'+name)
         role = (DATA/'agents/reviewer.md').read_bytes()
+        displacement_available = json.loads((stage/'plan/recovery.json').read_bytes())['revision'] >= 9
+        if not displacement_available:
+            role = re.sub(rb'\r?\n\r?\n  Where (?:the check\'s `geometry_source`|a step is marked)[^\r\n]*', b'', role)
         add('reviewer.md', role)
         manifest = dict(checkpoint=checkpoint, jobs=jobs, files=files)
         sources = []
@@ -259,9 +279,18 @@ def build_packet(ctrl, checkpoint, jobs=()):
                     checked = json.loads((stage/folder/'check.json').read_bytes())
                     raw = (stage/folder/'output.log').read_bytes()
                     spin_lines.append(_spin_line(ctrl,db,key,row,raw,checked,radicals[ctrl.jobs[key]['species']]))
+        displaced_jobs = []
+        for key in jobs:
+            job = ctrl.jobs[key]
+            end = key if job['input']['type'] == 'irc_end' else job.get('parent')
+            if end and (selection := displacement.for_end(db, ctrl.jobs, end)):
+                displaced_jobs.append(key)
+                path = 'displacement/' + selection['ts_attempt'] + '.json'
+                if not (stage/path).exists():
+                    add(path, encoded(selection))
         if table:
             table = dict(table, steps=report_steps(ctrl, db, table))
-        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines, cross_check))
+        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines, cross_check, displaced_jobs, displacement_available))
         raw = encoded(manifest)
         (stage/'manifest.json').write_bytes(raw)
         for path in stage.rglob('*'):

@@ -8,6 +8,13 @@ from urllib.parse import quote
 from ..io import digest, publish
 
 
+DISPLACEMENT_LABEL = 'connected by displacement, not by IRC'
+
+
+def end_name(ref):
+    return 'displaced end' if ref.get('path_evidence') == 'displacement' else 'IRC end'
+
+
 def review_digest(table):
     """Bind the original scientific table. IRC reference annotations describe those same levels."""
     excluded = {'review', 'zero_reference'}
@@ -16,7 +23,9 @@ def review_digest(table):
     payload = {k: v for k, v in table.items() if k not in excluded}
     if 'steps' in payload:
         annotations = {'energy_reference', 'ts_passed', 'path_connected', 'missing_energy_reasons'}
-        payload['steps'] = [{k:v for k,v in step.items() if k not in annotations} for step in payload['steps']]
+        payload['steps'] = [{k:v for k,v in step.items() if k not in annotations or
+                             (k == 'path_connected' and step.get('path_evidence') == 'displacement')}
+                            for step in payload['steps']]
     if 'paths' in payload:
         payload['paths'] = [dict(path, highest_span={k:v for k,v in path['highest_span'].items() if k != 'energy_reference'})
                             if path.get('highest_span') else path for path in payload['paths']]
@@ -182,6 +191,8 @@ def _path(ax, path, states, values, steps, renderer, offset=None):
             for prior in ids[:i+1]:
                 if prior in values:
                     spans.append((values[t] - values[prior], prior, t))
+        if step.get('path_evidence') == 'displacement' and step.get('path_connected'):
+            labels.append(DISPLACEMENT_LABEL)
         notes.extend(f'{step_id}   ' + label for label in labels)
     if complete and spans:
         span, start, end = max(spans, key=lambda item: item[0])
@@ -229,10 +240,10 @@ def _fit_level_labels(fig, renderer):
 def _irc_offset(ref):
     gap = ref['gap_kcal']
     if gap is None:
-        return 'The IRC end has no qualified energy.'
+        return f'The {end_name(ref)} has no qualified energy.'
     if ref['chosen']['id'] == ref['irc_end']['id']:
-        return 'The IRC end is the zero (gap 0.00 kcal/mol).'
-    return f"The IRC end lies {abs(gap):.2f} kcal/mol {'below' if gap < 0 else 'above'} it."
+        return f'The {end_name(ref)} is the zero (gap 0.00 kcal/mol).'
+    return f"The {end_name(ref)} lies {abs(gap):.2f} kcal/mol {'below' if gap < 0 else 'above'} it."
 
 
 def render(table, output, *, from_project=False):
@@ -267,7 +278,7 @@ def render(table, output, *, from_project=False):
         elif ref and ref['gap_kcal'] is not None:
             lines.append(f"Zero is {ref['chosen']['name']}. {_irc_offset(ref)}"
                          if ref['chosen']['id'] != ref['irc_end']['id'] else
-                         f"Zero is {ref['chosen']['name']}, the IRC end (gap 0.00 kcal/mol).")
+                         f"Zero is {ref['chosen']['name']}, the {end_name(ref)} (gap 0.00 kcal/mol).")
         elif ref and ref['chosen'] and ('|' in ref['expression'] or ' + ' in ref['expression']):
             lines.append(f"Zero is {ref['chosen']['name']}. {_irc_offset(ref)}")
         lines += ['//'.join(levels), '   ·   '.join([*conditions,'harmonic [quasi-harmonic]'])]

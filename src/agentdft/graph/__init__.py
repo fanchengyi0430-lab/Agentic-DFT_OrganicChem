@@ -209,9 +209,14 @@ def dependents(jobs, roots):
     return affected
 
 
+REPLACED = 'replaced by displacement'
+
+
 def readiness(jobs, job_id, records, reviewed, remaining, cost):
     job = jobs[job_id]
     own = records.get(job_id, {})
+    if own.get('displacement'):
+        return REPLACED
     if own.get('passed'):
         return 'passed'
     if own.get('closed'):
@@ -225,9 +230,12 @@ def readiness(jobs, job_id, records, reviewed, remaining, cost):
         parents.append(job['parent'])
     if job.get('same_as'):
         parents.append(job['same_as'])
-    if any(not records.get(parent, {}).get('passed') for parent in parents):
+    selected = records.get(job.get('parent'), {}).get('displacement', {})
+    displaced_end = job_id in selected.get('ends', {})
+    if any(not records.get(parent, {}).get('passed')
+           and not (displaced_end and parent in selected['directions']) for parent in parents):
         return 'parent not qualified'
-    if job['input']['type'] == 'irc_end':
+    if job['input']['type'] == 'irc_end' and not displaced_end:
         sides = records[job['parent']]['measurements']['sides']
         qualified = {r['attempt'] for r in records.values() if r.get('passed')}
         if job['input']['side'] not in {s['side'] for s in sides} or any(s['attempt'] not in qualified for s in sides):

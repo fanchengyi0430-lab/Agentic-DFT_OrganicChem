@@ -4,6 +4,8 @@
   "review_status": "awaiting computational-chemist review",
   "origin": "new; written for the plain-language account of decisions",
   "reasons": {
+    "displaced_sides_ambiguous": "The two sides of the reaction mode could not be told apart from the reacting bonds.",
+    "displaced_end_not_below_ts": "An end reached by displacement is not below the transition state.",
     "spin_location": "The unpaired electron was not found on the atom where the plan expected it.",
     "spin_density_not_reported": "The calculation did not record where the unpaired electron sits.",
     "max_steps": "The optimization ran out of steps.",
@@ -75,6 +77,7 @@
     "pilot_difference_frequency_cm1": "A vibrational frequency differed from the reference by more than the allowed amount."
   },
   "recipes": {
+    "displaced_ends": "Moved the transition state along its reaction mode in both directions and optimised each end, because the reaction-path calculation stopped early twice.",
     "max_steps": "The final geometry was selected as the starting point for another optimization.",
     "internal_coordinates": "The final geometry was selected for a fresh attempt to describe the atomic movements.",
     "scf_failure": "A different procedure for finding the electron distribution was selected for the repeat.",
@@ -91,6 +94,7 @@
     "disk": "A revised allocation of computing resources was selected for the repeat after the storage problem."
   },
   "decisions": {
+    "displaced_ends": "The lead agent replaced both reaction-path directions with starts from the displaced transition state.",
     "retry": "The lead agent authorized another attempt.",
     "withdraw": "The lead agent withdrew the retry before it was submitted.",
     "close": "The lead agent closed this branch of the calculation.",

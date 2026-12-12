@@ -1,8 +1,8 @@
 {
   "authored_by": "Claude",
-  "revision": 8,
+  "revision": 9,
   "review_status": "awaiting computational-chemist review",
-  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well. Revision 5 removes the unchanged first retry for an early IRC stop. Revision 6 gives both imaginary-mode recipes a shared grid ladder for a soft mode that survives displacement at unchanged energy. Revision 7 guides the lead's one retry of a settled minimum in a two-point cycle after the December pilot. Revision 8 follows two ion-pair runs that stopped at opposite end minima and an attended restart from the product end's lowest step. The user approved two restarts from the lowest step with the intended structure, first on the original route and then with periodic force constants.",
+  "origin": "carried over from the fixed protocol and recovery lists of two earlier in-house projects. Revision 1 adds the lead's answer to a held transition-state search found in the first live pilot. Revision 2 adds a resubmission after a stop by the scheduler alone, which until then only the ethylene pilot allowed. Revision 3: follow_imaginary. Revision 4: follow_imaginary is also accepted when the convergence recheck at the frequency geometry missed as well. Revision 5 removes the unchanged first retry for an early IRC stop. Revision 6 gives both imaginary-mode recipes a shared grid ladder for a soft mode that survives displacement at unchanged energy. Revision 7 guides the lead's one retry of a settled minimum in a two-point cycle after the December pilot. Revision 8 follows two ion-pair runs that stopped at opposite end minima and an attended restart from the product end's lowest step. The user approved two restarts from the lowest step with the intended structure, first on the original route and then with periodic force constants. Revision 9 adds displaced_ends, the lead's answer to a reaction path that stopped early twice.",
   "default_max_attempts": 3,
   "imaginary_ladder": {
     "max_energy_difference_hartree": 0.000001,
@@ -87,6 +87,22 @@
       "changes": [
         "short_direction"
       ]
+    },
+    "displaced_ends": {
+      "lead_selected": true,
+      "kinds": [
+        "irc"
+      ],
+      "after_retry_code": "irc_direction",
+      "source": "ts_displace",
+      "changes": [],
+      "amplitude": 0.3,
+      "normalisation": "the imaginary mode's Cartesian displacement vector, scaled to unit norm over all atoms, times the amplitude, added and subtracted",
+      "max_uses_per_step": 1,
+      "min_drop_kcal_mol": 1,
+      "label": "connected by displacement, not by IRC",
+      "method": "Quick reaction coordinate: Goodman and Silva, Tetrahedron Lett. 2003, 44, 8233-8236. The amplitude and the normalisation are the defaults of pyQRC (MIT licence).",
+      "note": "For a step whose reaction path stopped early in one direction or in both, after the short-step retry of irc_direction was used and stopped early as well, with the transition state passed. The transition state is moved along its imaginary mode by the amplitude in each sense, and each displaced geometry is optimised by the plan's own end-minimum job of its side. Which sense is which side is read from the reacting pairs: on the product side every forming pair is shorter and every breaking pair is longer than on the reactant side. If the pairs do not all agree, the recipe is refused. It is also refused for a path that started away from the transition state, turned back, reached the same side twice or changed the atom order: those question the transition state, not the path follower. Both ends start from the displaced geometries, also on a side whose IRC direction was complete. Each end must pass the minimum check for its intended state and lie at least min_drop_kcal_mol below the transition state in the small-basis electronic energy. The step is then reported with the label. The evidence shows that a downhill optimisation from just beside the saddle point reaches the named minima. It does not trace the minimum-energy path: an optimisation can leave the path where the surface is flat or forks. In pyQRC's own comparison on 544 transition states at this amplitude, the ends agreed with the IRC ends in 98.9 % of the cases."
     },
     "memory": {
       "source": "plan",

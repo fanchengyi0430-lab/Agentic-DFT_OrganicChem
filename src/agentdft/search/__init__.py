@@ -1,7 +1,7 @@
 """Search allowances belong to the rungs of the immutable approved plan."""
 import json
 
-from ..graph import dependents
+from ..graph import REPLACED, dependents
 
 
 def allowances(ctrl, db):
@@ -102,7 +102,7 @@ def advance(ctrl, step, number, because, reason):
                 raise ValueError(states[key])
             if record.get('count') and ('disposition' not in record or not record.get('settled')):
                 raise ValueError('wait for the running search attempt to settle and be checked')
-            if (because == 'exhausted' and key not in closed and states[key] not in ('passed','closed','skipped')
+            if (because == 'exhausted' and key not in closed and states[key] not in ('passed','closed','skipped',REPLACED)
                     and record.get('count',0) < job.get('max_attempts',3) and fits(rung, ctrl.cost(key,records))):
                 raise ValueError('allowance remains for another attempt of ' + key)
         ctrl.ledger.decision(db, 'lead', 'Leave search rung', [number,because], 'close', reason.strip(), step,

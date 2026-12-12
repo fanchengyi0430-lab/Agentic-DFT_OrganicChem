@@ -98,6 +98,12 @@ def _structure(ctrl, db, table, s, species, records):
         # A passed end minimum counts; one that a declared comparison found different from its reference does not.
         checked_sides = {ctrl.jobs[k]['input']['side'] for k in ends if records[k]['measurements'].get('same_as_reference') is not False}
         connected = ({ctrl.jobs[k]['input']['direction'].lower() for k in directions}=={'forward','reverse'} and checked_sides=={'reactant','product'})
+        if step and step.get('path_evidence') == 'displacement':
+            connected = False
+            selected = next(r['displacement'] for r in records.values() if
+                            r.get('displacement', {}).get('step') == step['id'])
+            jobs.update(selected['directions'])
+            jobs.update(selected['ends'])
         jobs.update(directions|ends)
         parent = job.get('parent')
         while parent:

@@ -21,8 +21,9 @@ The twenty logs under `examples/ts-pilot/replay` are output of Gaussian 16 from 
 | Project | Licence | What was adopted | Where |
 |---|---|---|---|
 | [AQME](https://github.com/TheAlegreGroup/aqme), module QCORR | MIT, Copyright (c) 2020 jvalegre | The duplicate test and its two limits (0.0001 hartree, 0.1 GHz). The list of items compared across a set of calculations (program, grid, level of theory, dispersion, solvation). The bonded definition of the isomerisation filter with its two fractions (0.50, 1.10) and the van der Waals and covalent radii of twelve elements from its tables. | `references/energy.json` (revision 2), `references/gates/minimum.json` (revision 3), `references/gates/bonded_radii.json` |
+| [pyQRC](https://github.com/patonlab/pyQRC) | MIT, Copyright (c) 2018-2025 Robert Paton | The quick-reaction-coordinate fallback: displacement of a transition state along its imaginary mode in both senses, with the default amplitude 0.3 on the unit-norm mode. The figures quoted from its comparison with IRC. | `references/recovery.json` (revision 9) |
 
-No AQME code is included. The rules were written anew in this repository's own code from the published defaults. AQME's licence text is reproduced below because the two radius tables are copied values.
+No AQME or pyQRC code is included. The rules were written anew in this repository's own code from the published defaults. AQME's licence text is reproduced below because the two radius tables are copied values.
 
 ```text
 MIT License

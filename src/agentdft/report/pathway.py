@@ -2,6 +2,7 @@
 import json
 import re
 from decimal import Decimal
+from ..energy.diagram import DISPLACEMENT_LABEL, end_name
 from ..energy.pathway import R_KCAL, UNRESOLVED_DIFFERENCES, expression_name, project_table, publish_table, review_line
 from ..graph import dependents
 from ..io import publish
@@ -69,7 +70,7 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
         lines.append(f"Highest forward span — {left} → {ts}, {kcal(barrier)}." if span else
                      f"ΔG‡ {kcal(barrier)} from {left} to {ts}.")
     if a['irc_end']:
-        end = f"the IRC end (`{a['irc_end']['id']}`)"
+        end = f"the {end_name(a)} (`{a['irc_end']['id']}`)"
         if a['gap_kcal'] is not None:
             end += (', the same state (gap 0.00 kcal/mol)' if a['chosen']['id'] == a['irc_end']['id'] else
                     f", {kcal(abs(a['gap_kcal']))} {'below' if a['gap_kcal'] < 0 else 'above'} the chosen reactant")
@@ -77,20 +78,22 @@ def _comparison_text(states, ref, barrier, ts, *, span=False):
             quantity = 'the span' if span else 'ΔG‡'
             lines.append(f"From {end}, {quantity} is {kcal(ref['irc_barrier_kcal'])}.")
         elif a['gap_kcal'] is not None:
-            lines.append(f"The connected reactant is {end}.")
+            subject = 'reactant' if a.get('path_evidence') else 'connected reactant'
+            lines.append(f"The {subject} is {end}.")
     if b['gap_kcal'] is not None:
         end = b['irc_end']['id']
-        right += (f" (IRC end `{end}`, gap 0.00 kcal/mol)" if b['chosen']['id'] == end else
-                  f", {kcal(abs(b['gap_kcal']))} {'above' if b['gap_kcal'] < 0 else 'below'} the IRC end (`{end}`)")
+        right += (f" ({end_name(b)} `{end}`, gap 0.00 kcal/mol)" if b['chosen']['id'] == end else
+                  f", {kcal(abs(b['gap_kcal']))} {'above' if b['gap_kcal'] < 0 else 'below'} the {end_name(b)} (`{end}`)")
     if ref['reaction_kcal'] is not None:
         lines.append(f"ΔG {kcal(ref['reaction_kcal'])} from {a['chosen']['name']} to {right}.")
     elif b['gap_kcal'] is not None:
         lines.append(f"The product reference is {right}.")
     if ref['irc_reaction_kcal'] is not None:
-        lines.append(f"Between the IRC ends, ΔG {kcal(ref['irc_reaction_kcal'])}.")
+        ends = f'the {end_name(a)}s' if end_name(a) == end_name(b) else f'the {end_name(a)} and the {end_name(b)}'
+        lines.append(f"Between {ends}, ΔG {kcal(ref['irc_reaction_kcal'])}.")
     for side, label in ((a,'reactant'),(b,'product')):
         if ('|' in side['expression'] or ' + ' in side['expression']) and not side['irc_end']:
-            lines.append(f"The IRC-end {label} comparison is unavailable.")
+            lines.append(f"The {end_name(side).replace(' ', '-')} {label} comparison is unavailable.")
     return ' '.join(lines)
 
 
@@ -112,9 +115,25 @@ def report_steps(ctrl, db, table):
 PATH_CHECKED = 'The transition state, both directions of its reaction path and both end minima passed their checks.'
 
 
+def checked_path_text(step):
+    if step.get('path_evidence') == 'displacement':
+        return ('The transition state and both end minima passed their checks. The reaction path stopped early, '
+                'so the ends were reached by moving the transition state along its imaginary mode and optimising. '
+                f'The step is {DISPLACEMENT_LABEL}.')
+    return PATH_CHECKED
+
+
 def unresolved_reason(step, states):
+    if step.get('cause') == 'displaced_end_not_below_ts':
+        drops = step['end_drops_kcal_mol']
+        if len(drops) < 2:
+            return 'barrier unresolved. Both displaced ends must qualify and lie below the transition state.'
+        if min(drops.values()) <= 0:
+            return 'barrier unresolved. An end reached by displacement is not below the transition state.'
+        limit = step['min_drop_kcal_mol']
+        return f'barrier unresolved. A displaced end lies less than {limit:g} kcal/mol below the transition state.'
     if step.get('path_connected'):
-        sentences = ['barrier unresolved. ' + PATH_CHECKED]
+        sentences = ['barrier unresolved. ' + checked_path_text(step)]
         reasons = step['missing_energy_reasons']
         for key in step['missing_states']:
             cause = f" ({reasons[key]})" if key in reasons else ''
@@ -136,6 +155,8 @@ def step_line(step, states):
     text = _comparison_text(states, ref, step['barrier'], expression_name(states,step['ts']) if step['ts'] else None)
     if step['status'] != 'verified':
         text = unresolved_reason(step,states) + ' ' + text
+    elif step.get('path_evidence') == 'displacement':
+        text += ' ' + checked_path_text(step)
     return f"- {label} — {text.rstrip()}"
 
 
@@ -164,16 +185,24 @@ def competition_lines(table, states):
     for c in table.get('competitions', []):
         placement = c.get('kind')=='placement'
         prefix = f"{'Counterion placement' if placement else 'Competition'} {c['name']}: "
+        displaced = [s for s in table['steps'] if s.get('path_evidence') == 'displacement'
+                     and any(b['step'] == s['id'] for b in c['branches'])]
+        if displaced:
+            for step in displaced:
+                if step['path_connected']:
+                    prefix += f"{step['id']} is {DISPLACEMENT_LABEL}. "
         missing = c['unresolved']
         if missing:
             connected = {s['id'] for s in table['steps'] if s.get('path_connected')}
-            if any(b['step'] in connected for b in c['branches'] if b['label'] in missing):
+            if displaced or any(b['step'] in connected for b in c['branches'] if b['label'] in missing):
                 reasons = []
                 for branch in c['branches']:
                     if branch['label'] not in missing:
                         continue
                     step = next(s for s in table['steps'] if s['id'] == branch['step'])
                     if branch['step'] in connected:
+                        reasons.append(f"{branch['label']} — {unresolved_reason(step, states)}")
+                    elif step.get('path_evidence') == 'displacement':
                         reasons.append(f"{branch['label']} — {unresolved_reason(step, states)}")
                     else:
                         reasons.append(f"{branch['label']} is not connected.")
@@ -335,7 +364,9 @@ def step_history(lines, step, ladder, unresolved, lead, *, states=None):
             missing = [f'“{expression_name(states, key)}”' for key in step['missing_states']]
             if missing:
                 paragraph += ' The state table lacks a qualified energy for ' + ' and '.join(missing) + '.'
-            lines.extend(['', paragraph + ' No barrier is reported because the step is not connected.'])
+            reason = (' ' + unresolved_reason(step, states) if step.get('path_evidence') == 'displacement'
+                      else ' No barrier is reported because the step is not connected.')
+            lines.extend(['', paragraph + reason])
         else:
             lines.extend(['','No transition state was established for this step, so no barrier is reported.'])
     if unresolved:
@@ -365,6 +396,8 @@ def step_history(lines, step, ladder, unresolved, lead, *, states=None):
             if label == 'Lead assessment' and (step['status']=='verified' or unresolved):
                 label = ('Lead note (recorded while the search was still going)' if unresolved else
                          'Lead note (recorded before the step was connected)')
+            if step.get('path_evidence') == 'displacement':
+                label = label.replace('the step was connected', 'the displaced ends were verified')
             lines.extend(['', '  ' + label, *lead.block(decision)])
 
 
@@ -424,7 +457,8 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
     summary = [f"The calculations verified {verified} of {len(states)} states."]
     if table['steps']:
         for status, label in [('verified', 'resolved'), ('unresolved', 'unresolved')]:
-            steps = [s['id'] for s in table['steps'] if s['status'] == status]
+            steps = [s['id'] + (f" ({DISPLACEMENT_LABEL})" if s.get('path_evidence') == 'displacement'
+                                and s.get('path_connected') else '') for s in table['steps'] if s['status'] == status]
             if steps:
                 verb = 'is' if len(steps) == 1 else 'are'
                 names = ', '.join(steps[:-1]) + ' and ' + steps[-1] if len(steps) > 1 else steps[0]
@@ -474,7 +508,7 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
               '|---|---|---|---:|---:|---:|---:|---|']
     for row in table['differences']:
         lines.append('| ' + ' | '.join([_cell(row['name'])+(' ('+row['note']+')' if row.get('note') else ''),_cell(name(row['from'])),_cell(name(row['to'])),
-                                       *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')],row['status']]) + ' |')
+                                       *[fmt(row['delta_'+k]) for k in ('e','h','g','gq')],row.get('path_label',row['status']) if row['status']=='verified' else row['status']]) + ' |')
     if any(row['status'] == 'unresolved' for row in table['differences']):
         lines.extend(['',UNRESOLVED_DIFFERENCES])
     lines.append('')
@@ -493,25 +527,35 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
         if span:
             ref = span['energy_reference']
             text = _comparison_text(states, ref, span['kcal'], name(span['ts']), span=True)
+            for step in table['steps']:
+                if step['id'] in path['steps'] and step.get('path_evidence') == 'displacement':
+                    text += f" {step['id']} is {DISPLACEMENT_LABEL}."
             if len(path['steps']) > 1:
                 text = ' → '.join(map(name, path['states'])) + '. ' + text
             lines.append(f"- {path['id']} — {text}")
         else:
             lines.append(f"- {path['id']} — {' → '.join(map(name, path['states']))}. Highest forward span — incomplete.")
     for row in table['effective']:
+        displaced = [s for s in table['steps'] if s.get('path_evidence') == 'displacement' and
+                     any(set(g).intersection(h) for k in row['ts_used'] for g in terms(k)
+                         for h in terms(s['planned_ts'] or ''))]
         if 'duplicates' in table and row['delta_g'] is None:
             explanations = {'duplicate_candidates': 'candidate structures test as duplicates',
                             'mirror_pair_differs': 'a declared mirror pair did not pass the duplicate test',
                             'mixed_level': 'the Gaussian build or level of theory differs'}
             why = []
             for cause, pairs in row.get('causes', {row.get('cause'): []}).items():
-                reason = explanations.get(cause, 'the required state or connected step is unresolved')
+                reason = explanations.get(cause, 'the required state or displaced end is unresolved' if displaced else
+                                          'the required state or connected step is unresolved')
                 names = ', '.join(' and '.join(pair) for pair in pairs)
                 why.append(f"{reason} ({names})" if pairs else reason)
             lines.append(f"- {row['name']} — effective barrier unresolved because " + ' and '.join(why) + '.')
             continue
         lines.append(f"- {row['name']} — Boltzmann effective barrier {fmt(row['delta_g'])} kcal/mol "
                      f"({', '.join(map(name, row['ts_used']))} over {', '.join(map(name, row['reactants_used']))}).")
+        for step in displaced:
+            if step['path_connected']:
+                lines[-1] += f" {step['id']} is {DISPLACEMENT_LABEL}."
     lines += ['', *check_lines, '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
               f"{conventions['pressure_atm']} atm. Reference zero {name(zero)}.",
               'Absolute energies are in hartree. Differences and barriers are in kcal/mol.',

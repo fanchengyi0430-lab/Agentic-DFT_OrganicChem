@@ -9,7 +9,7 @@ from ..gates import compare, evaluate, gaussian_diagnostics, verdict
 from ..graph import compile_graph, readiness, GATES
 from ..io import DATA, digest, encoded, publish
 from .recovery import GRID_LABELS, IMAGINARY, grid_setting, recover, same_input
-from . import questions
+from . import displacement, questions
 from ..search import CHECKPOINT_CLOSE, allowances, closures, constraint
 from ..ledger import Ledger, unattended
 from ..notices import large_files
@@ -147,6 +147,9 @@ class Controller:
             else:
                 record.pop('disposition', None)
                 record.pop('measurements', None)
+        for selected in displacement.selections(db):
+            for key in selected['directions']:
+                records[key]['displacement'] = selected
         return records
 
     def cost(self, key, records):
@@ -171,7 +174,7 @@ class Controller:
                 states[key] = 'waiting for the other IRC direction'
             if key in closed:
                 states[key] = 'closed'
-            elif 'rung' in job and states[key] not in ('passed','closed','skipped','already started'):
+            elif 'rung' in job and states[key] not in ('passed','closed','skipped','already started',displacement.REPLACED):
                 states[key] = constraint(job,ladders,costs[key]) or states[key]
             if states[key] in ('ready','full reservation exceeds cap') and job['input']['type'] == 'scan_point':
                 if not self._scan_choice(db, key, records[job['parent']]['attempt']):
@@ -179,7 +182,7 @@ class Controller:
         for q in asked:
             if q['state']=='open' and q['kind']!='cap':
                 for key in q['jobs']:
-                    if states[key] not in ('passed','closed','skipped'):
+                    if states[key] not in ('passed','closed','skipped',displacement.REPLACED):
                         states[key] = f"waiting for your answer to question {q['id']}"
         existing = next((q for q in asked if q['state']=='open' and q['kind']=='cap'),None)
         if not self.live or db.execute("SELECT 1 FROM decisions WHERE actor='user' AND decision='approve'").fetchone():
@@ -187,7 +190,7 @@ class Controller:
         for q in questions.questions(self,db):
             if q['state']=='open' and q['kind']=='cap':
                 for key in q['jobs']:
-                    if states[key] not in ('passed','closed','skipped'):
+                    if states[key] not in ('passed','closed','skipped',displacement.REPLACED):
                         states[key] = f"waiting for your answer to question {q['id']}"
         return states
 
@@ -375,14 +378,19 @@ class Controller:
         parent = parent_hash = None
         parent_raw = b''
         parent_gate = {}
+        selected = displacement.for_end(db, self.jobs, key)
         if job.get('parent'):
-            parent_job = job['parent']
+            parent_job = selected['ts_job'] if selected else job['parent']
             parent = self._qualified_parent(db, parent_job)
+            if selected and parent != selected['ts_attempt']:
+                raise ValueError('displaced transition-state attempt changed')
             parent_gate, parent_hash = self._verdict(db, parent, GATES[self.jobs[parent_job]['kind']])
             parent_raw = self.ledger.verified(db, self.root / 'runs' / parent / 'output.log')
         source = job['input']
         rows = None
-        if source['type'] == 'irc_end':
+        if selected:
+            _, rows = displacement.endpoint(selected, parent_raw, source['side'])
+        elif source['type'] == 'irc_end':
             origin, rows = self._irc_endpoint(db, parent_gate, source['side'])
             parent = origin['attempt']
             _, parent_hash = self._verdict(db, parent, 'irc')
@@ -634,6 +642,12 @@ class Controller:
             raise ValueError('a written reason is required; name the cause of an explained difference')
         with self.ledger.transaction() as db:
             checked, fingerprint = self._verdict(db, attempt, gate)
+            if gate == 'irc':
+                task = db.execute('SELECT task FROM attempts WHERE id=?', (attempt,)).fetchone()[0]
+                if kind == 'retry' and isinstance(recovery, dict) and recovery.get('recipe') == 'displaced_ends':
+                    return displacement.select(self, db, attempt, task, recovery, reason)
+                if any(task in s['directions'] for s in displacement.selections(db)):
+                    raise ValueError('IRC direction has been replaced by displacement')
             allowed = {'close', 'explained-difference'} if gate == 'comparison' else {'close', 'retry'}
             if checked['disposition'] == 'PASS' or kind not in allowed:
                 raise ValueError('decision kind does not apply to this verdict')
@@ -884,21 +898,22 @@ class Controller:
             self._account(db, row, status)
         return dict(result, verdict=disposition)
 
-    def _evaluate_attempt(self, db, row, rules, peers, directions=None, *, unverified_peers=()):
+    def _evaluate_attempt(self, db, row, rules, peers, directions=None, *, unverified_peers=(), displaced_side=False):
         attempt, state = row['id'], row['state']
         output = self.root/'runs'/attempt/'output.log'
         evidence_path = output if state == 'COMPLETED' or output.exists() else output.with_name('inventory.json')
         raw = self.ledger.verified(db, evidence_path)
         rendered = self.ledger.verified(db, output.with_name('input.gjf'))
         parent_raw = None
+        job = self.jobs[row['task']]
+        selected = displacement.for_end(db, self.jobs, row['task'])
         if row['parent']:
-            parent_job = self.jobs[row['task']]['parent']
+            parent_job = selected['ts_job'] if selected else job['parent']
             gate, parent_hash = self._verdict(db, row['parent'], GATES[self.jobs[parent_job]['kind']])
             if gate['disposition'] != 'PASS' or row['parent_hash'] != parent_hash:
                 raise ValueError('qualified parent changed')
             parent_raw = self.ledger.verified(db, self.root / 'runs' / row['parent'] / 'output.log')
-        kind = GATES[self.jobs[row['task']]['kind']]
-        job = self.jobs[row['task']]
+        kind = GATES[job['kind']]
         if state == 'COMPLETED' or (state == 'FAILED' and output.is_file()):
             dependencies = ('covalent_radii', 'stereo') if kind == 'minimum' else (('stereo',) if kind in ('transition_state','constrained') else ())
             pinned = rules == self.root/'plan/rules'
@@ -930,7 +945,9 @@ class Controller:
             checked = dict(verdict(kind, 'HOLD', ['scheduler_' + state.lower()]),
                            checks=[dict(check='scheduler state', ok=False, value=state, limit='COMPLETED')])
         origin = None
-        if job['input']['type'] == 'irc_end':
+        if selected:
+            origin, _ = displacement.endpoint(selected, parent_raw, job['input']['side'])
+        elif job['input']['type'] == 'irc_end':
             origin, _ = self._irc_endpoint(db, gate, job['input']['side'])
         if job['kind'] == 'min':
             prior_row = db.execute('SELECT id FROM attempts WHERE task=? AND rowid<(SELECT rowid FROM attempts WHERE id=?) '
@@ -950,7 +967,12 @@ class Controller:
                     source = prior['measurements'].get('geometry_source', {})
                     if source.get('recipe') in IMAGINARY:
                         origin = source
-        checked = self._scheduler_verdict(row,checked,evidence_path)
+        if displaced_side and state == 'FAILED' and kind == 'irc' and displacement.completed_corrector_stop(checked):
+            # The IRC gate accepts this precise l123 stop after sufficient completed points.
+            # Keep its one-side HOLD and the scheduler outcome when the lead replaces the pair.
+            checked['measurements']['displaced_side_corrector_stop'] = True
+        else:
+            checked = self._scheduler_verdict(row,checked,evidence_path)
         if (job['kind'] == 'min' and prior_row and checked['disposition'] == 'PASS'
                 and db.execute("SELECT 1 FROM artifacts WHERE path='plan/recovery.json'").fetchone()):
             table = json.loads(self.ledger.verified(db, self.root/'plan/recovery.json'))
@@ -1092,7 +1114,8 @@ class Controller:
                     recorded, _ = self._verdict(db,attempt,GATES[self.jobs[row['task']]['kind']])
                 folder = DATA/'references/gates' if rules=='current' else self.root/'plan/rules'
                 directions = recorded['locations'].get('directions') if recorded else None
-                computed = self._evaluate_attempt(db,row,folder,[],directions)
+                computed = self._evaluate_attempt(db, row, folder, [], directions, displaced_side=bool(
+                    recorded and recorded['measurements'].get('displaced_side_corrector_stop')))
             except (OSError,ValueError) as exc:
                 if isinstance(exc,OSError) or 'fingerprint mismatch' in str(exc):
                     raise ValueError('the collected files changed since collection: '+str(exc)) from None

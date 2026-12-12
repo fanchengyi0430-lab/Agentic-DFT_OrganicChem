@@ -13,6 +13,7 @@
     "tight": "Tight optimization convergence criteria were used.",
     "minimum": "Each minimum has no imaginary frequency.",
     "ts": "Each transition state has exactly one imaginary frequency, and its motion is along the bonds that form and break.",
+    "displacement": "For {step}, the intrinsic reaction coordinate calculation stopped early. The transition state was displaced along its imaginary mode in both senses (0.3 times the unit-norm mode) and each geometry was optimised to a minimum (quick reaction coordinate method [n]). This connects the transition state to the minima by displacement, not by IRC.",
     "irc": "Each transition state was connected to the minima on both sides by an intrinsic reaction coordinate calculation in both directions [4], followed by optimization of both end points.",
     "followed": "For {names}, the optimization from the end of the reaction path first converged to a saddle point for another motion; the atoms were then moved along that mode and the optimization was repeated until a minimum was reached.",
     "electronic": "Electronic energies were then computed at the {sp_functional}/{sp_basis} level at these geometries.",
@@ -23,6 +24,7 @@
     "dispersion": "Dispersion: {dispersion}."
   },
   "citations": {
+    "displacement": "Goodman, J. M.; Silva, M. A. Tetrahedron Lett. 2003, 44, 8233–8236.",
     "gaussian": "Gaussian 16, Revision {revision}; Frisch, M. J.; et al. Gaussian, Inc.: Wallingford, CT.",
     "basis": {
       "6-31G(d)": [

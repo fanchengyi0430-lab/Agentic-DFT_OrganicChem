@@ -153,7 +153,7 @@ Questions on revision 3
 
 ## 4. Automatic repairs
 
-Recovery table revision 8 is in `references/recovery.json`. A job gets at most three attempts unless the plan says otherwise. At a step-limit stop the lead reads the last 30 optimisation steps and verifies the intended state at the lowest-energy step, including geometry windows and counterion placement. A third stop, a lost structure or placement, or a stop of a transition-state or frozen-distance job closes the branch.
+Recovery table revision 9 is in `references/recovery.json`. A job gets at most three attempts unless the plan says otherwise. At a step-limit stop the lead reads the last 30 optimisation steps and verifies the intended state at the lowest-energy step, including geometry windows and counterion placement. A third stop, a lost structure or placement, or a stop of a transition-state or frozen-distance job closes the branch.
 
 | Failure | Repair |
 |---|---|
@@ -167,12 +167,21 @@ Recovery table revision 8 is in `references/recovery.json`. A job gets at most t
 | Minimum at its step limit without steady progress, with the intended structure at its lowest point | restart from that step on the same route (`lowest_step`). If the restart also reaches the limit, check its lowest step and restart there with `RecalcFC=20` (`oscillating`). Each recipe is available once. On 2 December an unattended lead chose `lowest_step` for an end minimum that had reached 138 steps, and the restart passed. `oscillating` awaits a cluster run |
 | Transition-state search stopped for the wrong number of negative eigenvalues | restart from a step the agent names with `MaxStep=10`, then with `NoEigenTest` and `MaxStep=10` |
 | Reaction path stopped early | one retry in the same direction from the transition-state checkpoint, with `StepSize=5` and `MaxPoints=40` (recovery revision 5) |
+| Reaction path stopped early again after its retry | after a look by the lead agent: move the transition state along its imaginary mode in both senses (0.3 times the unit-norm mode, about 0.13 to 0.24 Å for the atom that moves most in this project's transition states) and optimise each end with the plan's end-minimum job (`displaced_ends`, recovery revision 9). The side of each sense is read from the reacting pairs; the recipe is refused if they disagree. Each end must pass the minimum check for its state and lie at least 1 kcal/mol below the transition state. The step is reported as "connected by displacement, not by IRC". Method: quick reaction coordinate (Goodman and Silva 2003), amplitude from pyQRC. No cluster run has used it |
 | Out of memory or disk | new resources from the plan, not a retry of the same job |
+
+On the six transition states of the five finished example runs, the side read from the reacting pairs agreed with the side the real IRC reached in all twelve directions, and each displaced geometry lay closer to the IRC path of its own side than to the other (compared over all interatomic distances). This tests the direction of the first step only. It does not test where an optimisation ends, which needs a cluster run.
 
 Questions
 
 22. Is any repair unsafe to run without a person looking, in particular `NoEigenTest`, or following an imaginary mode of 50 cm⁻¹ or more down to a minimum?
 23. Which common failure has no repair here and should have one?
+
+52. May a step whose path is "connected by displacement, not by IRC" carry a barrier in the table at all, or should the number be withheld until an IRC completes?
+
+53. Is 0.3 times the unit-norm mode the amplitude you would use? pyQRC reports 98.9 % agreement with IRC ends at 0.3 on 544 transition states, 97.8 to 98.2 % at 0.1 and 98.2 to 98.7 % at 0.5.
+
+54. Should an unattended lead be allowed to choose this fallback, as now, or only an attended session?
 
 ## 5. Preparing 3D structures
 

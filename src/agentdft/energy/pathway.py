@@ -10,7 +10,7 @@ import re
 from ..codes.gaussian16.parser import H2K, parse, quasi_rrho_shift
 from ..graph import GATES, dependents
 from ..io import DATA, digest, encoded, publish, read_json
-from .diagram import review_digest
+from .diagram import DISPLACEMENT_LABEL, review_digest
 from .checks import duplicate_test, frequency_values, job_level, level_test
 
 R_KCAL = 8.314462618 / 4184
@@ -275,7 +275,7 @@ def _energy_reference(states, reactant, product, ts):
                 irc_reaction_kcal=_delta_g(states, left, right))
 
 
-def pathways(states, steps, paths, irc_ends=None, unresolved=(), competing=()):
+def pathways(states, steps, paths, irc_ends=None, unresolved=(), competing=(), displacements=None):
     rows = {}
     for step in steps:
         a, b, t = step['reactant'], step['product'], step.get('ts')
@@ -295,10 +295,15 @@ def pathways(states, steps, paths, irc_ends=None, unresolved=(), competing=()):
         ts_jobs = {states[k].get('small_job') for k in ts_states if k in states}
         ends = {k:side for k,(parent,source_step,side) in (irc_ends or {}).items()
                 if source_step in (None,step['id']) and (not t or parent in ts_jobs)}
+        displaced = (displacements or {}).get(step['id'])
+        if displaced and not displaced['path_connected']:
+            complete = False
         sides = {}
         for side, expr in [('reactant',a), ('product',b)]:
             keys = [k for k in ends if ends[k] == side]
             sides[side] = _side_reference(states, expr, keys, t)
+            if displaced:
+                sides[side]['path_evidence'] = 'displacement'
             followed = [k for k in keys if states[k].get('followed_imaginary_cm1')]
             if followed:
                 sides[side]['followed_imaginary_ends'] = followed
@@ -306,11 +311,13 @@ def pathways(states, steps, paths, irc_ends=None, unresolved=(), competing=()):
                 complete = False
                 missing.update(dict.fromkeys(k for k in keys if states[k].get('g') is None))
         reference = _energy_reference(states, sides['reactant'], sides['product'], t)
-        if step['id'] in unresolved or (step['id'] in competing and not complete):
+        if step['id'] in unresolved or ((displaced or step['id'] in competing) and not complete):
             reference['irc_barrier_kcal'] = None
         rows[step['id']] = dict(step, ts=t if complete else None, planned_ts=t, barrier=barrier if complete else None,
                                 delta_g=change['delta_g'], status='verified' if complete else 'unresolved',
                                 missing_states=list(missing), energy_reference=reference)
+        if displaced:
+            rows[step['id']].update(displaced)
         if step['id'] in unresolved:
             rows[step['id']]['closed'] = True
     if not paths:
@@ -396,6 +403,33 @@ def stability_result(ctrl, db, small_job, attempt):
             result['log_sha256'] = digest(raw)
             break
     return result
+
+
+def displacement_checks(records):
+    """Compare frequency-job SCF energies independently of composite energies or SP availability."""
+    results = {}
+    for record in records.values():
+        selected = record.get('displacement')
+        if not selected or selected['step'] in results:
+            continue
+        saddle = records[selected['ts_job']]['measurements']['energy_hartree']
+        drops = {}
+        for end, side in selected['ends'].items():
+            minimum = records.get(end, {})
+            measurements = minimum.get('measurements', {})
+            if minimum.get('passed') and measurements.get('same_as_reference') is not False:
+                drops[side] = (saddle - measurements['energy_hartree']) * H2K
+        ok = len(drops) == 2 and min(drops.values()) >= selected['min_drop_kcal_mol']
+        results[selected['step']] = dict(path_evidence='displacement', path_connected=ok,
+                                         end_drops_kcal_mol=drops, min_drop_kcal_mol=selected['min_drop_kcal_mol'])
+        if not ok:
+            results[selected['step']]['cause'] = 'displaced_end_not_below_ts'
+    return results
+
+
+def displaced_name(name):
+    name = re.sub(r'(?i)IRC[ -]end', 'displaced end', name)
+    return re.sub(r'(?i)(?<![a-z0-9])connected(?![a-z0-9])', 'displaced_ends', name)
 
 
 def project_table(ctrl, db):
@@ -515,7 +549,12 @@ def project_table(ctrl, db):
         job = ctrl.jobs.get(definition.get('small_job'), {})
         if job.get('kind') == 'min' and job['input']['type'] == 'irc_end':
             irc = ctrl.jobs[job['parent']]
-            irc_ends[key] = (irc['parent'], irc.get('step'), job['input']['side'])
+            step = irc.get('step')
+            selected = records.get(job['parent'], {}).get('displacement')
+            if selected:
+                step = selected['step']
+                states[key]['name'] = displaced_name(states[key]['name'])
+            irc_ends[key] = (irc['parent'], step, job['input']['side'])
     from ..controller.questions import questions
     from ..search import allowances, closures
     closed, unresolved = closures(ctrl, db, allowances(ctrl, db), questions(ctrl, db), describe_rungs=True)
@@ -526,8 +565,9 @@ def project_table(ctrl, db):
                 closed.setdefault(key, f"the lead closed {job} after its {record['disposition']} verdict")
     closed_states = [key for key, row in states.items() if row.get('g') is None
                      and (row.get('small_job') in closed or row.get('sp_job') in closed)]
+    displacements = displacement_checks(records)
     table = assemble_table(plan, ctrl.protocol, rules, ctrl.ledger.budget(db), states, diffs, irc_ends, unresolved,
-                           closed_states, level_jobs=level_jobs,
+                           closed_states, level_jobs=level_jobs, displacements=displacements,
                            frequency_data={k: frequencies.get(row['small_job'], {}) for k, row in states.items()})
     for step in table['steps']:
         if step['status'] == 'unresolved':
@@ -562,7 +602,8 @@ def _connection_evidence(step, jobs, records, states, closed):
         # The IRC gate records the same two passing direction attempts for either parent.
         pair = frozenset(side['attempt'] for side in records[job['parent']]['measurements']['sides'])
         ends.setdefault(pair, set()).add(job['input']['side'])
-    step['path_connected'] = any(sides == {'reactant', 'product'} for sides in ends.values())
+    if step.get('path_evidence') != 'displacement':
+        step['path_connected'] = any(sides == {'reactant', 'product'} for sides in ends.values())
     if step['path_connected']:
         reasons = {}
         references = {k for side in ('reactant', 'product') for group in terms(step[side]) for k in group}
@@ -599,7 +640,7 @@ def _reference_variant(expr, reference):
 
 
 def _difference_status(rows, steps, states, irc_ends, closed_states=()):
-    verified, unresolved = [], {}
+    verified, unresolved, displaced = [], {}, []
     for step in steps:
         roles = {side:[step[side]] for side in ('reactant','product')}
         saddle = step['planned_ts']
@@ -614,6 +655,8 @@ def _difference_status(rows, steps, states, irc_ends, closed_states=()):
             end = step['energy_reference'][side]['irc_end']
             if end:
                 roles[side].append(end['id'])
+        if step.get('path_evidence') == 'displacement':
+            displaced.append((step, roles))
         if step['status'] == 'verified':
             verified.append(roles)
         else:
@@ -642,12 +685,18 @@ def _difference_status(rows, steps, states, irc_ends, closed_states=()):
             if missing or lacking & gone:
                 status = 'unresolved'
         row['status'] = status
+        for step, roles in displaced:
+            refs = [expr for group in roles.values() for expr in group]
+            if all(matches(row[col], refs) for col in ('from', 'to')):
+                row['name'] = displaced_name(row['name'])
+                if step['path_connected'] and status == 'verified':
+                    row['path_label'] = DISPLACEMENT_LABEL
         if missing:
             row['unresolved_steps'] = missing
 
 
 def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unresolved=(), closed_states=(),
-                   *, frequency_data=None, level_jobs=()):
+                   *, frequency_data=None, level_jobs=(), displacements=None):
     """Assemble reference expressions and comparisons from the individual state energies."""
     config = plan.get('energy', {})
     states = {k:dict(row) for k,row in states.items()}
@@ -691,7 +740,7 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
             state['delta_'+field] = (value-ref)*H2K if comparable and value is not None and ref is not None else None
     competitions = config.get('competitions', [])
     competing = {b['step'] for c in competitions for b in c['branches']}
-    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends, unresolved, competing)
+    steps, paths = pathways(states, plan['steps'], config.get('paths', []), irc_ends, unresolved, competing, displacements)
     zero_members = [k for group in terms(zero) for k in group if k in irc_ends]
     zero_ref = _side_reference(states, zero, zero_members)
     if not zero_ref['irc_end']:
@@ -701,6 +750,10 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
                    (zero_ref['chosen'] and r['chosen'] == zero_ref['chosen']))]
         if len({r['irc_end']['id'] for r in matches}) == 1:
             zero_ref.update(irc_end=matches[0]['irc_end'], gap_kcal=matches[0]['gap_kcal'])
+    displaced_refs = [step['energy_reference'][side] for step in steps if step.get('path_evidence') == 'displacement'
+                      for side in ('reactant', 'product')]
+    if any(r['irc_end'] == zero_ref['irc_end'] and (r['irc_end'] or r['expression'] == zero) for r in displaced_refs):
+        zero_ref['path_evidence'] = 'displacement'
     c = dict(protocol['thermochemistry'], units='kcal/mol', absolute_units='hartree', reference_zero=zero,
              temperature_k=plan['temperature_k'], pressure_atm=plan['pressure_atm'],
              concentration_mol_l=config.get('concentration_mol_l'), symmetry='Gaussian printed numbers',
@@ -731,6 +784,8 @@ def assemble_table(plan, protocol, rules, budget, states, diffs, irc_ends, unres
         table['competitions'] = [competition_table(c,states,by_step) for c in competitions]
         unresolved = set(unresolved) | {k for k in competing if by_step[k]['status'] != 'verified'}
     _difference_status(table['differences'], steps, states, irc_ends or {}, closed_states)
+    if displacements:
+        unresolved = set(unresolved) | {s['id'] for s in steps if s['id'] in displacements and s['status'] != 'verified'}
     if unresolved:
         saddles = {k for s in steps if s['id'] in unresolved and s['planned_ts'] for group in terms(s['planned_ts'])
                    for k in group if states.get(k,{}).get('frequency_kind') == 'ts'}
@@ -780,6 +835,8 @@ def publish_table(controller, db, table):
             ('differences.csv', table['differences'], ['name','from','to',*['delta_'+k for k in FIELDS],'status'], 2)):
         stream = io.StringIO(newline='')
         writer = csv.writer(stream, lineterminator='\n')
+        if any('path_label' in row for row in rows):
+            cols = [*cols, 'path_label']
         writer.writerow(cols)
         for row in rows:
             values = [row.get(c) for c in cols]

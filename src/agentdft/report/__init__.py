@@ -49,6 +49,8 @@ def _reading_error(checked):
 
 def verdict_history(controller, db, lead_history=None):
     lines = ['## Verdicts and lead decisions', '']
+    from ..controller.displacement import selections
+    replaced = {a[-1]['attempt'] for s in selections(db) for a in s['directions'].values()}
     entries = []
     for attempt in db.execute("""SELECT a.id,a.task,a.state,t.kind,f.path FROM attempts a JOIN tasks t ON t.id=a.task
                                  JOIN verdict_refs v ON a.id=v.attempt JOIN artifacts f ON v.artifact=f.id
@@ -65,6 +67,9 @@ def verdict_history(controller, db, lead_history=None):
             entry = dict(attempt=ident, job=attempt['task'], verdict=gate, disposition=checked['disposition'], status=status,
                          path=path, sha256=fingerprint, reasons=checked['reasons'])
             lines.append(f"- [{attempt['task']}, {gate.replace('_', ' ')}](../{path}): **{status}** — `{ident}`")
+            if ident in replaced:
+                entry['settlement'] = 'replaced by displacement'
+                lines.append('  Reaction path calculation replaced by displacement.')
             lead = controller._lead(db, ident, gate)
             if checked['reasons']:
                 reasons = ', '.join(checked['reasons'])

@@ -210,6 +210,9 @@ def plain_decisions(ctrl, db, table, entries, ref, title, date, omitted, missing
             # A hand-recorded answer dates the review, not a separate request.
             words = [] if d['id'] in requested else [wording(ref,'checkpoints',ck)]
             add(when,'the reviewer agent',[*words,wording(ref,'decisions',kind)],record,d['reason'])
+        elif kind == 'displaced_ends':
+            add(when, 'the lead agent', [wording(ref, 'decisions', kind), wording(ref, 'recipes', kind)],
+                record, d['reason'])
         elif d['question'] == CHECKPOINT_CLOSE:
             add(when, 'the lead agent', [checkpoint_note(db, d)], record, d['reason'])
         elif d['question']=='Leave search rung':

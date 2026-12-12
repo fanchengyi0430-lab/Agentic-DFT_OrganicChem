@@ -146,6 +146,8 @@ A job can start when its `parent` has passed and every job that lists it under `
 
 The final energy table has its own review, and the report shows its status.
 
+After an IRC direction exhausts its short-step retry, a lead decision can instead release both end minima from the displaced transition state. Their planned reviewer checkpoints still apply.
+
 ## What the user supplied
 
 The files under `plan/sources/` are what the user supplied and the tool's records of reading and preparing the structures. Compare the plan's species with them.
@@ -221,9 +223,17 @@ class PilotRehearsal(ProjectCase):
                 self.assertIsNone(re.search(rb'/opt/|/home/|GINC-(?!NODE)', data, re.I))
 
     def test_cli_walkthrough(self):
+        self.walkthrough(9)
+
+    def test_cli_walkthrough_pinned_revision_8(self):
+        self.walkthrough(8)
+
+    def walkthrough(self, revision):
         # A report includes project-specific decision IDs, attempt IDs and review times.
         identifiers = itertools.count(1)
         self.enterContext(patch('agentdft.ledger.uuid4',side_effect=lambda:UUID(int=next(identifiers))))
+        scheduler_ids = itertools.count(1)
+        self.enterContext(patch('agentdft.transport.simulated.uuid4', side_effect=lambda: UUID(int=next(scheduler_ids))))
         command = self.command
         def submit(job, *fault):
             return command('cluster', 'submit', '--job', job, *fault)['attempt']
@@ -239,6 +249,12 @@ class PilotRehearsal(ProjectCase):
 
         command('project', 'init', '--plan', EXAMPLE/'plan.json', '--site', EXAMPLE/'rehearsal-site.toml',
                 '--replay-dir', EXAMPLE/'replay')
+        if revision == 8:
+            ctrl = Controller(self.root)
+            with ctrl.ledger.transaction() as db:
+                pin = self.root/'plan/recovery.json'
+                pin.write_bytes((DATA/'tests/fixtures/recovery-8.json').read_bytes())
+                ctrl.ledger.artifact(db, pin, 'recovery-rules', archive=True)
         self.assertEqual(command('next')['ready'], [*SHAPES, 'guess'])
         guess = submit('guess')
         resume(600)
@@ -310,6 +326,11 @@ class PilotRehearsal(ProjectCase):
 
         command('energies')
         results = self.root/'results'
+        # Measured on the unmodified d138967 walkthrough with the same deterministic IDs.
+        self.assertEqual(hashlib.sha256((results/'energy-table.json').read_bytes()).hexdigest(),
+                         'e24d9657c19d044815ecf037fc186487bcfa27c96bdb096294e3cbc59f233db4')
+        gates = b''.join(p.read_bytes() for p in sorted((self.root/'gates').glob('*.json')))
+        self.assertEqual(hashlib.sha256(gates).hexdigest(), 'dbbcb3b0169424105bb7ebe202bab54cb57c265924f4c933e8fb9cdeac8e91a1')
         self.assertEqual((results/'differences.csv').read_bytes(), DIFFERENCES.encode('ascii'))
         table = read_json(results/'energy-table.json')
         self.assertEqual(table['level']['result'], 'SAME')
@@ -383,6 +404,8 @@ class PilotRehearsal(ProjectCase):
         pins = {'report.md':'e1db74688474d833ca00d82e5bfab7867a3525a93c7bc2006fa34042a45f332a',
                 'energy-diagram.svg':'7fca2b3bb1234ee1adf81c4834dec88a8769de08e0616b4e9f8b1548a07d631a',
                 'energy-diagram.png':'a88b1bb871fa9c7bb227f47b3fcd982b5e6bfbc1c30b881d3d5f32f06e64e78b'}
+        if revision == 8:
+            pins['energy-table.json'] = '85e80eceb839aa6c5ed88c741403bc0fefc7a536c8aa4c53afc2df767e5aa194'
         for name in pins.keys() & original.keys():
             self.assertEqual(hashlib.sha256(original[name]).hexdigest(),pins[name],name)
         command('report','--si','--structures','--plain-decisions')

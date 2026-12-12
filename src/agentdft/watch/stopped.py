@@ -2,12 +2,13 @@
 import json
 
 from ..controller import TERMINAL, questions
+from ..graph import REPLACED
 
 
 def stop_progress(db):
     # A handoff or assessment alone cannot release work.
     row = db.execute("""SELECT (SELECT count(*) FROM attempts), (SELECT count(*) FROM requests),
-        (SELECT count(*) FROM decisions WHERE decision IN ('close','explained-difference')),
+        (SELECT count(*) FROM decisions WHERE decision IN ('close','explained-difference','displaced_ends')),
         (SELECT count(*) FROM events WHERE question IS NOT NULL OR state='answer')""").fetchone()
     return json.dumps(list(row))
 
@@ -66,7 +67,7 @@ def tick_stopped(ctrl, result, finished):
                 del result['stopped']
                 return
             ready = [k for k,state in states.items() if state=='ready']
-            waiting = {k:state for k,state in states.items() if state not in ('passed','closed','skipped','ready')}
+            waiting = {k:state for k,state in states.items() if state not in ('passed','closed','skipped','ready',REPLACED)}
             roots = [*ready, *waiting]
             if idle is None:
                 detail = dict(ready=ready, waiting=waiting, message='Nothing is running and nothing is requested. '

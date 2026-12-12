@@ -1,6 +1,7 @@
 """Supporting information assembled from the qualified structures in report order."""
 import csv
 import io
+from ..energy.diagram import DISPLACEMENT_LABEL
 from ..energy.pathway import FIELDS, H2K, difference, expression_name, resolve, terms
 
 
@@ -76,6 +77,9 @@ def methods(table, records, ref):
     connected = [r for r in saddles if r['connected']]
     if connected:
         say(text['irc'].replace(' [4]',cite(citations['irc'])),connected,saddles)
+    for step in table.get('steps', []):
+        if step.get('path_evidence') == 'displacement' and step.get('path_connected'):
+            sentences.append(text['displacement'].replace(' [n]', cite([citations['displacement']])).format(step=step['id']))
     followed = [r['state']['name'] for r in minima if r['state'].get('followed_imaginary_cm1')
                 and not r['state'].get('recovery_grid')]
     if followed:
@@ -139,7 +143,7 @@ def relative_energies(table):
         calculated = difference(states,d)
         if any(calculated['delta_'+k]!=d['delta_'+k] for k in FIELDS):
             raise ValueError('SI difference disagrees with reviewed table: '+d['name'])
-        rows.append([d['name']+(' ('+d['note']+')' if d.get('note') else ''),expression_name(states,d['from']),expression_name(states,d['to']),*values(d),d['status']])
+        rows.append([d['name']+(' ('+d['note']+')' if d.get('note') else ''),expression_name(states,d['from']),expression_name(states,d['to']),*values(d),d.get('path_label', d['status']) if d['status']=='verified' else d['status']])
     if rows:
         lines.extend(['',*md_table(['Difference','From','To',*headers,'Status'],rows)])
     return lines
@@ -178,6 +182,9 @@ def supporting_information(table, records, ref, title, date, omitted, evidence):
                           [[*e[:6],*('' if v is None else f'{v:.6f}' for v in e[6:9]),*e[9:]] for e in energies]))
     if records:
         lines.extend(['',*relative_energies(table)])
+        for step in table.get('steps', []):
+            if step.get('path_evidence') == 'displacement' and step.get('path_connected'):
+                lines.extend(['', f"{step['id']} — {DISPLACEMENT_LABEL}."])
     lines.extend(['','## Cartesian coordinates','',*coordinates,*omitted])
     if table.get('reviewed_at'):
         lines.append(f'Generated from the reviewed energy table of {date}. File fingerprints and the checks behind every number are in evidence.csv.')

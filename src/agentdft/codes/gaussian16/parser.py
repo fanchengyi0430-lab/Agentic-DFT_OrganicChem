@@ -496,6 +496,45 @@ def displace(raw, displacement_angstrom):
     return [[row[0], *(format(v, '.10f') for v in atom)] for row, atom in zip(rows, xyz)]
 
 
+def displaced_geometries(raw, amplitude):
+    """Return both senses of the one imaginary mode, in its printed frame."""
+    links = parse(raw)
+    modes = [(link, mode) for link in links for mode in link['modes'] if mode['frequency'] < 0]
+    if len(modes) != 1:
+        raise ValueError('displaced_ends requires exactly one imaginary mode')
+    link, mode = modes[0]
+    if not link.get('mode_frame') or not mode['complete']:
+        raise ValueError('displaced_ends requires complete imaginary mode vectors')
+    norm = math.hypot(*(v for vector in mode['vectors'] for v in vector))
+    if not norm:
+        raise ValueError('zero imaginary mode vector')
+    geometries = {}
+    for sense, sign in (('plus', 1), ('minus', -1)):
+        geometries[sense] = [
+            [row[0], *(str(number(x) + sign * amplitude * v / norm)
+                       for x, v in zip(row[1:], vector))]
+            for row, vector in zip(link['mode_frame']['rows'], mode['vectors'])]
+    return geometries, mode['frequency']
+
+
+def displacement_side(geometries, step):
+    """Assign the plus sense only when all one-based reacting pairs agree."""
+    coordinates = {sense: [list(map(number, row[1:])) for row in rows]
+                   for sense, rows in geometries.items()}
+    votes, distances = set(), []
+    for kind in ('forming', 'breaking'):
+        for a, b in step.get(kind, []):
+            pair = {sense: math.dist(xyz[a-1], xyz[b-1]) for sense, xyz in coordinates.items()}
+            distances.append(dict(kind=kind, pair=[a, b], **pair))
+            if pair['plus'] == pair['minus']:
+                votes.add('ambiguous')
+            elif (pair['plus'] < pair['minus']) == (kind == 'forming'):
+                votes.add('product')
+            else:
+                votes.add('reactant')
+    return (votes.pop() if len(votes) == 1 else 'ambiguous'), distances
+
+
 def read_geometry(path):
     """Read elements and Cartesian coordinates from a log, XYZ or Gaussian input."""
     raw = Path(path).read_bytes()
