@@ -148,7 +148,9 @@ def parser():
     target.add_argument('--packet', type=Path)
     for p in (wake, record):
         p.add_argument('--packet', type=Path, required=True)
-    action(commands, 'energies')
+    energies = action(commands, 'energies')
+    energies.add_argument('--cross-check', action='store_true',
+                          help='also compare the table with cclib and GoodVibes (optional packages; see docs/CROSS-CHECK.md)')
     table_review = action(commands, 'review-table')
     table_review.add_argument('--answer', required=True, choices=('agree', 'disagree', 'cannot-tell'))
     table_review.add_argument('--reason-file', type=Path, required=True)
@@ -253,6 +255,13 @@ def dispatch(a):
         return {'site': load(a.file)['id'], 'valid': True}
     if a.command == 'cluster' and a.action == 'preflight' and a.site:
         return SshTransport(named(a.site)).preflight()
+    if a.command == 'energies':
+        from .energy.pathway import export
+        packages = None
+        if a.cross_check:
+            from .verify import load_packages
+            packages = load_packages()
+        return export(Controller(a.project), packages=packages)
     ctrl = Controller(a.project,readonly=True) if a.command=='watch' and action in ('status','install','uninstall') else Controller(a.project)
     if a.command == 'escalation':
         from .controller import questions
@@ -337,9 +346,6 @@ def dispatch(a):
         if a.kind == 'retry' and a.recovery_file and not isinstance(recovery, dict):
             raise ValueError('recovery selection must be a JSON object')
         return ctrl.decide(a.attempt, a.verdict, a.kind, a.reason_file.read_text(encoding='utf-8-sig'), recovery)
-    if a.command == 'energies':
-        from .energy.pathway import export
-        return export(ctrl)
     if a.command == 'review-table':
         from .energy.pathway import review_table
         return review_table(ctrl, a.answer, a.reason_file.read_text(encoding='utf-8-sig'))

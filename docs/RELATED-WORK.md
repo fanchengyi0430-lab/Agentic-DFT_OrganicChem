@@ -2,7 +2,7 @@
 
 This page places the project beside other tools that automate quantum-chemistry calculations, and says what each one is, under which licence it is released, and how this project differs. Every entry was read on 11 December 2026 from the project's own paper, preprint, documentation or repository, which is linked. None of the tools was run for this page. Preprints are marked; they have not been peer reviewed.
 
-No code from any tool on this page is part of this repository. [Third-party notices](../THIRD-PARTY-NOTICES.md) lists what the repository does use and the licence rule for adding anything.
+No code from any tool on this page is part of this repository. GoodVibes and cclib can be installed as optional packages for a [cross-check](CROSS-CHECK.md) of the energies; they are called, not copied. [Third-party notices](../THIRD-PARTY-NOTICES.md) lists what the repository does use and the licence rule for adding anything.
 
 ## Agents that run quantum-chemistry calculations
 

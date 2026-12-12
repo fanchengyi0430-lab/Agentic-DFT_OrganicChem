@@ -1,0 +1,31 @@
+{
+  "authored_by": "Claude",
+  "revision": 1,
+  "review_status": "numerical tolerances for a software comparison; no scientific threshold",
+  "purpose": "Compare what this tool read and computed from a Gaussian output file with what cclib and GoodVibes read and compute from the same file. A difference points to a reading or arithmetic error in one of the programs. Agreement says nothing about the quantum-chemical method.",
+  "packages": {"goodvibes": "4.4.0", "cclib": "1.8.1"},
+  "goodvibes_settings": {
+    "entropy_treatment": "grimme",
+    "enthalpy_treatment": "harmonic",
+    "entropy_reference_cm1": "references/energy.json reference_frequency_cm1",
+    "average_moment": "global, 1e-44 kg m2, as references/energy.json average_moment_kg_m2",
+    "frequency_scale_factor": 1.0,
+    "zero_point_scale_factor": 1.0,
+    "symmetry_number": "as printed in the output file",
+    "temperature_and_pressure": "as the energy table"
+  },
+  "tolerances": {
+    "electronic_energy_hartree": 1e-7,
+    "frequency_cm1": 0.01,
+    "interatomic_distance_angstrom": 1e-4,
+    "enthalpy_correction_kcal_mol": 0.002,
+    "gibbs_correction_kcal_mol": 0.002,
+    "quasi_harmonic_shift_kcal_mol": 0.001
+  },
+  "tolerance_origin": "Gaussian prints its thermal corrections to 1e-6 hartree, which is 0.0006 kcal/mol. On the five worked examples (48 frequency calculations in 117 output files, read on 11 December 2026) the largest differences were 0.00032 kcal/mol in the enthalpy correction, 0.00031 in the Gibbs correction and 0.0000003 in the quasi-harmonic shift; energies and frequencies were identical.",
+  "geometry": "Compare the lists of elements in order, then every interatomic distance of the final geometry. Distances do not depend on the orientation each program reports.",
+  "not_checked": {
+    "one_atom": "A species of one atom has no frequency calculation. Its energy is compared; its thermal terms come from references/energy.json and are not compared.",
+    "symmetry_from_geometry": "Compared only where the pymsym package is installed. It has no Windows build."
+  }
+}

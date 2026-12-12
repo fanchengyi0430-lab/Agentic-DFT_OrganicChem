@@ -13,6 +13,7 @@ license = {file = "LICENSE"}
 [project.optional-dependencies]
 structures = ["rdkit==2026.9.1", "numpy==2.5.4"]
 diagram = ["matplotlib==3.11.2"]
+verify = ["goodvibes==4.4.0", "cclib==1.8.1"]
 
 [project.scripts]
 dft = "agentdft.cli:main"

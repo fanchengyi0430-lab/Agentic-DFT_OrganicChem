@@ -388,6 +388,8 @@ def spin_summary(states):
 
 def write_pathway(ctrl, db, history, entries, lead, flags=()):
     table = project_table(ctrl, db)
+    from ..verify.publication import report_sections
+    check_warnings, check_lines = report_sections(ctrl, db, table)
     table.update(verdict_history=entries, lead_decisions=lead.records)
     conventions, budget = table['conventions'], table['budget']
     states = {s['id']:s for s in table['states']}
@@ -439,7 +441,7 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
         for warning in s['warnings']:
             lines += ['', f"{s['name']} — {warning['code']}. Printed {warning['printed']}, expected {warning['expected']}, "
                           f"RT ln(expected/printed) {fmt(warning['rt_log_ratio_kcal'])} kcal/mol."]
-    for note in other_notes:
+    for note in [*check_warnings, *other_notes]:
         lines += ['', note]
     lines += ['', '## Differences and elementary barriers', '',
               '| Difference | From | To | ΔE | ΔH | ΔG harmonic | ΔG quasi-harmonic | Status |',
@@ -473,7 +475,7 @@ def write_pathway(ctrl, db, history, entries, lead, flags=()):
     for row in table['effective']:
         lines.append(f"- {row['name']} — Boltzmann effective barrier {fmt(row['delta_g'])} kcal/mol "
                      f"({', '.join(map(name, row['ts_used']))} over {', '.join(map(name, row['reactants_used']))}).")
-    lines += ['', '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
+    lines += ['', *check_lines, '## Conventions', '', f"Temperature {conventions['temperature_k']} K and gas pressure "
               f"{conventions['pressure_atm']} atm. Reference zero {name(zero)}.",
               'Absolute energies are in hartree. Differences and barriers are in kcal/mol.',
               ('Each molecule uses the corrections of its own frequency job. Single atoms use ideal-gas translational corrections.'

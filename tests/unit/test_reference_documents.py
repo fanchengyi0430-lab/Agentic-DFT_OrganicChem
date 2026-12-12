@@ -72,6 +72,34 @@ class ReferenceDocuments(unittest.TestCase):
         packages = [tuple(cell.strip() for cell in row.split('|')[1:3]) for row in rows]
         self.assertCountEqual(packages, pins)
 
+    def test_cross_check_pins_and_notices(self):
+        import json
+        import tomllib
+
+        extras = tomllib.loads(read('pyproject.toml'))['project']['optional-dependencies']['verify']
+        pins = {}
+        for system in ('windows-x64', 'macos-arm64'):
+            lock = read(f'bootstrap/{system}-verify.lock')
+            pins[system] = dict(re.findall(r'^([\w.-]+)==([^\s\\]+)', lock, flags=re.MULTILINE))
+            requested = re.findall(r'^# [^\n]+ \(requested\)\n([\w.-]+)==([^\s\\]+)', lock, flags=re.MULTILINE)
+            self.assertCountEqual(extras, [f'{name}=={version}' for name, version in requested])
+            self.assertEqual(json.loads(read('references/verify.json'))['packages'], dict(requested))
+        mac = pins['macos-arm64'].copy()
+        self.assertIn('pymsym', mac)
+        del mac['pymsym']
+        self.assertEqual(mac, pins['windows-x64'])
+        notices = read('THIRD-PARTY-NOTICES.md').split('## Packages installed for the optional cross-check\n')[1]
+        rows = notices.split('| Package | Version |', 1)[1].split('\n\n', 1)[0].splitlines()[2:]
+        packages = [tuple(cell.strip() for cell in row.split('|')[1:3]) for row in rows]
+        self.assertCountEqual(packages, pins['windows-x64'].items() | pins['macos-arm64'].items())
+
+    def test_cross_check_document_links(self):
+        page = Path('docs/CROSS-CHECK.md')
+        for link in re.findall(r'\]\(([^)]+)\)', read(page)):
+            url = urlsplit(link)
+            if not url.scheme and not url.netloc:
+                self.assertTrue((ROOT / page.parent / unquote(url.path)).is_file(), link)
+
     def test_citation_keys_and_project_licence(self):
         fields = dict(re.findall(r'^([\w-]+):[ \t]*(.*)$', read('CITATION.cff'), flags=re.MULTILINE))
         required = {'cff-version', 'message', 'title', 'authors', 'license'}

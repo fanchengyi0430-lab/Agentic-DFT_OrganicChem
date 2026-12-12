@@ -5,7 +5,7 @@ This repository is released under the [MIT licence](LICENSE). This page records 
 ## Rule for adding code or packages
 
 1. Code copied or adapted from another project must come from a project under the MIT licence or a BSD licence (2- or 3-clause). Keep its copyright notice with the code and add the project to this page in the same change.
-2. A new package dependency must be under the MIT licence or a BSD licence, and so must every package it brings with it. Pin it with a hash in the lock files and add it to the table below.
+2. A new package dependency must be under the MIT licence, a BSD licence or a public-domain dedication, and so must every package it brings with it. Pin it with a hash in the lock files and add it to the tables below. A compiled package may carry numerical libraries under their own terms; name them in its row.
 3. Tools under other licences, including Apache-2.0, LGPL, GPL and non-commercial licences, are not copied from and not added as dependencies. They may be cited and compared; see [related work](docs/RELATED-WORK.md).
 4. Ideas, published methods and published numbers are free to use with a citation.
 5. Keep the core install free of dependencies. Anything borrowed goes in an optional extra.
@@ -23,7 +23,7 @@ The core of the tool uses the Python standard library only. The installer adds t
 | Package | Version | Licence | Why it is installed |
 |---|---|---|---|
 | rdkit | 2026.9.1 | BSD-3-Clause | Reads drawings, builds and checks 3D structures |
-| numpy | 2.5.4 | BSD-3-Clause; bundled parts under 0BSD, MIT, Zlib and CC0-1.0 | Arrays for structure preparation and the diagram |
+| numpy | 2.5.4 | BSD-3-Clause; bundled parts under 0BSD, MIT, Zlib and CC0-1.0. The Windows build also carries OpenBLAS (BSD-3-Clause) with a GCC runtime library under GPL-3.0 with the GCC runtime library exception | Arrays for structure preparation and the diagram |
 | matplotlib | 3.11.2 | Matplotlib licence (based on the Python Software Foundation licence) | Draws the free-energy diagram |
 | contourpy | 1.4.0 | BSD-3-Clause | Required by matplotlib |
 | cycler | 0.12.1 | BSD-3-Clause | Required by matplotlib |
@@ -36,6 +36,24 @@ The core of the tool uses the Python standard library only. The installer adds t
 | tzdata | 2026.6 | Apache-2.0 | Brought in with the packages above |
 
 Four of these were pinned before the rule above was written and are not under the MIT licence or a BSD licence by name: matplotlib, pillow, packaging (which offers BSD-2-Clause as a choice) and tzdata. All four are permissive and are installed, not copied.
+
+## Packages installed for the optional cross-check
+
+The [cross-check](docs/CROSS-CHECK.md) compares the tool's reading and arithmetic with cclib and GoodVibes. These packages are installed only when the user installs the second lock file, `bootstrap/windows-x64-verify.lock` or `bootstrap/macos-arm64-verify.lock`. They are not part of this repository. Licences are as each package declares on PyPI and in its own licence file, read on 11 December 2026.
+
+| Package | Version | Licence | Why it is installed |
+|---|---|---|---|
+| cclib | 1.8.1 | BSD-3-Clause | Reads Gaussian output for the cross-check |
+| goodvibes | 4.4.0 | MIT | Computes the thermochemistry for the cross-check |
+| markdown-it-py | 4.3.0 | MIT | Required by rich |
+| mdurl | 0.1.2 | MIT | Required by markdown-it-py |
+| periodictable | 2.1.0 | Public domain; one file under a BSD-3-Clause licence | Required by cclib |
+| pygments | 2.21.0 | BSD-2-Clause | Required by rich |
+| pymsym | 0.3.5 | MIT | macOS only. Finds the symmetry number from the geometry |
+| rich | 15.0.0 | MIT | Required by goodvibes |
+| scipy | 1.18.1 | BSD-3-Clause. The Windows build also carries OpenBLAS (BSD-3-Clause) with a GCC runtime library under GPL-3.0 with the GCC runtime library exception | Required by cclib |
+
+The GCC runtime library exception lets a program use that library without taking on the GPL. The same library has been part of the NumPy build since the first release of this tool.
 
 ## Python runtime fetched by the installer
 

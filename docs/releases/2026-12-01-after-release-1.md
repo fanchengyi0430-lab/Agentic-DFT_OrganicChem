@@ -436,3 +436,20 @@ Documents only. No tool, rule file or threshold changed, and nothing was run on 
 A new test file checks the local links, the anchors of the five example links, the package table against both lock files, the citation file's licence and the ten computed numbers the literature page quotes. The suite has 708 tests and passes.
 
 The working-tree and history scrubs searched 48 commits and 1,060 file versions against 38 private terms. They return exit status 1 for two matches of the same term: the accepted one on line 9 of the README, and the repository's own address in `CITATION.cff`, which contains the same account name.
+
+## Cross-check with GoodVibes and cclib, 11 December 2026
+
+An optional command, `dft energies --project P --cross-check`, compares what the tool read and computed from each Gaussian output file with cclib 1.8.1 and GoodVibes 4.4.0. The [cross-check page](../CROSS-CHECK.md) describes it. Nothing was run on the cluster.
+
+- The two packages and their dependencies are pinned with hashes in a second lock file per platform. The Windows lock was installed on the development computer. The macOS lock was looked up from Windows and has not been installed on a Mac.
+- The comparison reads each output file through the fingerprint the energy table records. It changes no verdict, energy, table fingerprint or review status. The result is a file in `results`, a section of the report and a paragraph in the reviewer's packet for the energy table.
+- Without the flag the report and the reviewer's packet of the Claisen replay are byte-identical to those of the previous commit. The tool imports and runs without the two packages.
+- A project that uses the flag gets one more ledger table, which records which published version of each result file is current. Other projects are unchanged.
+- On the energy tables of the finished cluster runs of the five examples the comparison agrees for all 42 verified species. Energies, frequencies and geometries are identical to rounding. The largest differences are 0.00032 kcal/mol in the enthalpy correction, 0.00031 in the Gibbs correction and 0.0000003 in the quasi-harmonic shift. Gaussian prints these corrections to 0.0006 kcal/mol.
+- The command was also run once on a copy of the finished ion-pair project: 10 species agree and 3 unresolved states were not checked.
+
+Limits: all three programs read the same Gaussian output, so agreement checks the reading and the arithmetic and not the method. The symmetry number found from the geometry is compared only where `pymsym` is installed, which excludes Windows; that part has a stand-in test only. No unattended lead has used the flag.
+
+[Third-party notices](../../THIRD-PARTY-NOTICES.md) lists the nine added packages. `periodictable` is in the public domain, and the contribution rule now names public-domain packages beside the MIT and BSD licences. The Windows builds of NumPy and SciPy carry a GCC runtime library under GPL-3.0 with the runtime library exception; the NumPy row had left this out.
+
+The suite has 722 tests and passes. The scrub result is unchanged.

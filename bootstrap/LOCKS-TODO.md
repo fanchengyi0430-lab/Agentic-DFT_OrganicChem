@@ -4,6 +4,8 @@ Windows x64 pins the python-build-standalone CPython 3.12.16 archive from releas
 
 `install.cmd` verifies the archive, publishes the interpreter under the user's profile, and invokes the shared `install.py` to build and smoke-check the checkout environment. The installer recognizes completed installations by their markers. Offline tests exercise the launcher with a test archive, the package stage with a stand-in runner, and a renamed virtual environment with its own importable package.
 
+The optional cross-check has two verify lock files, `windows-x64-verify.lock` and `macos-arm64-verify.lock`, looked up on 11 December 2026. The Windows lock was installed once on the development computer. The macOS lock has not been installed on a Mac.
+
 ## Pending platform tests
 
 - Run the real Windows installer on a clean, unprivileged account. Exercise the downloaded interpreter, the entire wheel lock, reuse and the installed `dft.cmd` together.

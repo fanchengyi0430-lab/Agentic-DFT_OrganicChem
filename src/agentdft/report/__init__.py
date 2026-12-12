@@ -128,7 +128,9 @@ def write(controller, flags=(), *, db=None):
             return {'report':'results/report.md'}
         pilot = controller.plan.get('pilot')=='ethylene'
         current = project_table(controller,db) if flags or pilot else None
-        if not entries and not flags and not asked and not (current and current['review'].startswith('energy table reviewed')):
+        from ..verify.publication import report_sections
+        check_warnings, check_lines = report_sections(controller, db, current) if current else ([], [])
+        if not entries and not flags and not asked and not check_lines and not (current and current['review'].startswith('energy table reviewed')):
             raise ValueError('no recorded verdicts to report')
         extras = build(controller,db,current,flags,entries) if flags else {}
         qualified = {e['verdict'] for e in entries if e['disposition'] == 'PASS'}
@@ -137,7 +139,7 @@ def write(controller, flags=(), *, db=None):
             lines = ['# Ethylene pilot report', '', 'Energy assembly awaits both qualified tasks.', '']
             if pilot:
                 lines.extend(['**Review status** — ' + review_line(current) + '.', ''])
-            lines.extend([*history, *reviewer_checkpoints(db), ''])
+            lines.extend([*check_warnings, *check_lines, *history, *reviewer_checkpoints(db), ''])
             question_section(lines,asked)
             publish(path, '\n'.join(lines).encode())
             controller.ledger.artifact(db, path, 'publication', archive=True)
@@ -162,13 +164,14 @@ def write(controller, flags=(), *, db=None):
             *row.get('notes', []),
             *(f"{w['code']}. Printed {w['printed']}, expected {w['expected']}, "
               f"RT ln(expected/printed) {w['rt_log_ratio_kcal']:.2f} kcal/mol." for w in row['warnings']),
+            *check_warnings,
             f"The reference is {row['id']}, one ethylene molecule in conformer {row['conformer']}. "
             'The plan contains no reaction step or barrier.', '',
             f"M06-2X/{p['single_point']['basis']} single point on the M06-2X/{p['opt_freq']['basis']} minimum. "
             f"Gas phase, {p['grid']} grid, {p['dispersion']}.", '',
             f"Own-state thermal corrections in hartree are {row['h_correction']} for H and {row['g_correction']} for G.", '',
             f"Harmonic G {row['g']:.9f} Eh and quasi-harmonic G {row['gq']:.9f} Eh.", '',
-            '## Conventions', '',
+            *check_lines, '## Conventions', '',
             *[f"- {k.replace('_', ' ')} — {v}" for k, v in c.items()], '',
             '## Evidence and cost', '',
             *[f"- {kind.replace('_', ' ')} — [Gaussian evidence](../{ref['output']}) and [gate](../{ref['gate']})."

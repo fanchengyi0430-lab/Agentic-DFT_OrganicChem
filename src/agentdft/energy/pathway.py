@@ -693,8 +693,14 @@ def publish_table(controller, db, table):
     return artifacts
 
 
-def export(controller):
+def export(controller, *, packages=None):
     with controller.ledger.transaction() as db:
         table = project_table(controller, db)
+        if packages is not None:
+            controller.ledger.track_publications(db)
         publish_table(controller, db, table)
-    return {'table':'results/energy-table.json', 'states':len(table['states'])}
+        result = {'table':'results/energy-table.json', 'states':len(table['states'])}
+        if packages is not None:
+            from ..verify.publication import publish_check
+            result['cross_check'] = publish_check(controller, db, table, packages)
+    return result

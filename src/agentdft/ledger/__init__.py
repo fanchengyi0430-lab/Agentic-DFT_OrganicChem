@@ -193,6 +193,16 @@ class Ledger:
         finally:
             db.close()
 
+    @staticmethod
+    def track_publications(db):
+        """Remember which historical bytes are current when a result is republished."""
+        db.execute('''CREATE TABLE IF NOT EXISTS publication_refs(
+                      path TEXT PRIMARY KEY, artifact INTEGER NOT NULL REFERENCES artifacts(id))''')
+
+    @staticmethod
+    def _tracks_publications(db):
+        return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='publication_refs'").fetchone()
+
     def artifact(self, db, path, role, attempt=None, archive=False):
         path = Path(path)
         name = path.relative_to(self.root).as_posix()
@@ -214,11 +224,19 @@ class Ledger:
                     tmp.unlink(missing_ok=True)
         db.execute('INSERT OR IGNORE INTO artifacts(attempt,role,path,size,sha256,retention,location) VALUES(?,?,?,?,?,?,?)',
                    (attempt, role, name, size, h, 'archived' if archive else 'working', location))
-        return db.execute('SELECT id FROM artifacts WHERE path=? AND sha256=?', (name, h)).fetchone()[0]
+        artifact = db.execute('SELECT id FROM artifacts WHERE path=? AND sha256=?', (name, h)).fetchone()[0]
+        if role == 'publication' and self._tracks_publications(db):
+            db.execute('INSERT OR REPLACE INTO publication_refs VALUES(?,?)', (name, artifact))
+        return artifact
 
     def verified(self, db, path):
         name = path.relative_to(self.root).as_posix()
-        row = db.execute('SELECT sha256 FROM artifacts WHERE path=? ORDER BY id DESC LIMIT 1', (name,)).fetchone()
+        row = db.execute('SELECT sha256,role FROM artifacts WHERE path=? ORDER BY id DESC LIMIT 1', (name,)).fetchone()
+        if row and row[1] == 'publication' and self._tracks_publications(db):
+            pin = db.execute('''SELECT a.sha256 FROM publication_refs r JOIN artifacts a ON a.id=r.artifact
+                                WHERE r.path=? AND a.path=r.path''', (name,)).fetchone()
+            if pin:
+                row = pin
         data = path.read_bytes()
         if not row or digest(data) != row[0]:
             raise ValueError('artifact fingerprint mismatch: ' + name)

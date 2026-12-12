@@ -220,6 +220,7 @@ The release requirements are in [revision 2](docs/SPEC.md). The [scaffold bounda
 | Ion pairing and counterion placement | Declare association energies under `energy.ion_pairing`. Gas-phase barriers start at the associated pair. A competition of kind `placement` compares two connected saddles leading to the same products. The first ion-pair cluster report gave both salt association energies. Neither placement gave a connected barrier to compare. |
 | Spin check, revision 2 | Every doublet job checks S². Minima with declared radical centres also check the summed Mulliken spin density there. All seven minima in the second radical cluster run had the unpaired electron on the planned carbon. |
 | Stability job, revision 1 | The doublet pilot requires a PASS on the optimisation checkpoint used by each reported energy. All eight stability jobs passed in the second radical cluster run. |
+| [Cross-check with GoodVibes and cclib](docs/CROSS-CHECK.md) | optional; implemented, tested offline on the Claisen example's output files. On 11 December 2026 the comparison agreed for all 42 verified species in the finished cluster runs of the five examples. Not yet used in an unattended run. |
 | Reviewer packets | read-only copies with a fingerprinted manifest for the plan, a job checkpoint or the energy table. Built from replayed projects, tested offline |
 | SI package | tested offline on the replayed Claisen run; made once from a copy of the finished live Claisen run |
 | 3D images | tested offline on the replayed Claisen run; made once from a copy of the finished live Claisen run |
@@ -236,7 +237,7 @@ The private regressions replay submitted inputs and recorded verdicts from two e
 
 ## Related work and references
 
-[Related work](docs/RELATED-WORK.md) places this project beside other agents and automation tools for quantum chemistry and gives the licence of each. [Literature values](docs/REFERENCE-VALUES.md) puts published measurements and benchmarks beside the computed result of each worked example. [Third-party notices](THIRD-PARTY-NOTICES.md) lists the packages the installer adds and the licence rule for contributions. To cite the project, use [CITATION.cff](CITATION.cff).
+[Related work](docs/RELATED-WORK.md) places this project beside other agents and automation tools for quantum chemistry and gives the licence of each. [Literature values](docs/REFERENCE-VALUES.md) puts published measurements and benchmarks beside the computed result of each worked example. [Third-party notices](THIRD-PARTY-NOTICES.md) lists the packages the installer adds and the licence rule for contributions. To cite the project, use [CITATION.cff](CITATION.cff). GoodVibes and cclib can be installed for an optional [cross-check](docs/CROSS-CHECK.md) of the energies.
 
 ## How it was built
 

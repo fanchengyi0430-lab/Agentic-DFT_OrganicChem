@@ -103,7 +103,7 @@ def _spin_line(ctrl,db,key,row,raw,checked,species):
     return f"- {key} ({row['id']}) — S² {values or 'unreported'}; largest spin densities: {centres or 'unreported'}; stability: {status}."
 
 
-def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
+def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=(), cross_check=None):
     checkpoints = {'plan': ('the plan before approval', 'The plan,'),
                    'table': ('the final energy table', 'The final energy table.')}
     sections = [checkpoints[checkpoint]] if checkpoint in checkpoints else []
@@ -167,6 +167,10 @@ def _brief(ctrl, checkpoint, jobs, role, files, table=None, spin_lines=()):
                           'Is every barrier measured from the associated ion pair or from a complex that contains it, and is every number that starts from separated ions presented as an ion-pairing energy and not as a barrier?', ''])
     if spin_lines:
         lines.extend(['## Open-shell evidence','',*spin_lines,''])
+    if cross_check:
+        lines.extend(["`results/cross-check.json` compares this table with independent readings of the Gaussian "
+                      f"output by cclib and GoodVibes. Overall {cross_check['result']}. For each DIFFERENT row, "
+                      "inspect that state's output and describe the difference in your answer.", ''])
     lines.extend(['## Answer', '', 'Write AGREE, DISAGREE or CANNOT TELL on the first line. Follow reviewer.md.', '',
                   '## Files (SHA-256)', '', *[f"- {f['path']}  {f['sha256']}" for f in files],
                   '', 'The manifest also fingerprints REVIEW.md.', ''])
@@ -217,13 +221,20 @@ def build_packet(ctrl, checkpoint, jobs=()):
         add('reviewer.md', role)
         manifest = dict(checkpoint=checkpoint, jobs=jobs, files=files)
         sources = []
-        table = None
+        table = cross_check = None
         if checkpoint == 'table':
+            from ..verify.publication import FILE, read_check
             table = project_table(ctrl, db)
             publications = publish_table(ctrl, db, table)
             manifest['review_digest'] = review_digest(table)
             for name, artifact in publications.items():
                 copy(name, name, artifact)
+            raw_check = read_check(ctrl, db)
+            if raw_check is not None:
+                check = json.loads(raw_check)
+                if check['table_sha256'] == manifest['review_digest']:
+                    add(FILE, raw_check)
+                    cross_check = check
             sources = ctrl.jobs
         elif checkpoint == 'job':
             sources = _ancestors(ctrl, db, jobs)
@@ -250,7 +261,7 @@ def build_packet(ctrl, checkpoint, jobs=()):
                     spin_lines.append(_spin_line(ctrl,db,key,row,raw,checked,radicals[ctrl.jobs[key]['species']]))
         if table:
             table = dict(table, steps=report_steps(ctrl, db, table))
-        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines))
+        add('REVIEW.md', _brief(ctrl, checkpoint, jobs, role.decode('utf-8'), files, table, spin_lines, cross_check))
         raw = encoded(manifest)
         (stage/'manifest.json').write_bytes(raw)
         for path in stage.rglob('*'):
