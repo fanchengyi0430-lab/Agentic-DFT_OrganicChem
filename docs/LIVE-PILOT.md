@@ -1,5 +1,7 @@
 # First ethylene pilot on a Slurm site
 
+The [quick start](QUICKSTART.md) gives an overview and a table showing where to find each site profile value.
+
 Run these commands from the checkout with the local Python 3.11+ interpreter. Substitute your own values for SITE, PROFILE, PROJECT, CONFIRMATION and the attempt IDs. Keep the project and the supplied TOML outside the checkout. The launcher emits one JSON result per command. Read its state and gate disposition before advancing.
 
 ## 1. User supplies the policy and verifies the host

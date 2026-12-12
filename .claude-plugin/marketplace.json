@@ -1,0 +1,19 @@
+{
+  "name": "agentic-dft",
+  "owner": {
+    "name": "Chengyi Fan",
+    "url": "https://github.com/fanchengyi0430-lab"
+  },
+  "description": "Agentic DFT for organic chemistry: reaction energies and barriers with Gaussian 16 on a Slurm cluster, planned, checked and reported by one AI agent.",
+  "plugins": [
+    {
+      "name": "agentic-dft",
+      "source": "./plugins/agentic-dft",
+      "description": "A pointer skill: finds or installs a checkout of Agentic DFT for Organic Chemistry and hands the agent to its instructions.",
+      "license": "MIT",
+      "homepage": "https://github.com/fanchengyi0430-lab/Agentic-DFT_OrganicChem",
+      "repository": "https://github.com/fanchengyi0430-lab/Agentic-DFT_OrganicChem",
+      "keywords": ["chemistry", "dft", "gaussian", "slurm", "transition-state"]
+    }
+  ]
+}

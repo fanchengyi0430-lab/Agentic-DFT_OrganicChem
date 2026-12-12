@@ -25,6 +25,10 @@ No code from any tool on this page is part of this repository. GoodVibes and ccl
 | Scientific Agent Skills (K-Dense) | A large general library of skills for science across many fields | MIT | [repository](https://github.com/K-Dense-AI/scientific-agent-skills) |
 | Organic chemistry toolchain for Claude Code and Codex | RDKit-based structure checks, a review workbench and mechanism figures; no DFT | MIT, with a bundled GPLv3 component | [repository](https://github.com/LaoZhong-Mihari/codex-organic-chem) |
 
+**AtomisticSkills and K-Dense's Scientific Agent Skills**
+
+The plugin layout here follows their conventions: a marketplace file in `.claude-plugin` at the repository root, as in AtomisticSkills, and a skill folder with its own `SKILL.md` that other agents can copy, as in both. Nothing is copied from either project.
+
 ## Automation without a language model
 
 | Tool | Content | Licence | Source |

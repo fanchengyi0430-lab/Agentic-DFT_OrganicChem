@@ -490,3 +490,19 @@ In the simulator, with Claisen path logs cut after four points: one direction st
 Limits: the real logs test only the direction of the first step. Where an optimisation from a displaced geometry ends has not been tested on a cluster; the simulator's end-minimum outputs are those of the earlier IRC-end jobs. Both ends start from the displaced transition state, also on a side whose IRC direction completed. An unattended lead may choose the recipe. Whether a barrier may be given at all for such a step is question 52 for the chemist.
 
 The suite has 757 tests and passes. The scrub result is unchanged.
+
+## Install for other users, 11 December 2026
+
+Three additions make the repository easier to pick up for someone who did not build it. Nothing of the tool changed, and nothing was run on the cluster.
+
+- **A plugin for Claude Code.** `.claude-plugin/marketplace.json` at the repository root registers one small plugin in `plugins/agentic-dft`. It holds one skill and none of the tool. The skill finds a checkout on the user's computer, or clones and installs one with the user's go-ahead, and hands the agent to the checkout's `SKILL.md`. The tool always runs from the checkout, where the installer builds its environment; an installed plugin is a cached copy and is not a place to run it from. Codex users can copy the same skill folder to `.agents/skills` in their home folder.
+- **A quick-start page.** [docs/QUICKSTART.md](../QUICKSTART.md) is the short path from nothing to a first checked calculation: get the tool, try the ethylene rehearsal, describe the cluster once, set up the two agents, run an example. Its table says where each value of the site profile usually comes from.
+- **The site template** (`profiles/site.template.toml`) is unchanged: placeholders only, no host name and no key. A test now ties every key of the template to the quick-start table.
+
+The layout follows the conventions of AtomisticSkills (marketplace file at the repository root) and of K-Dense's Scientific Agent Skills (a skill folder other agents can copy), both MIT. Nothing is copied from either, so the third-party notices do not change.
+
+Checked: both manifests pass Claude Code's own validator (`claude plugin validate`, version 2.1.332) with warnings only for a missing version number and icon. No version is set on purpose, so the plugin follows the repository's commits. Seven new tests check the manifests, the skill's handoff, the plugin's contents, every link, the template keys, the clone address and that no private detail is in the new files.
+
+Not checked: installing the plugin from GitHub in Claude Code, and the Codex skill folder in a real Codex session. A second user has not yet installed the repository.
+
+The suite has 764 tests and passes. The scrub result is unchanged.

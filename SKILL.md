@@ -11,6 +11,7 @@ This repository lets one agent, Claude Code or Codex, run a computed reaction pa
 
 ## Which file to read
 
+- A new user who has not installed or set up anything: `docs/QUICKSTART.md`.
 - Running a project: `agents/lead.md`.
 - Coming back to a project already under way: `agents/resume.md`, then `agents/lead.md`.
 - Started as a reviewer by another agent: `agents/reviewer.md` only.

@@ -1,0 +1,12 @@
+{
+  "name": "agentic-dft",
+  "description": "A pointer skill: finds or installs a checkout of Agentic DFT for Organic Chemistry and hands the agent to its instructions.",
+  "author": {
+    "name": "Chengyi Fan",
+    "url": "https://github.com/fanchengyi0430-lab"
+  },
+  "homepage": "https://github.com/fanchengyi0430-lab/Agentic-DFT_OrganicChem",
+  "repository": "https://github.com/fanchengyi0430-lab/Agentic-DFT_OrganicChem",
+  "license": "MIT",
+  "keywords": ["chemistry", "dft", "gaussian", "slurm", "transition-state"]
+}
