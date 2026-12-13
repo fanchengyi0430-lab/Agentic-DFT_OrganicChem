@@ -100,6 +100,10 @@ class PluginFilesTests(unittest.TestCase):
                 self.assertNotRegex(content, EMAIL)
                 self.assertNotRegex(content, r'(?i)[/\\](?:home|users)[/\\]+[^\s/\\]+')
                 self.assertNotRegex(content, r'(?i)\b(?:[a-z0-9-]+\.)+edu\b')
+                if path == QUICKSTART:
+                    # The user approved naming the institution on this page on 13 December 2026.
+                    # Host names stay out: the two checks above still apply.
+                    continue
                 # Include the name when it is embedded in a longer hostname.
                 fragments = set(re.findall(r'(?=([a-z]{7}))', content.casefold()))
                 digests = {hashlib.sha256(part.encode('ascii')).hexdigest() for part in fragments}

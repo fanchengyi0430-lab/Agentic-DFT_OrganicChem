@@ -506,3 +506,9 @@ Checked: both manifests pass Claude Code's own validator (`claude plugin validat
 Not checked: installing the plugin from GitHub in Claude Code, and the Codex skill folder in a real Codex session. A second user has not yet installed the repository.
 
 The suite has 764 tests and passes. The scrub result is unchanged.
+
+## The quick start names Cornell, 13 December 2026
+
+At the user's decision the quick-start page now has a short section for Cornell researchers. It says that the tool was developed and tested on a Slurm cluster at Cornell, and that a colleague on the same cluster can ask the author for the filled site profile, which leaves the login name, the password and the lab group's partition to them. The cluster's address and settings stay out of the repository, and the test that keeps host names out of the page still applies. Nothing else changed.
+
+The suite has 764 tests and passes. The scrub result is unchanged.

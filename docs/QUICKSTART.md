@@ -72,3 +72,7 @@ The tool starts a lead agent when jobs end and a reviewer agent at the checkpoin
 Start with one of the examples in [`examples/`](../examples), for instance the Claisen rearrangement in `examples/ts-pilot`. Ask your agent to read `SKILL.md` and run that example on your site. You read the plan and the cost estimate, approve them once with a core-hour cap, and sign in. The watcher and the lead then run the jobs, the reviewer checks them at the checkpoints, and you get an energy table, a diagram and a report. You hear from the agent again only if the cap, the chemical question, cluster access or a stopped branch needs you.
 
 The [release test](RELEASE-TEST.md) lists every step of such a run in order.
+
+## For Cornell researchers
+
+This tool was developed and tested on a Slurm cluster at Cornell, with Gaussian 16 as licensed there. The cluster's address and settings are not in this repository. If you have an account on the same cluster and Gaussian 16 is licensed for your group there, ask the author for the filled site profile. It holds the cluster's facts and leaves three things to you: your login name, your password, which you only ever type at sign-in, and your lab group's own partition, with its job limits. Then confirm the host fingerprint with the cluster's administrators, save the profile with `dft site onboard` as in step 3, and run the ethylene pilot first. On another Cornell cluster, fill the site template from that cluster's user guide as in step 3.
