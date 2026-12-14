@@ -512,3 +512,16 @@ The suite has 764 tests and passes. The scrub result is unchanged.
 At the user's decision the quick-start page now has a short section for Cornell researchers. It says that the tool was developed and tested on a Slurm cluster at Cornell, and that a colleague on the same cluster can ask the author for the filled site profile, which leaves the login name, the password and the lab group's partition to them. The cluster's address and settings stay out of the repository, and the test that keeps host names out of the page still applies. Nothing else changed.
 
 The suite has 764 tests and passes. The scrub result is unchanged.
+
+## Claisen cluster run with the December rules, 14 December 2026
+
+One more run of the Claisen example on the same cluster, from a fresh clone at `0230db5`. It is the first cluster run with energy rules revision 2, minimum rules revision 3 and recovery table revision 9, and the first whose fresh output files went through the independent check.
+
+- **Before the run.** The clone installed with the installer and passed its 411 tests. The Claisen replay was rehearsed offline with the configured lead and reviewer and reached a reviewed report with nobody acting. The configured reviewer agreed with the plan.
+- **Start, attended.** The user wrote the approval line, signed in and registered the watcher. Claude recorded the approval, ran the preflight and submitted the six ready jobs at 08:13:54. After that nobody acted on the project until the report.
+- **The run.** 19 jobs, 20 attempts, 37 minutes. The first transition-state search was held for the wrong number of negative eigenvalues; the lead chose the planned retry and it passed. Both IRC directions passed. Reviewer answers: transition state AGREE, reaction path AGREE, energy table AGREE at 08:50:13. No question was opened. 5.48 of 100 core-hours. One minute had no watcher tick, because the tick before it took 89 seconds collecting six finished jobs.
+- **Result.** ΔG‡ 33.00 kcal/mol from the lowest reactant shape and ΔG −17.26 kcal/mol, with 31.87 and −17.64 kcal/mol between the IRC ends. 10 of 10 states verified and all twelve difference rows verified. These are the numbers of the 29 November run and of the replay.
+- **The new checks.** One level of theory: all jobs from one Gaussian build, routes agreeing within each kind of job. Duplicate shapes: 13 comparisons, all distinct. All seven minima passed the minimum check with the second bond test. Both IRC directions passed, so the displacement fallback was not needed and remains untested on a cluster.
+- **Independent check.** Run by hand after the report with `dft energies --cross-check`: cclib 1.8.1 and GoodVibes 4.4.0 agree for all 8 species. Energies, frequencies and geometries show no difference; the largest differences are 0.0002 kcal/mol in an enthalpy correction and 0.0003 kcal/mol in a Gibbs correction. The table did not change. The check ran after the table review, so that reviewer's packet did not carry it.
+
+The suite has 764 tests and passes. The scrub result is unchanged.
