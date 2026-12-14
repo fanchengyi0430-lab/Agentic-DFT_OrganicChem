@@ -525,3 +525,11 @@ One more run of the Claisen example on the same cluster, from a fresh clone at `
 - **Independent check.** Run by hand after the report with `dft energies --cross-check`: cclib 1.8.1 and GoodVibes 4.4.0 agree for all 8 species. Energies, frequencies and geometries show no difference; the largest differences are 0.0002 kcal/mol in an enthalpy correction and 0.0003 kcal/mol in a Gibbs correction. The table did not change. The check ran after the table review, so that reviewer's packet did not carry it.
 
 The suite has 764 tests and passes. The scrub result is unchanged.
+
+## README brought forward and instruction revisions raised, 14 December 2026
+
+A read of the README against the work of 11 to 14 December found four places behind: the minimum check row still said revision 2, the Claisen row ended with the 29 November run, the energies row did not say that the duplicate and level tests have run on the cluster, and the retry paragraph stopped at recovery revision 6. All four are corrected. The retry paragraph now also explains how to select `lowest_step`, `oscillating` and `displaced_ends`.
+
+The lead's and the reviewer's instructions gained paragraphs on 11 December without a new revision number. They are now lead revision 24 and reviewer revision 14, each with a dated note. Their text below the header line is unchanged, so the Claisen run of 14 December followed the text that now carries these numbers. The stored fingerprints of the reviewer packet in the Claisen cross-check test changed with the header line.
+
+The suite has 764 tests and passes. The scrub result is unchanged.

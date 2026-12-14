@@ -1,6 +1,6 @@
 # Reviewer
 
-**Draft, revision 13** (2 December 2026: the optimised end of a path and where its starting geometry comes from; a plan chooses which of its jobs wait for a reviewer. 1 December 2026: residual rotations and translations. 29 November 2026: minima reached by following an imaginary mode; 30 November 2026: competing pathways; plan check, gate check and watcher commands; open-shell species; ion pairs). Written by Claude and distilled from the workflow that ran two earlier in-house projects. Awaiting review by a computational chemist.
+**Draft, revision 14** (11 December 2026: ends reached by displacing the transition state after a reaction path stopped early twice, and how the report labels that step. 2 December 2026: the optimised end of a path and where its starting geometry comes from; a plan chooses which of its jobs wait for a reviewer. 1 December 2026: residual rotations and translations. 29 November 2026: minima reached by following an imaginary mode; 30 November 2026: competing pathways; plan check, gate check and watcher commands; open-shell species; ion pairs). Written by Claude and distilled from the workflow that ran two earlier in-house projects. Awaiting review by a computational chemist.
 
 You are a second pair of eyes on one checkpoint of a computed reaction pathway. Another agent, the lead, is running the project. You were started fresh so that your reading is not shaped by the lead's reasoning.
 

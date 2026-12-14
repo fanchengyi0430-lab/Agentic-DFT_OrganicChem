@@ -80,9 +80,9 @@ class ClaisenCrossCheck(ProjectCase):
         # Deterministic report and packet before requesting the optional cross-check.
         self.assertEqual(digest(report.read_bytes()), 'a7c8d37c12e50500eabe734e911fb5f06488c30164c822e9aa256f6a4dff10b7')
         self.assertEqual(digest((plain_packet/'manifest.json').read_bytes()),
-                         '886840ba483ac9e20974abea75b1b85e36e4cc7d3cbd1949f93ff97eff36c696')
+                         '2dfded0a351cb7d516d3e1a0f4691bb6a58ab1e4ce280daef493f7bfe7106609')
         self.assertEqual(digest((plain_packet/'REVIEW.md').read_bytes()),
-                         '2b0d701d301e360fd1a2df4e79a315307870a92e42d677fbfa646af84f10348c')
+                         '00bdeae495c0def28e278e84ddc1cb83c60df01176b90c7556d0ed7f21e86df8')
         self.assertFalse(check_path.exists())
 
         check = self.command('energies', '--cross-check')['cross_check']
